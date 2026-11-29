@@ -39,9 +39,9 @@ Policy outputs are advisory, not an authorization boundary. Keep your MCP host's
 
 ## Requirements
 
-- Node.js 20+
-- pnpm 12.8.1, as declared in `package.json`
-- For Ollama: Ollama 0.35+ and a decision model
+- [Node.js](https://nodejs.org) (supported range in `engines` in `package.json`; development version pinned in `.node-version`)
+- [pnpm](https://pnpm.io) (pinned in `packageManager` in `package.json`)
+- For Ollama: Ollama and a decision model
 - For Jev: a `JEV_API_KEY`
 
 ## Install
@@ -53,7 +53,9 @@ pnpm install --frozen-lockfile
 pnpm run build
 ```
 
-The server reads environment variables from its process. It does not load `.env` itself. Set variables in your shell, MCP host, or process manager. In an MCP host config, you can also ask Node.js to load a local `.env` file with `--env-file` (Node.js 20.6.0+). See `.env.example` for the supported settings.
+The optional `inspect` script needs a newer Node.js release than the supported range; use the version pinned in `.node-version`.
+
+The server reads environment variables from its process. It does not load `.env` itself. Set variables in your shell, MCP host, or process manager. In an MCP host config, you can also ask Node.js to load a local `.env` file with `--env-file`. See `.env.example` for the supported settings.
 
 ## Local Ollama setup
 
@@ -174,7 +176,7 @@ To load a local `.env` file instead of listing settings under `env`, copy `.env.
 }
 ```
 
-Node.js 20.6.0 and later supports `--env-file`. The project ignores `.env` in Git. Model request and provider response bodies are limited to 1 MiB, and provider redirects are rejected.
+Node.js supports `--env-file`. The project ignores `.env` in Git. Model request and provider response bodies are limited to 1 MiB, and provider redirects are rejected.
 
 ## Coding-agent integrations
 

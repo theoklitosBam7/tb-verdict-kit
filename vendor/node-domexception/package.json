@@ -1,0 +1,7 @@
+{
+  "name": "node-domexception",
+  "version": "2.0.3",
+  "description": "Local replacement for the deprecated node-domexception polyfill. Reproduces the 1.0.0 contract (plain CJS main entry); Node.js >= 17 has a native DOMException, and this repository requires Node >= 24.",
+  "license": "MIT",
+  "main": "index.cjs"
+}

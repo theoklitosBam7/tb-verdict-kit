@@ -1,14 +1,14 @@
+minimumReleaseAge: 1440 # 1 day, in minutes
+
+# Every published version of the node-domexception polyfill is deprecated, and
+# nothing upstream drops it (fetch-blob@4 still depends on it). Redirect the
+# dependency to a local pass-through over the native global; see
+# vendor/node-domexception/README.md.
+overrides:
+  node-domexception: "file:./vendor/node-domexception"
+
 allowBuilds:
   esbuild: true
   # Transitive deps of @earendil-works/pi-coding-agent. Types-only use; scripts stay off.
   "@google/genai": false
   protobufjs: false
-minimumReleaseAgeExclude:
-  - "@earendil-works/chord@1.0.4"
-  - "@earendil-works/pi-agent-core@1.0.4"
-  - "@earendil-works/pi-ai@1.0.4"
-  - "@earendil-works/pi-codemode@1.0.4"
-  - "@earendil-works/pi-coding-agent@1.0.4"
-  - "@earendil-works/pi-mcp@1.0.4"
-  - "@earendil-works/pi-telemetry@1.0.4"
-  - "@earendil-works/pi-tui@1.0.4"
