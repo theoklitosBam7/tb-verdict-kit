@@ -21,6 +21,9 @@ To add a provider, implement `DecisionProvider` in `src/providers/` and register
 - `decision_gate` applies a local advisory `allow | review | block` policy to caller-supplied answers without another model call. Missing or invalid required answers, unknown choice labels, and policies with no effective rules require `review`. A valid `block` takes precedence. Invalid policy rules, such as reversed thresholds or overlapping choice lists, return an MCP input error. Keep native host permissions enabled.
 - `decision_action_policy` evaluates a proposed engineering tool call, skips routine actions in the default `consequential` scope, and combines model answers with a built-in advisory `allow | review | block` policy. It can emit Codex `PreToolUse` hook output directly.
 - `decision_providers` lists providers and reports configuration or availability status.
+- `decision_templates` lists installed template versions and their resource URIs.
+- `decision_validate` checks state against a template version locally.
+- `decision_run` evaluates state using the questions from a specific template version.
 
 Model-facing tools accept optional `provider` and `model` parameters. Set `DECISION_ALLOWED_PROVIDERS` to a comma-separated allowlist when per-call provider switching is required.
 
@@ -76,6 +79,28 @@ For action policy, full tool input requires a loopback Ollama endpoint and a mod
 The default `failure_mode: "fail_fast"` preserves the existing result array and returns a tool error on the first failure. Set `failure_mode: "partial"` to get one result per input in order. Each result has a zero-based `index` and either `status: "ok"` with a `result` or `status: "error"` with a stable `code`. For example, an item that could not enter a full queue returns `{"index":2,"status":"error","code":"overload"}`.
 
 Successful result data is limited to 1 MiB per item and 4 MiB per batch, measured as compact JSON before the result envelope. In partial mode, the server applies the aggregate limit in input order and reports `output_limit` for items that exceed the available space.
+
+## Versioned decision templates
+
+The server includes two templates. Both accept an optional `context` string.
+
+| Template                   | Required state field | Decision                                                     |
+| -------------------------- | -------------------- | ------------------------------------------------------------ |
+| `engineering.task-route@1` | `task`               | Choose the first work step for an engineering task.          |
+| `engineering.test-depth@1` | `change`             | Choose the minimum verification depth for a proposed change. |
+
+Call `decision_templates` to find an exact version and its URI. Use MCP `resources/read` with that URI to get the full JSON definition. To call `decision_run`, pass an explicit ID and version, plus state:
+
+```json
+{
+  "template": { "id": "engineering.task-route", "version": 1 },
+  "state": { "task": "Explain the compiler diagnostics." }
+}
+```
+
+`decision_run` returns the template identity and a normal decision result. It accepts the same optional `provider` and `model` overrides as `decision_decide`. Pass the same `template` and `state` to `decision_validate` for a local check. A state mismatch returns `valid: false` from validation and a tool error from execution.
+
+To add trusted definitions, set `DECISION_TEMPLATE_DIR` to a directory of JSON files and restart the server. Each definition requires `id`, a positive integer `version`, `description`, and `questions`. The optional `metadata` and `state_schema` fields are included in the resource definition. The supported state schema keywords cover primitive types, string length, nested object properties and required fields, and array items and length. Unknown keywords and duplicate ID/version pairs fail at startup. See the [bundled definitions](templates) for examples.
 
 ## Local Ollama setup
 

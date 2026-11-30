@@ -42,7 +42,8 @@ function provider(id: string): DecisionProvider {
       return {
         provider: id,
         model,
-        usage: { input_tokens: 12 },
+        usage:
+          model === "inspect-request" ? JSON.stringify({ state, questions }) : { input_tokens: 12 },
         answers: Object.fromEntries(
           Object.entries(questions).map(([name, question]) => [
             name,

@@ -1,0 +1,26 @@
+{
+  "id": "engineering.test-depth",
+  "version": 1,
+  "description": "Choose a verification depth for a proposed software change.",
+  "state_schema": {
+    "type": "object",
+    "properties": {
+      "change": { "type": "string", "minLength": 1 },
+      "context": { "type": "string" }
+    },
+    "required": ["change"],
+    "additionalProperties": false
+  },
+  "questions": {
+    "depth": {
+      "type": "choice",
+      "instructions": "Choose the minimum verification depth justified by the change and its risks.",
+      "criteria": {
+        "checks": "Run the applicable static checks and inspect the change.",
+        "focused": "Run focused tests for the changed behavior.",
+        "integration": "Verify the behavior across interfaces or services.",
+        "end_to_end": "Verify the user workflow through the normal entry points."
+      }
+    }
+  }
+}

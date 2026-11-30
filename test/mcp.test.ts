@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
 import { spawn } from "node:child_process";
 import { once } from "node:events";
+import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
 import { createInterface } from "node:readline";
 import test, { type TestContext } from "node:test";
 import { fileURLToPath } from "node:url";
@@ -128,7 +131,7 @@ for (const era of ["legacy", "modern"] as const) {
       .object({ tools: z.array(advertisedToolSchema) })
       .parse(await request("tools/list", {}));
     const byName = new Map(tools.map((tool) => [tool.name, tool]));
-    assert.equal(byName.size, 8);
+    assert.equal(byName.size, 11);
     assert.deepEqual(byName.get("decision_gate")?.annotations, {
       readOnlyHint: true,
       openWorldHint: false,
@@ -149,6 +152,88 @@ for (const era of ["legacy", "modern"] as const) {
       assert.equal(validation.issues, undefined, name);
       assert.deepEqual(result.structuredContent, expected);
       assert.deepEqual(JSON.parse(result.content[0].text), expectedText);
+    }
+
+    const taskRoute = { id: "engineering.task-route", version: 1 };
+    const testDepth = { id: "engineering.test-depth", version: 1 };
+    const uri = "decision-template://registry/engineering.task-route/1";
+    const resources = z
+      .object({ resources: z.array(z.object({ uri: z.string(), mimeType: z.string() })) })
+      .parse(await request("resources/list", {})).resources;
+    assert.deepEqual(resources.map((entry) => entry.uri).sort(), [
+      uri,
+      "decision-template://registry/engineering.test-depth/1",
+    ]);
+    assert.ok(resources.every((entry) => entry.mimeType === "application/json"));
+
+    const templateList = successSchema.parse(await call("decision_templates", {}));
+    const { templates } = z
+      .object({
+        templates: z.array(z.object({ id: z.string(), version: z.number(), uri: z.string() })),
+      })
+      .parse(templateList.structuredContent);
+    assert.deepEqual(
+      templates.map(({ id, version }) => ({ id, version })),
+      [taskRoute, testDepth],
+    );
+    assert.deepEqual(
+      templates.map((entry) => entry.uri),
+      resources.map((entry) => entry.uri),
+    );
+    await success("decision_templates", {}, templateList.structuredContent);
+
+    const definition = z
+      .object({ contents: z.array(z.object({ uri: z.literal(uri), text: z.string() })).length(1) })
+      .parse(await request("resources/read", { uri }));
+    const parsedTemplate = z
+      .object({
+        id: z.literal(taskRoute.id),
+        version: z.literal(1),
+        questions: z.record(z.string(), z.json()),
+      })
+      .parse(JSON.parse(definition.contents[0].text));
+    const state = { task: "Explain the compiler output." };
+    await success(
+      "decision_validate",
+      { template: taskRoute, state },
+      { template: taskRoute, valid: true },
+    );
+    await success(
+      "decision_validate",
+      { template: taskRoute, state: { task: 42 } },
+      {
+        template: taskRoute,
+        valid: false,
+        message: "State does not match the template schema.",
+      },
+    );
+
+    const target = { state, provider: "typesafe", model: "inspect-request" };
+    const equivalent = successSchema.parse(
+      await call("decision_decide", {
+        ...target,
+        questions: parsedTemplate.questions,
+      }),
+    );
+    const inspected = z.object({ usage: z.string() }).parse(equivalent.structuredContent);
+    assert.deepEqual(JSON.parse(inspected.usage), { state, questions: parsedTemplate.questions });
+    await success(
+      "decision_run",
+      { ...target, template: taskRoute },
+      {
+        template: taskRoute,
+        result: equivalent.structuredContent,
+      },
+    );
+    const invalid = errorSchema.parse(
+      await call("decision_run", {
+        template: taskRoute,
+        state: "provider error",
+      }),
+    );
+    assert.equal(invalid.content[0].text, "State does not match the template schema.");
+    for (const template of [{ id: taskRoute.id }, { ...taskRoute, version: 2 }]) {
+      errorSchema.parse(await call("decision_run", { template, state }));
     }
 
     const questions = { flag: { type: "noul", instructions: "Apply the flag?" } };
@@ -442,4 +527,33 @@ void test("the Codex matcher sends unknown shell commands to the trusted strict 
   );
   assert.match(JSON.stringify(result.structuredContent), /requires review/);
   assert.doesNotMatch(JSON.stringify(result.structuredContent), /permissionDecision/);
+});
+
+void test("the production stdio entry point exposes an operator template as a resource and validation target", async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "decision-template-mcp-test-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const definition = {
+    id: "local.example",
+    version: 3,
+    description: "Validate a local example.",
+    state_schema: { type: "string", minLength: 2 },
+    questions: { check: { type: "noul", instructions: "Does the example pass?" } },
+  };
+  writeFileSync(join(directory, "custom.json"), JSON.stringify(definition));
+  const client = openStdio(t, undefined, { DECISION_TEMPLATE_DIR: directory });
+  await initializeLegacy(client);
+
+  const uri = "decision-template://registry/local.example/3";
+  const result = z
+    .object({ contents: z.array(z.object({ uri: z.literal(uri), text: z.string() })).length(1) })
+    .parse(await client.request("resources/read", { uri }));
+  assert.deepEqual(JSON.parse(result.contents[0].text), definition);
+  const template = { id: definition.id, version: definition.version };
+  const validated = successSchema.parse(
+    await client.request("tools/call", {
+      name: "decision_validate",
+      arguments: { template, state: "valid local state" },
+    }),
+  );
+  assert.deepEqual(validated.structuredContent, { template, valid: true });
 });

@@ -19,6 +19,15 @@ import {
   scoreInputSchema,
 } from "./schemas.js";
 
+import { loadTemplateRegistry, type TemplateRegistry } from "./templates/registry.js";
+import {
+  templateListOutputSchema,
+  templateRunInputSchema,
+  templateRunOutputSchema,
+  templateValidateInputSchema,
+  templateValidateOutputSchema,
+} from "./templates/schema.js";
+
 const inferenceAnnotations = { readOnlyHint: false, openWorldHint: true };
 
 const ok = (structuredContent: object, legacyValue: unknown = structuredContent, indent = 2) => ({
@@ -31,7 +40,10 @@ const fail = (error: unknown) => {
   return { content: [{ type: "text" as const, text: message }], isError: true };
 };
 
-export function createServer(registry: ProviderRegistry): McpServer {
+export function createServer(
+  registry: ProviderRegistry,
+  templates: TemplateRegistry = loadTemplateRegistry(),
+): McpServer {
   const runDecision = (request: DecisionRequest) => decide(request, registry);
   const server = new McpServer({ name: "decision-models", version: "0.1.0" });
 
@@ -236,6 +248,90 @@ export function createServer(registry: ProviderRegistry): McpServer {
           })),
         );
         return ok({ default: registry.defaultProvider, providers: entries });
+      } catch (error) {
+        return fail(error);
+      }
+    },
+  );
+
+  const templateResources = templates.list();
+  const localAnnotations = { readOnlyHint: true, openWorldHint: false };
+  const invalidState = "State does not match the template schema.";
+
+  for (const { id, version, description, uri } of templateResources) {
+    server.registerResource(
+      `${id}@${version}`,
+      uri,
+      { description, mimeType: "application/json" },
+      (resourceUri) => ({
+        contents: [
+          {
+            uri: resourceUri.href,
+            mimeType: "application/json",
+            text: JSON.stringify(templates.get({ id, version }), null, 2),
+          },
+        ],
+      }),
+    );
+  }
+
+  server.registerTool(
+    "decision_templates",
+    {
+      description: "List installed decision templates, their exact versions, and resource URIs.",
+      outputSchema: templateListOutputSchema,
+      annotations: localAnnotations,
+    },
+    () => ok({ templates: templateResources }),
+  );
+
+  server.registerTool(
+    "decision_validate",
+    {
+      description:
+        "Check whether state matches a specific installed decision template version without running inference.",
+      inputSchema: templateValidateInputSchema,
+      outputSchema: templateValidateOutputSchema,
+      annotations: localAnnotations,
+    },
+    async ({ template, state }) => {
+      try {
+        const valid = await templates.validateState(template, state);
+        return ok(valid ? { template, valid } : { template, valid, message: invalidState });
+      } catch (error) {
+        return fail(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "decision_run",
+    {
+      description:
+        "Run an installed decision template at its specified version. Hosted inference may receive state and charge for the request.",
+      inputSchema: templateRunInputSchema,
+      outputSchema: templateRunOutputSchema,
+      annotations: inferenceAnnotations,
+    },
+    async ({ template, state, provider, model }, ctx) => {
+      try {
+        if (!(await templates.validateState(template, state))) {
+          throw new DecisionError("invalid_request", invalidState);
+        }
+        const { questions } = templates.get(template);
+        const expanded = decideInputSchema.safeParse({ state, questions, provider, model });
+        if (!expanded.success) {
+          throw new DecisionError(
+            "invalid_request",
+            "Expanded decision request is too large or invalid.",
+          );
+        }
+        const result = await runDecision({
+          ...expanded.data,
+          state: expanded.data.state as JsonValue,
+          context: { signal: ctx.mcpReq.signal },
+        });
+        return ok({ template, result });
       } catch (error) {
         return fail(error);
       }

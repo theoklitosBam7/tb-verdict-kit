@@ -1,0 +1,27 @@
+{
+  "id": "engineering.task-route",
+  "version": 1,
+  "description": "Choose the first work step for a software engineering task.",
+  "state_schema": {
+    "type": "object",
+    "properties": {
+      "task": { "type": "string", "minLength": 1 },
+      "context": { "type": "string" }
+    },
+    "required": ["task"],
+    "additionalProperties": false
+  },
+  "questions": {
+    "route": {
+      "type": "choice",
+      "instructions": "Choose the first work step that fits the task and its context.",
+      "criteria": {
+        "explain": "Answer from the available evidence with no code change.",
+        "implement": "Make a software change with a known outcome.",
+        "diagnose": "Find the cause of a failure or unexpected behavior.",
+        "research": "Verify external information needed to proceed.",
+        "design": "Work out the architecture or interface before implementation."
+      }
+    }
+  }
+}

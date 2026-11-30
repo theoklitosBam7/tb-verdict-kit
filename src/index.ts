@@ -2,12 +2,18 @@ import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { DecisionError } from "./errors.js";
 import { getProviderRegistry } from "./providers/index.js";
 import { createServer } from "./server.js";
+import { loadTemplateRegistry } from "./templates/registry.js";
 
 try {
   const registry = getProviderRegistry();
-  void serveStdio(() => createServer(registry));
+  const templates = loadTemplateRegistry(process.env.DECISION_TEMPLATE_DIR);
+  void serveStdio(() => createServer(registry, templates));
   console.error("Decision Models MCP server running on stdio");
 } catch (error) {
-  console.error(error instanceof DecisionError ? error.message : "Invalid provider configuration.");
+  console.error(
+    error instanceof DecisionError
+      ? error.message
+      : "Could not initialize the Decision Models MCP server.",
+  );
   process.exitCode = 1;
 }
