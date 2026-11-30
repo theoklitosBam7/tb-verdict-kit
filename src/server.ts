@@ -5,7 +5,8 @@ import {
   observeActionPolicy,
   type ActionPolicyRequest,
 } from "./action-policy.js";
-import { batchDecide, decide, gate } from "./decision.js";
+import { createDecisionCache } from "./cache.js";
+import { batchDecide, gate } from "./decision.js";
 import { readPolicyAdapterMode } from "./policy/events.js";
 import { loadPolicyProfile } from "./policy/registry.js";
 import { actionPolicyOutputSchema } from "./policy/schema.js";
@@ -53,7 +54,13 @@ export function createServer(
   profile = loadPolicyProfile(process.env.DECISION_POLICY_PROFILE, templates),
   mode = readPolicyAdapterMode(process.env.DECISION_ACTION_POLICY_MODE),
 ): McpServer {
-  const runDecision = (request: DecisionRequest) => decide(request, registry);
+  // One cache per server instance keeps cached results inside one client connection.
+  const cache = createDecisionCache(registry.cache);
+  const runDecision = async (request: DecisionRequest, scope?: string) => {
+    const { result, cache: status } = await cache.decide(request, registry, scope);
+    const meta = registry.cache.ttlMs > 0 ? { _meta: { "decision-models/cache": { status } } } : {};
+    return { result, meta };
+  };
   const server = new McpServer({ name: "decision-models", version: "0.1.0" });
 
   server.registerTool(
@@ -67,15 +74,14 @@ export function createServer(
     },
     async ({ state, questions, provider, model }, ctx) => {
       try {
-        return ok(
-          await runDecision({
-            state: state as JsonValue,
-            questions,
-            provider,
-            model,
-            context: { signal: ctx.mcpReq.signal },
-          }),
-        );
+        const { result, meta } = await runDecision({
+          state: state as JsonValue,
+          questions,
+          provider,
+          model,
+          context: { signal: ctx.mcpReq.signal },
+        });
+        return { ...ok(result), ...meta };
       } catch (error) {
         return fail(error);
       }
@@ -93,15 +99,14 @@ export function createServer(
     },
     async ({ state, labels, instructions, provider, model }, ctx) => {
       try {
-        return ok(
-          await runDecision({
-            state: state as JsonValue,
-            provider,
-            model,
-            context: { signal: ctx.mcpReq.signal },
-            questions: { classification: { type: "choice", instructions, criteria: labels } },
-          }),
-        );
+        const { result, meta } = await runDecision({
+          state: state as JsonValue,
+          provider,
+          model,
+          context: { signal: ctx.mcpReq.signal },
+          questions: { classification: { type: "choice", instructions, criteria: labels } },
+        });
+        return { ...ok(result), ...meta };
       } catch (error) {
         return fail(error);
       }
@@ -123,15 +128,14 @@ export function createServer(
           true_description || false_description
             ? { true: true_description, false: false_description }
             : undefined;
-        return ok(
-          await runDecision({
-            state: state as JsonValue,
-            provider,
-            model,
-            context: { signal: ctx.mcpReq.signal },
-            questions: { judgement: { type: "noul", instructions: question, criteria } },
-          }),
-        );
+        const { result, meta } = await runDecision({
+          state: state as JsonValue,
+          provider,
+          model,
+          context: { signal: ctx.mcpReq.signal },
+          questions: { judgement: { type: "noul", instructions: question, criteria } },
+        });
+        return { ...ok(result), ...meta };
       } catch (error) {
         return fail(error);
       }
@@ -148,15 +152,14 @@ export function createServer(
     },
     async ({ state, instructions, criteria, provider, model }, ctx) => {
       try {
-        return ok(
-          await runDecision({
-            state: state as JsonValue,
-            provider,
-            model,
-            context: { signal: ctx.mcpReq.signal },
-            questions: { score: { type: "score", instructions, criteria } },
-          }),
-        );
+        const { result, meta } = await runDecision({
+          state: state as JsonValue,
+          provider,
+          model,
+          context: { signal: ctx.mcpReq.signal },
+          questions: { score: { type: "score", instructions, criteria } },
+        });
+        return { ...ok(result), ...meta };
       } catch (error) {
         return fail(error);
       }
@@ -345,12 +348,15 @@ export function createServer(
             "Expanded decision request is too large or invalid.",
           );
         }
-        const result = await runDecision({
-          ...expanded.data,
-          state: expanded.data.state as JsonValue,
-          context: { signal: ctx.mcpReq.signal },
-        });
-        return ok({ template, result });
+        const { result, meta } = await runDecision(
+          {
+            ...expanded.data,
+            state: expanded.data.state as JsonValue,
+            context: { signal: ctx.mcpReq.signal },
+          },
+          `${template.id}@${template.version}`,
+        );
+        return { ...ok({ template, result }), ...meta };
       } catch (error) {
         return fail(error);
       }

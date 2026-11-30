@@ -1,5 +1,9 @@
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { readActionPolicyFailureMode, readActionPolicyScope } from "../../src/config.js";
+import {
+  readActionPolicyFailureMode,
+  readActionPolicyScope,
+  readCacheConfig,
+} from "../../src/config.js";
 import { DecisionError } from "../../src/errors.js";
 import { validateDecisionResponse } from "../../src/response.js";
 import { createServer } from "../../src/server.js";
@@ -61,6 +65,7 @@ const typesafe = provider("typesafe");
 
 void serveStdio(() =>
   createServer({
+    cache: readCacheConfig(process.env),
     defaultProvider: "ollama",
     actionPolicyTimeoutMs: 25_000,
     actionPolicyFailureMode: readActionPolicyFailureMode(process.env),
@@ -71,6 +76,7 @@ void serveStdio(() =>
       modelApproved: true,
     }),
     getProvider: (id) => (id === "typesafe" ? typesafe : ollama),
+    effectiveModel: (_id, model = "fixture-model") => model,
     listProviders: () => [ollama, typesafe],
   }),
 );

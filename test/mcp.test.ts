@@ -672,6 +672,52 @@ void test("Codex observe mode reports a block without returning a hook decision"
   });
 });
 
+void test("an opted-in cache reuses decision results but not action-policy results", async (t) => {
+  const client = openStdio(t, new URL("./fixtures/mcp-server.ts", import.meta.url), {
+    DECISION_CACHE_TTL_MS: "60000",
+  });
+  await initializeLegacy(client);
+  const call = async (name: string, arguments_: object) =>
+    successSchema.parse(await client.request("tools/call", { name, arguments: arguments_ }));
+  const cacheStatus = (result: z.infer<typeof successSchema>) =>
+    result._meta?.["decision-models/cache"];
+
+  const decideArgs = {
+    state: { task: "Update a unit test." },
+    questions: {
+      route: { type: "choice", instructions: "Route.", criteria: { a: null, b: null } },
+    },
+    model: "observe-call-count",
+  };
+  const first = await call("decision_decide", decideArgs);
+  const second = await call("decision_decide", decideArgs);
+  assert.deepEqual(cacheStatus(first), { status: "miss" });
+  assert.deepEqual(cacheStatus(second), { status: "hit" });
+  assert.deepEqual(second.structuredContent, first.structuredContent);
+  assert.equal(second.content[0].text, first.content[0].text);
+
+  const runArgs = {
+    template: { id: "engineering.task-route", version: 1 },
+    state: decideArgs.state,
+    model: "observe-call-count",
+  };
+  assert.deepEqual(cacheStatus(await call("decision_run", runArgs)), { status: "miss" });
+  assert.deepEqual(cacheStatus(await call("decision_run", runArgs)), { status: "hit" });
+
+  const policyArgs = {
+    tool_name: "Bash",
+    tool_input: { command: "project-task" },
+    scope: "all",
+    model: "observe-call-count",
+  };
+  for (let attempt = 0; attempt < 2; attempt++) {
+    assert.equal(cacheStatus(await call("decision_action_policy", policyArgs)), undefined);
+  }
+  t.after(() =>
+    assert.equal(client.diagnostics().match(/policy fixture reached provider/g)?.length, 4),
+  );
+});
+
 void test("disabled Codex hooks skip inference while explicit policy calls still run", async (t) => {
   const client = openStdio(t, new URL("./fixtures/mcp-server.ts", import.meta.url), {
     DECISION_ACTION_POLICY_MODE: "disabled",

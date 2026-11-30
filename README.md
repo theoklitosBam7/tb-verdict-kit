@@ -101,6 +101,18 @@ The default `failure_mode: "fail_fast"` preserves the existing result array and 
 
 Successful result data is limited to 1 MiB per item and 4 MiB per batch, measured as compact JSON before the result envelope. In partial mode, the server applies the aggregate limit in input order and reports `output_limit` for items that exceed the available space.
 
+## Decision cache
+
+Caching is off by default. Set `DECISION_CACHE_TTL_MS` to a value from 1 to 300000 and restart the MCP connection to reuse identical results from `decision_decide`, `decision_classify`, `decision_boolean`, `decision_score`, and `decision_run`. `DECISION_CACHE_MAX_ENTRIES` limits the number of entries. The default is 256, and the maximum is 10000. The server also limits cached result data to 8 MiB.
+
+- A request matches an entry only when it has the same provider, effective model, template version, state, and questions. The order of keys in state objects does not matter. The order of questions, criteria, and arrays does.
+- Concurrent identical requests share one inference. When one caller cancels, the inference continues for the others. It stops when all callers cancel.
+- The cache stores only successful, validated results. Errors are not cached. The cache stores a SHA-256 key, not the raw request.
+- Requests whose state contains a recognizable secret bypass the cache. `decision_action_policy`, `decision_batch`, and evaluation runs do not use it.
+- Each server connection has its own cache, held in memory only. Entries expire after the TTL. The server does not yet know model revisions, so the TTL is limited to five minutes. After you replace a model with the same name, restart the connection.
+
+When caching is enabled, results include `{"status":"hit" | "miss" | "shared" | "bypass"}` in MCP metadata under `decision-models/cache`. The structured result and JSON text are unchanged.
+
 ## Versioned decision templates
 
 The two reusable engineering templates accept an optional `context` string. The server also exposes `engineering.action-risk@1`, which supplies the questions for action policy profiles.

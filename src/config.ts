@@ -26,7 +26,13 @@ export type TypeSafeConfig =
   | Readonly<{ status: "inactive" | "invalid"; detail: string }>
   | (ModelConfig & Readonly<{ status: "configured"; apiKey: string; timeoutMs: number }>);
 
+export type CacheConfig = Readonly<{ ttlMs: number; maxEntries: number; maxBytes: number }>;
+
+// Model revisions are unknown until provider discovery reports them, so entries stay short-lived.
+const MAX_CACHE_TTL_MS = 300_000;
+
 export type ProviderConfig = Readonly<{
+  cache: CacheConfig;
   actionPolicyTimeoutMs: number;
   actionPolicyFailureMode: ActionPolicyFailureMode;
   actionPolicyScope: "consequential" | "strict";
@@ -141,6 +147,43 @@ function readTypeSafe(env: NodeJS.ProcessEnv, allowed: boolean): TypeSafeConfig 
   }
 }
 
+function parseBoundedInteger(
+  value: string | undefined,
+  fallback: number,
+  minimum: number,
+  maximum: number,
+  name: string,
+): number {
+  const parsed = Number(value ?? fallback);
+  if (!Number.isInteger(parsed) || parsed < minimum || parsed > maximum) {
+    throw new DecisionError(
+      "configuration",
+      `${name} must be an integer between ${minimum} and ${maximum}.`,
+    );
+  }
+  return parsed;
+}
+
+export function readCacheConfig(env: NodeJS.ProcessEnv): CacheConfig {
+  return Object.freeze({
+    ttlMs: parseBoundedInteger(
+      env.DECISION_CACHE_TTL_MS,
+      0,
+      0,
+      MAX_CACHE_TTL_MS,
+      "DECISION_CACHE_TTL_MS",
+    ),
+    maxEntries: parseBoundedInteger(
+      env.DECISION_CACHE_MAX_ENTRIES,
+      256,
+      1,
+      10_000,
+      "DECISION_CACHE_MAX_ENTRIES",
+    ),
+    maxBytes: 8 * 1_048_576,
+  });
+}
+
 export function readActionPolicyFailureMode(env: NodeJS.ProcessEnv): ActionPolicyFailureMode {
   const mode = env.DECISION_ACTION_POLICY_FAILURE_MODE ?? "native";
   if (mode === "native" || mode === "review" || mode === "block") return mode;
@@ -190,6 +233,7 @@ export function readProviderConfig(env: NodeJS.ProcessEnv): ProviderConfig {
     throw new DecisionError("configuration", typesafe.detail);
   }
   return Object.freeze({
+    cache: readCacheConfig(env),
     defaultProvider,
     allowedProviders,
     actionPolicyFailureMode: readActionPolicyFailureMode(env),

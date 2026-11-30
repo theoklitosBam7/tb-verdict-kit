@@ -29,23 +29,34 @@ export function createProviderRegistry(env: NodeJS.ProcessEnv) {
     return provider;
   }
 
+  function configuredSettings(id: string) {
+    getProvider(id);
+    const settings = id === "ollama" ? config.ollama : config.typesafe;
+    if ("status" in settings && settings.status !== "configured") {
+      throw new DecisionError("configuration", settings.detail);
+    }
+    return settings;
+  }
+
+  function effectiveModel(id: string = config.defaultProvider, requestedModel?: string) {
+    return resolveModel(
+      configuredSettings(id),
+      requestedModel,
+      id === "ollama" ? "OLLAMA_ALLOWED_MODELS" : "TYPESAFE_ALLOWED_MODELS",
+    );
+  }
+
   return {
+    cache: config.cache,
     actionPolicyTimeoutMs: config.actionPolicyTimeoutMs,
     actionPolicyFailureMode: config.actionPolicyFailureMode,
     actionPolicyScope: config.actionPolicyScope,
     defaultProvider: config.defaultProvider,
     getProvider,
+    effectiveModel,
     resolveActionPolicyTarget(id: string = config.defaultProvider, requestedModel?: string) {
-      getProvider(id);
-      const settings = id === "ollama" ? config.ollama : config.typesafe;
-      if ("status" in settings && settings.status !== "configured") {
-        throw new DecisionError("configuration", settings.detail);
-      }
-      const model = resolveModel(
-        settings,
-        requestedModel,
-        id === "ollama" ? "OLLAMA_ALLOWED_MODELS" : "TYPESAFE_ALLOWED_MODELS",
-      );
+      const settings = configuredSettings(id);
+      const model = effectiveModel(id, requestedModel);
       const locality = id === "ollama" ? classifyOllamaLocality(config.ollama, model) : "non-local";
       const modelApproved =
         model === settings.defaultModel || settings.allowedModels?.includes(model) === true;
