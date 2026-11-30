@@ -177,7 +177,7 @@ export async function evaluateActionPolicy(
       status: "failed",
       action:
         failureMode === "native"
-          ? requireReview || reasonCode === "configuration"
+          ? requireReview || reasonCode === "configuration" || reasonCode === "invalid_response"
             ? "review"
             : "allow"
           : failureMode,

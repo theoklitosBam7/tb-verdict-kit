@@ -53,7 +53,7 @@ Set `DECISION_ACTION_POLICY_FAILURE_MODE` in the MCP server environment and reco
 
 | Setting            | Result when the policy tool handles a failure                                             |
 | ------------------ | ----------------------------------------------------------------------------------------- |
-| `native` (default) | Returns no hook decision. Codex applies its normal permissions.                           |
+| `native` (default) | Defers to Codex permissions. Invalid provider responses require review.                   |
 | `review`           | Adds model-visible context with the failure reason. Codex applies its normal permissions. |
 | `block`            | Returns a denial for the matched tool call.                                               |
 

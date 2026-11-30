@@ -539,47 +539,49 @@ void test("Codex hook denies a handled provider timeout in block mode", async (t
   );
 });
 
-void test("invalid provider answers report a stable policy failure without trusting a call-time mode", async (t) => {
-  const client = openStdio(t, new URL("./fixtures/mcp-server.ts", import.meta.url), {
-    DECISION_ACTION_POLICY_FAILURE_MODE: "review",
-  });
-  await initializeLegacy(client);
-
-  const call = (output: string, extra: object = {}) =>
-    client.request("tools/call", {
-      name: "decision_action_policy",
-      arguments: {
-        tool_name: "Bash",
-        tool_input: { command: "git status" },
-        scope: "all",
-        output,
-        model: "policy-invalid",
-        ...extra,
-      },
+for (const mode of ["native", "review"] as const) {
+  void test(`invalid provider answers require policy review in ${mode} mode`, async (t) => {
+    const client = openStdio(t, new URL("./fixtures/mcp-server.ts", import.meta.url), {
+      DECISION_ACTION_POLICY_FAILURE_MODE: mode,
     });
+    await initializeLegacy(client);
 
-  const result = successSchema.parse(await call("result", { failureMode: "native" }));
-  assert.deepEqual(result.structuredContent, {
-    status: "failed",
-    action: "review",
-    evaluated: false,
-    reasonCode: "invalid_response",
-    profile: defaultPolicy,
-    reasons: ["Decision policy failed (invalid_response)"],
+    const call = (output: string, extra: object = {}) =>
+      client.request("tools/call", {
+        name: "decision_action_policy",
+        arguments: {
+          tool_name: "Bash",
+          tool_input: { command: "git status" },
+          scope: "all",
+          output,
+          model: "policy-invalid",
+          ...extra,
+        },
+      });
+
+    const result = successSchema.parse(await call("result", { failureMode: "native" }));
+    assert.deepEqual(result.structuredContent, {
+      status: "failed",
+      action: "review",
+      evaluated: false,
+      reasonCode: "invalid_response",
+      profile: defaultPolicy,
+      reasons: ["Decision policy failed (invalid_response)"],
+    });
+    assert.deepEqual(JSON.parse(result.content[0].text), result.structuredContent);
+
+    const hook = successSchema.parse(await call("codex_pre_tool_use"));
+    const { hookSpecificOutput } = z
+      .object({
+        hookSpecificOutput: z.strictObject({
+          hookEventName: z.literal("PreToolUse"),
+          additionalContext: z.string(),
+        }),
+      })
+      .parse(hook.structuredContent);
+    assert.match(hookSpecificOutput.additionalContext, /invalid_response/);
   });
-  assert.deepEqual(JSON.parse(result.content[0].text), result.structuredContent);
-
-  const hook = successSchema.parse(await call("codex_pre_tool_use"));
-  const { hookSpecificOutput } = z
-    .object({
-      hookSpecificOutput: z.strictObject({
-        hookEventName: z.literal("PreToolUse"),
-        additionalContext: z.string(),
-      }),
-    })
-    .parse(hook.structuredContent);
-  assert.match(hookSpecificOutput.additionalContext, /invalid_response/);
-});
+}
 
 void test("native policy failures and recursive skips make no Codex permission decision", async (t) => {
   const client = openStdio(t, new URL("./fixtures/mcp-server.ts", import.meta.url));

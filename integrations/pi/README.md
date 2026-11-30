@@ -66,7 +66,7 @@ Set `DECISION_ACTION_POLICY_FAILURE_MODE` in Pi's environment before starting Pi
 
 | Setting            | Result for a provider failure or a missing policy module                                                            |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| `native` (default) | Returns control to Pi. Interactive sessions show a warning.                                                         |
+| `native` (default) | Defers to Pi with a warning in interactive sessions. Invalid provider responses require review.                     |
 | `review`           | Asks for confirmation. The extension blocks if Pi lacks an approval UI, the UI fails, or the user rejects the call. |
 | `block`            | Blocks the call.                                                                                                    |
 
