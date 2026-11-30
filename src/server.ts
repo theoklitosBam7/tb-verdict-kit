@@ -26,7 +26,10 @@ import { batchDecide, gate } from "./decision.js";
 import { readPolicyAdapterMode, recordPolicyObservation } from "./policy/events.js";
 import { loadPolicyProfile } from "./policy/registry.js";
 import { actionPolicyOutputSchema } from "./policy/schema.js";
+import { readTelemetryConfig } from "./config.js";
 import { DecisionError } from "./errors.js";
+import { toolEvent } from "./telemetry/events.js";
+import { createTelemetrySink, type TelemetrySink } from "./telemetry/sink.js";
 import type { ProviderRegistry } from "./providers/index.js";
 import type { DecisionRequest, JsonValue } from "./types.js";
 import {
@@ -59,9 +62,14 @@ const ok = (structuredContent: object, legacyValue: unknown = structuredContent,
   content: [{ type: "text" as const, text: JSON.stringify(legacyValue, null, indent) }],
 });
 
+// Error codes for telemetry. The MCP error result itself carries only the message.
+const failureCodes = new WeakMap<object, string>();
+
 const fail = (error: unknown) => {
   const message = error instanceof DecisionError ? error.message : "Decision failed.";
-  return { content: [{ type: "text" as const, text: message }], isError: true };
+  const result = { content: [{ type: "text" as const, text: message }], isError: true };
+  failureCodes.set(result, error instanceof DecisionError ? error.code : "internal");
+  return result;
 };
 
 export function createServer(
@@ -77,6 +85,7 @@ export function createServer(
     profile,
     registry,
   ),
+  telemetry: TelemetrySink = createTelemetrySink(readTelemetryConfig(process.env)),
 ): McpServer {
   // One cache per server instance keeps cached results inside one client connection.
   const cache = createDecisionCache(registry.cache);
@@ -89,6 +98,30 @@ export function createServer(
     return { result, meta: Object.keys(meta).length > 0 ? { _meta: meta } : {} };
   };
   const server = new McpServer({ name: "decision-models", version: "0.1.0" });
+  if (telemetry.enabled) {
+    // Inference tools record one event per call. Local tools such as templates and gate
+    // make no model call and record nothing.
+    const register = server.registerTool.bind(server);
+    server.registerTool = ((
+      name: string,
+      config: { annotations?: object },
+      handler: (...args: unknown[]) => Promise<object>,
+    ) =>
+      register(
+        name,
+        config as never,
+        (config.annotations === inferenceAnnotations
+          ? async (...args: unknown[]) => {
+              const start = performance.now();
+              const result = await handler(...args);
+              telemetry.emit(
+                toolEvent(name, result, performance.now() - start, failureCodes.get(result)),
+              );
+              return result;
+            }
+          : handler) as never,
+      )) as typeof server.registerTool;
+  }
 
   server.registerTool(
     "decision_decide",

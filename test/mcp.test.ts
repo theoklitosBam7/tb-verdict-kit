@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -890,4 +890,69 @@ void test("an unknown or mismatched action-policy consensus profile stops the se
     assert.equal(processResult.stdout, "");
     assert.match(processResult.stderr, message);
   }
+});
+
+void test("telemetry records one bounded event per inference call without request data", async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "decision-telemetry-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const file = join(directory, "audit.jsonl");
+  const client = openStdio(t, new URL("./fixtures/mcp-server.ts", import.meta.url), {
+    DECISION_TELEMETRY_FILE: file,
+    DECISION_CACHE_TTL_MS: "60000",
+  });
+  await initializeLegacy(client);
+  const secret = "password=Seeded-Secret-7f3a";
+  const questions = { flag: { type: "noul", instructions: "Apply the flag?" } };
+  const call = (name: string, args: object) =>
+    client.request("tools/call", { name, arguments: args });
+
+  await call("decision_decide", { state: "plain", questions });
+  await call("decision_decide", { state: "plain", questions });
+  await call("decision_decide", { state: { note: secret }, questions });
+  await call("decision_decide", { state: "provider error", questions });
+  await call("decision_action_policy", {
+    tool_name: "Bash",
+    tool_input: { command: `echo ${secret}` },
+  });
+  await call("decision_templates", {});
+
+  const text = readFileSync(file, "utf8");
+  assert.equal(text.includes("Seeded-Secret"), false);
+  assert.equal(text.includes("plain"), false);
+  if (process.platform !== "win32") assert.equal(statSync(file).mode & 0o777, 0o600);
+  const events = text
+    .trim()
+    .split("\n")
+    .map((line) => JSON.parse(line) as Record<string, unknown>);
+  assert.equal(new Set(events.map((event) => event.id)).size, events.length);
+  for (const event of events) {
+    assert.equal(event.event, "decision_telemetry");
+    assert.equal(event.version, 1);
+    assert.equal(typeof event.time, "string");
+    assert.ok(Number.isInteger(event.latencyMs) && (event.latencyMs as number) >= 0);
+  }
+  const strip = ({ id: _id, time: _time, latencyMs: _latency, ...rest }: Record<string, unknown>) =>
+    rest;
+  const decided = {
+    event: "decision_telemetry",
+    version: 1,
+    tool: "decision_decide",
+    status: "ok",
+  };
+  assert.deepEqual(events.map(strip), [
+    { ...decided, provider: "ollama", model: "fixture-model", cache: "miss" },
+    { ...decided, provider: "ollama", model: "fixture-model", cache: "hit" },
+    { ...decided, provider: "ollama", model: "fixture-model", cache: "bypass" },
+    { ...decided, status: "error", errorCode: "transport" },
+    {
+      event: "decision_telemetry",
+      version: 1,
+      tool: "decision_action_policy",
+      status: "ok",
+      profile: defaultPolicy,
+      outcome: "skipped",
+      action: "allow",
+      reasonCode: "out_of_scope",
+    },
+  ]);
 });

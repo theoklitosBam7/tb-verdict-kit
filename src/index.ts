@@ -1,5 +1,7 @@
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
+import { readTelemetryConfig } from "./config.js";
 import { DecisionError } from "./errors.js";
+import { createTelemetrySink } from "./telemetry/sink.js";
 import { readPolicyAdapterMode } from "./policy/events.js";
 import { loadPolicyProfile } from "./policy/registry.js";
 import { getProviderRegistry } from "./providers/index.js";
@@ -14,6 +16,7 @@ try {
   const profile = loadPolicyProfile(process.env.DECISION_POLICY_PROFILE, templates);
   const mode = readPolicyAdapterMode(process.env.DECISION_ACTION_POLICY_MODE);
   const cascades = loadCascadeRegistry(templates);
+  const telemetry = createTelemetrySink(readTelemetryConfig(process.env));
   const consensuses = loadConsensusRegistry(templates);
   const actionConsensus = loadActionPolicyConsensus(
     process.env.DECISION_ACTION_POLICY_CONSENSUS,
@@ -22,7 +25,16 @@ try {
     registry,
   );
   void serveStdio(() =>
-    createServer(registry, templates, profile, mode, cascades, consensuses, actionConsensus),
+    createServer(
+      registry,
+      templates,
+      profile,
+      mode,
+      cascades,
+      consensuses,
+      actionConsensus,
+      telemetry,
+    ),
   );
   console.error("Decision Models MCP server running on stdio");
 } catch (error) {

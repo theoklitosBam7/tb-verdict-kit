@@ -1,4 +1,5 @@
 import { isIP } from "node:net";
+import { isAbsolute } from "node:path";
 import { DecisionError } from "./errors.js";
 
 const providerIds = ["ollama", "typesafe"] as const;
@@ -190,6 +191,33 @@ export function readCacheConfig(env: NodeJS.ProcessEnv): CacheConfig {
       "DECISION_CACHE_MAX_ENTRIES",
     ),
     maxBytes: 8 * 1_048_576,
+  });
+}
+
+export type TelemetryConfig = Readonly<{ file?: string; maxBytes: number; maxFiles: number }>;
+
+// Telemetry is off unless an operator names an absolute audit file.
+export function readTelemetryConfig(env: NodeJS.ProcessEnv): TelemetryConfig {
+  const file = env.DECISION_TELEMETRY_FILE;
+  if (file !== undefined && !isAbsolute(file)) {
+    throw new DecisionError("configuration", "DECISION_TELEMETRY_FILE must be an absolute path.");
+  }
+  return Object.freeze({
+    file,
+    maxBytes: parseBoundedInteger(
+      env.DECISION_TELEMETRY_MAX_BYTES,
+      10 * 1_048_576,
+      65_536,
+      1_073_741_824,
+      "DECISION_TELEMETRY_MAX_BYTES",
+    ),
+    maxFiles: parseBoundedInteger(
+      env.DECISION_TELEMETRY_MAX_FILES,
+      3,
+      1,
+      20,
+      "DECISION_TELEMETRY_MAX_FILES",
+    ),
   });
 }
 

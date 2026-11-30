@@ -180,6 +180,21 @@ The setting is opt-in, and it is not the default, because the evidence is small.
 
 To benchmark a consensus profile, run `pnpm eval --dataset <jsonl> --consensus <id@version> --seed <integer> --out-dir <directory>` without `--provider` or `--model`. Action-policy records use conservative aggregation. Other records count `disagreed` and `no_quorum` as abstained items. The report adds a `consensus` object with the number of model calls and a count of each outcome.
 
+## Decision telemetry
+
+Telemetry is off by default. To turn it on, set `DECISION_TELEMETRY_FILE` to an absolute path in the MCP server environment and restart the connection. The server then appends one JSON line to that file for each call to an inference tool: the decision tools, `decision_batch`, `decision_action_policy`, `decision_run`, `decision_cascade`, and `decision_consensus`. Local tools such as `decision_gate` and `decision_templates` record nothing.
+
+Each event has `event`, `version`, a random `id`, `time`, `tool`, `status` (`ok` or `error`), and `latencyMs`. When they apply, it also has `errorCode`, `provider`, `model`, `template`, `profile`, `cascade`, `consensus`, `outcome`, `action`, `reasonCode`, `items` (the batch size), `cache`, and up to eight routing `attempts`. Each field must match a fixed list of values or a short identifier pattern. A value that does not match is left out.
+
+Events never contain request state, tool input, answers, reasons, or error messages. Model names have passed the model allowlist, and the IDs of templates and profiles come from the installed registries.
+
+- The server creates the file with owner-only permissions (`0600`). It does not change the permissions of an existing file.
+- When the next line would make the file larger than `DECISION_TELEMETRY_MAX_BYTES` (default 10 MiB), the server renames it to `<file>.1` and shifts older files up. It keeps `DECISION_TELEMETRY_MAX_FILES` old files (default 3) and deletes older ones. This limits retention by size, not by age.
+- Lines are written synchronously, so lines from concurrent calls do not interleave.
+- If a write fails, the server writes one message to stderr and continues. Telemetry never changes a decision result.
+
+The server has no OpenTelemetry exporter. An exporter would add dependencies that need a review first.
+
 ## Provider readiness
 
 `decision_providers` keeps the `id`, `description`, `ok`, and `detail` fields. `ok` is `true` when the provider endpoint answered the discovery request. Each provider also reports one `readiness` value:
