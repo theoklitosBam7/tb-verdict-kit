@@ -3,63 +3,66 @@
 ## Scope and workflow
 
 - Keep changes within the requested scope. Preserve unrelated staged and unstaged work.
-- Before editing, identify the requested outcome, affected files and public interfaces, and checks that will verify the change.
-- For source, dependency, or tool-configuration changes, inspect `package.json` for scripts and runtime requirements. Use pnpm at the version declared there.
-- When changing setup, MCP host configuration, or provider integration, read `README.md`. Verify its claims against the implementation before editing the documentation.
+- Use pnpm at the version in `package.json` (`packageManager`). Its `scripts` are the source of truth for commands.
+- When changing setup, MCP host configuration, provider integration, or public SDK and CLI behavior, read `README.md`. Verify its claims against the implementation before editing the documentation.
+- Write commit messages in the style of `git log`: a Conventional Commit subject, a short wrapped body, and the trailers that earlier commits use.
 
-## Module boundaries
+## Module ownership
 
-Before changing runtime behavior, read the relevant modules:
+Before changing runtime behavior, read the modules that own it. The [Architecture section of the README](README.md#architecture) maps each module. These ownership rules apply:
 
-- `src/index.ts` defines MCP tools and formats tool results and errors.
-- `src/schemas.ts` validates tool inputs. `src/types.ts` defines the shared decision and provider contracts.
-- `src/decision.ts` coordinates decisions, concurrent batches, and local gate policies.
-- `src/providers/index.ts` selects and registers providers. Provider implementations translate requests and normalize responses.
-- `src/http.ts` handles JSON transport, timeouts, and provider errors.
+- `src/engine.ts` loads startup settings once. The MCP server (`src/index.ts`, `src/server.ts`), the CLI (`src/cli.ts`), and the SDK (`src/public.ts`) all go through it. Put behavior that MCP and the CLI share in the shared helpers, so both paths return the same results.
+- `src/public.ts` is the public SDK surface. Keep it free of side effects on import, and export only what callers need.
+- Keep provider endpoints, authentication, and payload translation in the provider implementations under `src/providers/`. Register a provider through the `DecisionProvider` contract and the registry. Every MCP tool works with every registered provider.
 
-Keep provider-specific endpoints, authentication, and payload translation in provider implementations. Register providers through the shared `DecisionProvider` contract and registry, not through provider-specific MCP tools.
+## Invariants
 
-## Compatibility and implementation
-
-- Preserve tool names, input defaults, validation bounds, and response shapes unless the request explicitly changes them. Keep schemas and TypeScript contracts consistent.
+- Preserve tool names, input defaults, validation bounds, response shapes, CLI exit codes, and SDK exports unless the request explicitly changes them. Keep the Zod schemas and TypeScript contracts consistent.
 - Preserve per-call provider and model overrides. Check fallback behavior when changing environment configuration.
 - Preserve batch result order regardless of completion order, and honor the requested concurrency limit.
 - Keep gate evaluation local. Preserve the priority of `block` over `review` over `allow`.
-- Use `.js` extensions for relative imports in TypeScript, consistent with the NodeNext configuration.
-- Validate external data before relying on its structure. Prefer existing Zod schemas and explicit narrowing over unchecked casts.
-- Keep stdout reserved for MCP protocol traffic. Send diagnostics to stderr and redact credentials and sensitive payloads.
+- Send raw action-policy input only to approved local models. A hosted or unverified target receives only the reduced view from `src/policy/payload.ts`.
+- Reserve stdout for MCP protocol traffic in the server and for the JSON result in the CLI. Send diagnostics to stderr and redact credentials and sensitive payloads.
+- Use `.js` extensions for relative imports, consistent with the NodeNext configuration.
+- Validate external data before relying on its structure. Use the existing Zod schemas and explicit narrowing.
 - Treat `dist/` as generated output. Make implementation changes in `src/` and run the build.
+
+## Versioned data and evaluation
+
+- Policy profiles (`policies/`), routing profiles (`config/routing/`), templates (`templates/`), and evaluation datasets (`eval/datasets/`) are versioned. To change one, add a new version and keep the old version unchanged.
+- Use each held-out split (`*.holdout.*.jsonl`) once, to compare a fixed routing profile with the baseline. Tune and select on the development splits only. Ask before any held-out run.
+- Write each evaluation run to a new output directory, and record its results in `docs/evaluation.md`.
 
 ## Environment and dependency safety
 
-The server reads `process.env` and does not load `.env` automatically. When diagnosing runtime configuration, inspect the actual launch command and process environment.
+The server reads `process.env` and does not load `.env` itself. When diagnosing runtime configuration, inspect the actual launch command and process environment.
 
-- Consult `.env.example` for supported environment variables. Keep real credentials in local configuration and redact them from output.
-- To load a local environment file, supply an explicit Node.js `--env-file` argument or configure environment variables in the MCP host.
-- Restart the MCP server connection after launch arguments or environment variables change. A successful build does not update an already running process.
+- `.env.example` lists the supported environment variables. Keep real credentials in local configuration, load them with an explicit Node.js `--env-file` argument or the MCP host environment, and redact them from output.
+- Restart the MCP server connection after launch arguments or environment variables change. A successful build does not update a running process.
 - Distinguish provider availability from model availability. A reachable Ollama server does not prove that the selected model is installed.
-- Use `pnpm install --frozen-lockfile` in CI and when verifying an existing lockfile. If a dependency change requires a lockfile update, run `pnpm install` and review the lockfile diff.
-- Review dependency build-script approvals individually. Obtain approval before allowing a newly blocked script, and retain existing pnpm security settings.
+- Use `pnpm install --frozen-lockfile` to verify an existing lockfile. When a dependency change needs a lockfile update, run `pnpm install` and review the lockfile diff.
+- Review dependency build-script approvals individually. Obtain approval before allowing a newly blocked script, and keep the existing settings in `pnpm-workspace.yaml`.
 
 ## Test-driven development
 
-For every coding task that adds or changes executable behavior, load and follow the `tdd` skill before implementation. Its instructions are in `.agents/skills/tdd/SKILL.md`, relative to the repository root. If the skill is unavailable or a meaningful executable test is blocked, stop and report the blocker before continuing.
+For every task that adds or changes executable behavior, load the `tdd` skill (`.agents/skills/tdd/SKILL.md`) and follow it before implementation. Each change starts with a test that goes red for the right reason. If the skill is unavailable or a meaningful executable test is blocked, stop and report the blocker.
 
-Skip TDD for discovery, documentation, compatibility audits, and repository maintenance that do not change executable behavior. Run checks appropriate to that work.
+Discovery, documentation, compatibility audits, and repository maintenance that do not change executable behavior skip TDD and run the checks that fit the work.
 
 ## Verification and completion
 
-For source, dependency, or tool-configuration changes, run all four checks:
+For source, dependency, or tool-configuration changes, run the same checks as CI:
 
 ```bash
 pnpm run lint:check
 pnpm run fmt:check
 pnpm run typecheck
 pnpm run build
+pnpm test
 ```
 
-- Run the check commands before applying automatic fixes. Limit formatting or automatic fixes to files within the requested scope, then rerun the checks.
-- When a change affects routing, batch ordering, gate policy, or error handling, verify it with deterministic regression tests. Run live provider checks only when the required service and credentials are available; report them separately.
-- When reporting a classification result, include a probability only if the provider returned it. Identify the provider and model, and report service failures as errors rather than results.
-- Before completion, inspect the full diff, both staged and unstaged, for unintended or out-of-scope changes. Run `git diff --check`; if you staged your changes, also run `git diff --cached --check`.
-- Report changed files and each relevant check result. Explain why any required check or regression test was not run or added.
+- Run the checks before applying automatic fixes. Limit formatting and automatic fixes to files in the requested scope, then run the checks again.
+- Cover changes to routing, batch ordering, gate policy, error handling, or CLI exit codes with deterministic regression tests. Run live provider checks only when the service and credentials are available, and report them separately.
+- When reporting a classification result, identify the provider and model, and include a probability only if the provider returned it. Report service failures as errors, not as results.
+- Before completion, inspect the full staged and unstaged diff for out-of-scope changes. Run `git diff --check`, and `git diff --cached --check` when changes are staged.
+- Report the changed files and each check result. Explain why any required check or regression test did not run.
