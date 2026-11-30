@@ -112,7 +112,7 @@ export function validateDecisionResponse(
   provider: string,
   request: DecisionRequest,
   raw: JsonValue,
-  fallbackModel?: string,
+  resolvedModel = request.model,
 ): DecisionResponse {
   const object = asObject(raw, `${provider} returned an unexpected response shape.`);
   const answers = asObject(
@@ -140,7 +140,7 @@ export function validateDecisionResponse(
 
   return {
     provider,
-    model: typeof object.model === "string" ? object.model : fallbackModel,
+    model: resolvedModel,
     answers: validated,
     usage: object.usage,
   };

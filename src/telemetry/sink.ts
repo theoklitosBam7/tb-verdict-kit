@@ -1,4 +1,13 @@
-import { appendFileSync, renameSync, rmSync, statSync } from "node:fs";
+import {
+  appendFileSync,
+  closeSync,
+  constants,
+  fstatSync,
+  lstatSync,
+  openSync,
+  renameSync,
+  rmSync,
+} from "node:fs";
 import type { TelemetryConfig } from "../config.js";
 import type { TelemetryEvent } from "./events.js";
 
@@ -13,13 +22,10 @@ export function createTelemetrySink(config: TelemetryConfig): TelemetrySink {
   let reported = false;
 
   function rotate(incoming: number) {
-    let size: number;
-    try {
-      size = statSync(file as string).size;
-    } catch {
-      return;
-    }
-    if (size + incoming <= maxBytes) return;
+    const stat = lstatSync(file as string, { throwIfNoEntry: false });
+    if (!stat) return;
+    if (!stat.isFile()) throw new Error("Not a regular file.");
+    if (stat.size + incoming <= maxBytes) return;
     rmSync(`${file}.${maxFiles}`, { force: true });
     for (let index = maxFiles - 1; index >= 1; index--) {
       try {
@@ -37,7 +43,14 @@ export function createTelemetrySink(config: TelemetryConfig): TelemetrySink {
       try {
         const line = JSON.stringify(event) + "\n";
         rotate(Buffer.byteLength(line));
-        appendFileSync(file, line, { mode: 0o600 });
+        const { O_APPEND, O_CREAT, O_WRONLY, O_NOFOLLOW, O_NONBLOCK } = constants;
+        const fd = openSync(file, O_APPEND | O_CREAT | O_WRONLY | O_NOFOLLOW | O_NONBLOCK, 0o600);
+        try {
+          if (!fstatSync(fd).isFile()) throw new Error("Not a regular file.");
+          appendFileSync(fd, line);
+        } finally {
+          closeSync(fd);
+        }
       } catch {
         if (reported) return;
         reported = true;

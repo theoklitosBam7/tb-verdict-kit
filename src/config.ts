@@ -1,3 +1,4 @@
+import { lstatSync } from "node:fs";
 import { isIP } from "node:net";
 import { isAbsolute } from "node:path";
 import { DecisionError } from "./errors.js";
@@ -201,6 +202,16 @@ export function readTelemetryConfig(env: NodeJS.ProcessEnv): TelemetryConfig {
   const file = env.DECISION_TELEMETRY_FILE;
   if (file !== undefined && !isAbsolute(file)) {
     throw new DecisionError("configuration", "DECISION_TELEMETRY_FILE must be an absolute path.");
+  }
+  if (file !== undefined) {
+    try {
+      if (lstatSync(file, { throwIfNoEntry: false })?.isFile() === false) throw new Error();
+    } catch {
+      throw new DecisionError(
+        "configuration",
+        "DECISION_TELEMETRY_FILE must name a regular file or a new file.",
+      );
+    }
   }
   return Object.freeze({
     file,

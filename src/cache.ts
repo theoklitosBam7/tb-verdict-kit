@@ -5,7 +5,7 @@ import { routeDecision } from "./decision.js";
 import { DecisionError } from "./errors.js";
 import { containsRecognizedSecret } from "./policy/payload.js";
 import type { ProviderRegistry } from "./providers/index.js";
-import type { RouteAttempt } from "./routing/router.js";
+import { planTargets, type RouteAttempt } from "./routing/router.js";
 import type { DecisionContext, DecisionRequest, DecisionResponse, JsonValue } from "./types.js";
 
 export type CacheStatus = "hit" | "miss" | "shared" | "bypass";
@@ -89,9 +89,9 @@ export function createDecisionCache(config: CacheConfig, now: () => number = Dat
   function cacheKey(request: DecisionRequest, registry: ProviderRegistry, scope?: string) {
     if (config.ttlMs === 0 || containsRecognizedSecret(request.state)) return undefined;
     try {
-      const provider = registry.getProvider(request.provider).id;
-      const model = registry.effectiveModel(provider, request.model);
-      const material = [provider, model, scope ?? null, canonicalState(request.state)];
+      const targets = planTargets(registry, request.provider, request.model);
+      const { provider, model } = targets[0];
+      const material = [targets, scope ?? null, canonicalState(request.state)];
       const key = createHash("sha256")
         .update(JSON.stringify([...material, request.questions]))
         .digest("hex");

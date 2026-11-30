@@ -69,9 +69,10 @@ for (const [provider, fixture] of Object.entries({
   typesafe: typeSafeResponse,
 })) {
   void test(`${provider} answers preserve scores, optional fields and usage`, () => {
-    assert.deepEqual(validateDecisionResponse(provider, fixtureRequest, fixture), {
+    assert.deepEqual(validateDecisionResponse(provider, fixtureRequest, fixture, "approved"), {
       provider,
       ...fixture,
+      model: "approved",
     });
   });
 }

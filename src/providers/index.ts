@@ -1,6 +1,7 @@
 import { classifyOllamaLocality, readProviderConfig, resolveModel } from "../config.js";
 import { DecisionError } from "../errors.js";
 import type { DecisionProvider } from "../types.js";
+import { notConfigured } from "./discovery.js";
 import { OllamaProvider } from "./ollama.js";
 import { TypeSafeProvider } from "./typesafe.js";
 
@@ -74,7 +75,17 @@ export function createProviderRegistry(env: NodeJS.ProcessEnv) {
       };
     },
     listProviders(): DecisionProvider[] {
-      return [...providers.values()];
+      return [...providers.values()].map((provider) =>
+        allowedProviders.has(provider.id)
+          ? provider
+          : {
+              id: provider.id,
+              description: provider.description,
+              available: async () =>
+                notConfigured("Provider is not in DECISION_ALLOWED_PROVIDERS."),
+              decide: async (request) => getProvider(provider.id).decide(request),
+            },
+      );
     },
   };
 }

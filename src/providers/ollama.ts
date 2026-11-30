@@ -70,26 +70,30 @@ export class OllamaProvider implements DecisionProvider {
     if (!parsed.success) return unexpectedModelList("Ollama");
 
     return discovered(
-      names.map((name): ModelReadiness => {
-        const locality = classifyOllamaLocality(this.config, name);
-        const installed = parsed.data.models.find((model) =>
-          [model.name, model.model].some(
-            (installedName) => installedName && withTag(installedName) === withTag(name),
-          ),
-        );
-        const identity = { name, default: name === defaultModel, locality };
-        if (!installed) return { ...identity, status: "missing" };
-        const status = !installed.capabilities
-          ? "unknown"
-          : installed.capabilities.includes("decision")
-            ? "ready"
-            : "unsupported";
-        return {
-          ...identity,
-          status,
-          ...(installed.digest ? { revision: installed.digest } : {}),
-        };
-      }),
+      names
+        .filter((name) => !localOnly || classifyOllamaLocality(this.config, name) === "local")
+        .map((name): ModelReadiness => {
+          const locality = classifyOllamaLocality(this.config, name);
+          const installed = parsed.data.models.find((model) =>
+            [model.name, model.model].some(
+              (installedName) => installedName && withTag(installedName) === withTag(name),
+            ),
+          );
+          const identity = { name, default: name === defaultModel, locality };
+          if (!installed) return { ...identity, status: "missing" };
+          const status = !installed.capabilities
+            ? "unknown"
+            : installed.capabilities.includes("decision")
+              ? "ready"
+              : "unsupported";
+          return {
+            ...identity,
+            status,
+            ...(installed.digest && /^[0-9a-f]{12,64}$/i.test(installed.digest)
+              ? { revision: installed.digest }
+              : {}),
+          };
+        }),
     );
   }
 

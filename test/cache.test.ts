@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import { createDecisionCache } from "../src/cache.js";
 import { readProviderConfig } from "../src/config.js";
+import { DecisionProviderError } from "../src/http.js";
 import { createProviderRegistry } from "../src/providers/index.js";
 import type { DecisionProvider, DecisionQuestions, DecisionRequest } from "../src/types.js";
 
@@ -10,7 +11,10 @@ const questions: DecisionQuestions = {
   risky: { type: "noul", instructions: "Is it risky?" },
 };
 
-function setup(cacheConfig: { ttlMs: number; maxEntries: number; maxBytes?: number }) {
+function setup(
+  cacheConfig: { ttlMs: number; maxEntries: number; maxBytes?: number },
+  fallback = false,
+) {
   const calls: DecisionRequest[] = [];
   const pending: Array<{ resolve: () => void; reject: (error: unknown) => void }> = [];
   let deferred = false;
@@ -28,6 +32,9 @@ function setup(cacheConfig: { ttlMs: number; maxEntries: number; maxBytes?: numb
         });
       }
       if (fail) throw new Error("upstream failure");
+      if (fallback && request.model === "small") {
+        throw new DecisionProviderError("http", "busy", "ollama", 503);
+      }
       return {
         provider: "ollama",
         model: request.model,
@@ -39,6 +46,7 @@ function setup(cacheConfig: { ttlMs: number; maxEntries: number; maxBytes?: numb
     ...createProviderRegistry({
       OLLAMA_DECISION_MODEL: "small",
       OLLAMA_ALLOWED_MODELS: "small,large",
+      DECISION_FALLBACK: fallback ? "ollama:large" : undefined,
     }),
     getProvider: () => provider,
   };
@@ -75,6 +83,18 @@ void test("identical eligible requests share one inference and changed inputs mi
     assert.equal((await change()).cache, "miss");
   }
   assert.equal(calls.length, 5);
+});
+
+void test("an explicitly selected model cannot join a fallback-eligible flight", async () => {
+  const { calls, run } = setup({ ttlMs: 60_000, maxEntries: 16 }, true);
+  const implicit = run();
+  const explicit = run({ model: "small" });
+  await assert.rejects(explicit, { code: "http" });
+  assert.equal((await implicit).result.model, "large");
+  assert.deepEqual(
+    calls.map(({ model }) => model),
+    ["small", "small", "large"],
+  );
 });
 
 void test("entries expire after the TTL and the least recently used entry is evicted", async () => {

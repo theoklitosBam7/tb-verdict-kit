@@ -107,7 +107,7 @@ Successful result data is limited to 1 MiB per item and 4 MiB per batch, measure
 
 Caching is off by default. Set `DECISION_CACHE_TTL_MS` to a value from 1 to 300000 and restart the MCP connection to reuse identical results from `decision_decide`, `decision_classify`, `decision_boolean`, `decision_score`, and `decision_run`. `DECISION_CACHE_MAX_ENTRIES` limits the number of entries. The default is 256, and the maximum is 10000. The server also limits cached result data to 8 MiB.
 
-- A request matches an entry only when it has the same provider, effective model, template version, state, and questions. The order of keys in state objects does not matter. The order of questions, criteria, and arrays does.
+- A request matches an entry only when it has the same planned targets (including any fallback), template version, state, and questions. The order of keys in state objects does not matter. The order of questions, criteria, and arrays does.
 - Concurrent identical requests share one inference. When one caller cancels, the inference continues for the others. It stops when all callers cancel.
 - The cache stores only successful, validated results. Errors are not cached. The cache stores a SHA-256 key, not the raw request.
 - Requests whose state contains a recognizable secret bypass the cache. `decision_action_policy`, `decision_batch`, and evaluation runs do not use it.
@@ -182,7 +182,7 @@ To benchmark a consensus profile, run `pnpm eval --dataset <jsonl> --consensus <
 
 ## Decision telemetry
 
-Telemetry is off by default. To turn it on, set `DECISION_TELEMETRY_FILE` to an absolute path in the MCP server environment and restart the connection. The server then appends one JSON line to that file for each call to an inference tool: the decision tools, `decision_batch`, `decision_action_policy`, `decision_run`, `decision_cascade`, and `decision_consensus`. Local tools such as `decision_gate` and `decision_templates` record nothing.
+Telemetry is off by default. To turn it on, set `DECISION_TELEMETRY_FILE` to an absolute path for a regular file or a new file in the MCP server environment and restart the connection. Devices, FIFOs, and symlinks are not accepted. The server appends one JSON line to that file for each call to an inference tool: the decision tools, `decision_batch`, `decision_action_policy`, `decision_run`, `decision_cascade`, and `decision_consensus`. Local tools such as `decision_gate` and `decision_templates` record nothing.
 
 Each event has `event`, `version`, a random `id`, `time`, `tool`, `status` (`ok` or `error`), and `latencyMs`. When they apply, it also has `errorCode`, `provider`, `model`, `template`, `profile`, `cascade`, `consensus`, `outcome`, `action`, `reasonCode`, `items` (the batch size), `cache`, and up to eight routing `attempts`. Each field must match a fixed list of values or a short identifier pattern. A value that does not match is left out.
 
@@ -211,7 +211,7 @@ The server has no OpenTelemetry exporter. An exporter would add dependencies tha
 
 When the provider can list its models, the result includes `questionTypes` and a `models` list. The list contains only the models that the server accepts: the entries of `OLLAMA_ALLOWED_MODELS` or `TYPESAFE_ALLOWED_MODELS`, or the default model when no allowlist is set. Each model has a `status` (`ready`, `missing`, `unsupported`, or `unknown`), a `locality` (`local`, `non-local`, or `unknown`), and a `default` flag. Ollama models also include their digest as `revision`. TypeSafe does not report revisions.
 
-Discovery does not run inference. Ollama uses `GET /api/tags`. A model name without a tag matches the `latest` tag. Each server process reuses a discovery result for 10 seconds.
+Discovery does not run inference or contact denied providers. Those providers remain in the list as inactive. In local-only mode, discovery omits non-local models. Ollama uses `GET /api/tags`. A model name without a tag matches the `latest` tag. Each server process reuses a discovery result for 10 seconds.
 
 ## Versioned decision templates
 

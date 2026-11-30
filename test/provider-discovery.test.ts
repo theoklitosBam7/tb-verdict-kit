@@ -35,11 +35,12 @@ void test("Ollama discovery reports approved models, their revisions and decisio
         { name: "tev1:0.8b", model: "tev1:0.8b", digest, capabilities: ["decision"] },
         { name: "private-model:2b", digest: "f".repeat(64), capabilities: ["decision"] },
         { name: "nimble:latest", digest: "a".repeat(64), capabilities: ["completion"] },
+        { name: "bad-digest", digest: "private-revision", capabilities: ["decision"] },
       ]),
     ),
   );
   const status = await ollama({
-    OLLAMA_ALLOWED_MODELS: "tev1:0.8b,nimble,missing:1b,clef:cloud",
+    OLLAMA_ALLOWED_MODELS: "tev1:0.8b,nimble,missing:1b,clef:cloud,bad-digest",
   }).available();
 
   assert.deepEqual(status, {
@@ -57,6 +58,7 @@ void test("Ollama discovery reports approved models, their revisions and decisio
       },
       { name: "missing:1b", default: false, status: "missing", locality: "local" },
       { name: "clef:cloud", default: false, status: "missing", locality: "non-local" },
+      { name: "bad-digest", default: false, status: "ready", locality: "local" },
     ],
   });
   assert.equal(fetch.mock.callCount(), 1);
@@ -128,6 +130,37 @@ void test("a stalled discovery probe times out and repeated probes reuse a recen
   t.mock.timers.tick(2_000);
   await retry;
   assert.equal(fetch.mock.callCount(), 2);
+});
+
+void test("discovery keeps denied providers inactive without probing them", async (t) => {
+  const fetch = mockFetch(t, async () => Response.json({ models: [{ name: "jev-latest" }] }));
+  const registry = createProviderRegistry({
+    DECISION_ALLOWED_PROVIDERS: "ollama",
+    TYPESAFE_API_KEY: "unused",
+  });
+  const denied = registry.listProviders().find(({ id }) => id === "typesafe");
+  assert.ok(denied);
+  assert.equal((await denied.available()).readiness, "not_configured");
+  assert.equal(fetch.mock.callCount(), 0);
+});
+
+void test("local-only discovery omits non-local overrides", async (t) => {
+  mockFetch(t, async () =>
+    Response.json(
+      tags([
+        { name: "tev1:0.8b", capabilities: ["decision"] },
+        { name: "clef:cloud", capabilities: ["decision"] },
+      ]),
+    ),
+  );
+  const status = await ollama({
+    DECISION_LOCAL_ONLY: "true",
+    OLLAMA_ALLOWED_MODELS: "tev1:0.8b,clef:cloud",
+  }).available();
+  assert.deepEqual(
+    status.models?.map(({ name }) => name),
+    ["tev1:0.8b"],
+  );
 });
 
 void test("local-only mode reports a non-local default model as not configured", async (t) => {

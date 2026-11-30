@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test from "node:test";
@@ -85,4 +85,20 @@ void test("telemetry is off by default and needs an absolute path", () => {
   assert.throws(() => readTelemetryConfig({ DECISION_TELEMETRY_FILE: "audit.jsonl" }), {
     message: "DECISION_TELEMETRY_FILE must be an absolute path.",
   });
+});
+
+void test("telemetry rejects devices and refuses a symlink created after configuration", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "decision-telemetry-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  t.mock.method(console, "error", () => undefined);
+  const target = join(directory, "target");
+  const file = join(directory, "audit.jsonl");
+  const config = readTelemetryConfig({ DECISION_TELEMETRY_FILE: file });
+  writeFileSync(target, "unchanged");
+  symlinkSync(target, file);
+  createTelemetrySink(config).emit({ event: "must not write" });
+  assert.equal(readFileSync(target, "utf8"), "unchanged");
+  for (const path of [file, "/dev/stdout", "/dev/null", directory]) {
+    assert.throws(() => readTelemetryConfig({ DECISION_TELEMETRY_FILE: path }), /regular file/);
+  }
 });
