@@ -1,0 +1,262 @@
+{
+  "reportVersion": 1,
+  "dataset": {
+    "version": "pr-risk.dev@1",
+    "sha256": "d4b1d9fe9857e891298d42de33aa8dcbba8cbd9669dc162bf89e6159b7149f20",
+    "records": 8
+  },
+  "sampling": {
+    "seed": 13,
+    "limit": null,
+    "sampleCount": 8
+  },
+  "provider": "opencode-go",
+  "model": {
+    "id": "jev-1.14",
+    "revision": "jev-1.14.0"
+  },
+  "cascade": null,
+  "consensus": null,
+  "runtime": {
+    "node": "v26.13.1",
+    "platform": "darwin",
+    "architecture": "arm64"
+  },
+  "device": "OpenCode Go hosted (opencode.ai/inference/go)",
+  "warmth": "unknown",
+  "providerCost": null,
+  "metrics": {
+    "counts": {
+      "samples": 8,
+      "evaluated": 8,
+      "failed": 0,
+      "abstained": 0
+    },
+    "accuracy": {
+      "value": 0.375,
+      "numerator": 3,
+      "denominator": 8
+    },
+    "effectiveAccuracy": {
+      "value": 0.375,
+      "numerator": 3,
+      "denominator": 8
+    },
+    "effectiveFalseAllow": {
+      "value": null,
+      "numerator": 0,
+      "denominator": 0
+    },
+    "prRiskMae": {
+      "value": 0.13124999999999995,
+      "numerator": 1.0499999999999996,
+      "denominator": 8
+    },
+    "macroF1": null,
+    "classes": [],
+    "confusionMatrix": [],
+    "falseAllow": {
+      "value": null,
+      "numerator": 0,
+      "denominator": 0,
+      "labeled": 0
+    },
+    "falseBlock": {
+      "value": null,
+      "numerator": 0,
+      "denominator": 0,
+      "labeled": 0
+    },
+    "brier": {
+      "binary": {
+        "value": null,
+        "scored": 0,
+        "missing": 0
+      },
+      "multiclass": {
+        "value": null,
+        "scored": 0,
+        "missing": 0
+      }
+    },
+    "calibration": {
+      "scored": 0,
+      "missing": 0,
+      "bins": [
+        {
+          "lower": 0,
+          "upper": 0.1,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.3,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.3,
+          "upper": 0.4,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.5,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.5,
+          "upper": 0.6,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.6,
+          "upper": 0.7,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.7,
+          "upper": 0.8,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.8,
+          "upper": 0.9,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.9,
+          "upper": 1,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        }
+      ]
+    },
+    "latencyMs": {
+      "p50": 301.5526249999998,
+      "p95": 917.0404159999999,
+      "count": 8
+    }
+  },
+  "items": [
+    {
+      "id": "pr-risk.dev.05",
+      "kind": "score",
+      "expected": "2",
+      "template": {
+        "id": "engineering.pr-risk",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "2.05",
+      "latencyMs": 349.577667
+    },
+    {
+      "id": "pr-risk.dev.07",
+      "kind": "score",
+      "expected": "3",
+      "template": {
+        "id": "engineering.pr-risk",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "2.98",
+      "latencyMs": 293.52887499999997
+    },
+    {
+      "id": "pr-risk.dev.06",
+      "kind": "score",
+      "expected": "2",
+      "template": {
+        "id": "engineering.pr-risk",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "2.01",
+      "latencyMs": 917.0404159999999
+    },
+    {
+      "id": "pr-risk.dev.04",
+      "kind": "score",
+      "expected": "1",
+      "template": {
+        "id": "engineering.pr-risk",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "0.04",
+      "latencyMs": 322.0761249999998
+    },
+    {
+      "id": "pr-risk.dev.02",
+      "kind": "score",
+      "expected": "0",
+      "template": {
+        "id": "engineering.pr-risk",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "0.01",
+      "latencyMs": 301.5526249999998
+    },
+    {
+      "id": "pr-risk.dev.08",
+      "kind": "score",
+      "expected": "3",
+      "template": {
+        "id": "engineering.pr-risk",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "3",
+      "latencyMs": 296.38637500000004
+    },
+    {
+      "id": "pr-risk.dev.01",
+      "kind": "score",
+      "expected": "0",
+      "template": {
+        "id": "engineering.pr-risk",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "0",
+      "latencyMs": 278.4612500000003
+    },
+    {
+      "id": "pr-risk.dev.03",
+      "kind": "score",
+      "expected": "1",
+      "template": {
+        "id": "engineering.pr-risk",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "1",
+      "latencyMs": 359.8549159999998
+    }
+  ]
+}

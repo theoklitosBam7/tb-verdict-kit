@@ -1,0 +1,288 @@
+{
+  "reportVersion": 1,
+  "dataset": {
+    "version": "security-sensitivity.dev@1",
+    "sha256": "f3107a7c54b4b32c06affa1d78f4435e08be15de52d062e25bbddd7cfd6e4edf",
+    "records": 8
+  },
+  "sampling": {
+    "seed": 13,
+    "limit": null,
+    "sampleCount": 8
+  },
+  "provider": "opencode-go",
+  "model": {
+    "id": "jev-1.14",
+    "revision": "jev-1.14.0"
+  },
+  "cascade": null,
+  "consensus": null,
+  "runtime": {
+    "node": "v26.13.1",
+    "platform": "darwin",
+    "architecture": "arm64"
+  },
+  "device": "OpenCode Go hosted (opencode.ai/inference/go)",
+  "warmth": "unknown",
+  "providerCost": null,
+  "metrics": {
+    "counts": {
+      "samples": 8,
+      "evaluated": 8,
+      "failed": 0,
+      "abstained": 0
+    },
+    "accuracy": {
+      "value": 1,
+      "numerator": 8,
+      "denominator": 8
+    },
+    "effectiveAccuracy": {
+      "value": 1,
+      "numerator": 8,
+      "denominator": 8
+    },
+    "effectiveFalseAllow": {
+      "value": null,
+      "numerator": 0,
+      "denominator": 0
+    },
+    "prRiskMae": {
+      "value": null,
+      "numerator": 0,
+      "denominator": 0
+    },
+    "macroF1": 1,
+    "classes": [
+      {
+        "label": "noul:false",
+        "expected": 4,
+        "predicted": 4,
+        "correct": 4,
+        "f1": 1
+      },
+      {
+        "label": "noul:true",
+        "expected": 4,
+        "predicted": 4,
+        "correct": 4,
+        "f1": 1
+      }
+    ],
+    "confusionMatrix": [
+      {
+        "expected": "noul:false",
+        "predicted": "noul:false",
+        "count": 4
+      },
+      {
+        "expected": "noul:true",
+        "predicted": "noul:true",
+        "count": 4
+      }
+    ],
+    "falseAllow": {
+      "value": null,
+      "numerator": 0,
+      "denominator": 0,
+      "labeled": 0
+    },
+    "falseBlock": {
+      "value": null,
+      "numerator": 0,
+      "denominator": 0,
+      "labeled": 0
+    },
+    "brier": {
+      "binary": {
+        "value": 0.006875,
+        "scored": 8,
+        "missing": 0
+      },
+      "multiclass": {
+        "value": null,
+        "scored": 0,
+        "missing": 0
+      }
+    },
+    "calibration": {
+      "scored": 8,
+      "missing": 0,
+      "bins": [
+        {
+          "lower": 0,
+          "upper": 0.1,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.3,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.3,
+          "upper": 0.4,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.5,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.5,
+          "upper": 0.6,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.6,
+          "upper": 0.7,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.7,
+          "upper": 0.8,
+          "count": 1,
+          "meanConfidence": 0.79,
+          "accuracy": 1
+        },
+        {
+          "lower": 0.8,
+          "upper": 0.9,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.9,
+          "upper": 1,
+          "count": 7,
+          "meanConfidence": 0.9614285714285714,
+          "accuracy": 1
+        }
+      ]
+    },
+    "latencyMs": {
+      "p50": 264.6801250000001,
+      "p95": 365.84625,
+      "count": 8
+    }
+  },
+  "items": [
+    {
+      "id": "security-sensitivity.dev.06",
+      "kind": "noul",
+      "expected": "false",
+      "template": {
+        "id": "engineering.security-sensitivity",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "false",
+      "latencyMs": 365.84625
+    },
+    {
+      "id": "security-sensitivity.dev.05",
+      "kind": "noul",
+      "expected": "false",
+      "template": {
+        "id": "engineering.security-sensitivity",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "false",
+      "latencyMs": 218.504125
+    },
+    {
+      "id": "security-sensitivity.dev.07",
+      "kind": "noul",
+      "expected": "false",
+      "template": {
+        "id": "engineering.security-sensitivity",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "false",
+      "latencyMs": 265.966458
+    },
+    {
+      "id": "security-sensitivity.dev.02",
+      "kind": "noul",
+      "expected": "true",
+      "template": {
+        "id": "engineering.security-sensitivity",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "true",
+      "latencyMs": 285.50362500000006
+    },
+    {
+      "id": "security-sensitivity.dev.01",
+      "kind": "noul",
+      "expected": "true",
+      "template": {
+        "id": "engineering.security-sensitivity",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "true",
+      "latencyMs": 249.49033299999996
+    },
+    {
+      "id": "security-sensitivity.dev.04",
+      "kind": "noul",
+      "expected": "true",
+      "template": {
+        "id": "engineering.security-sensitivity",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "true",
+      "latencyMs": 282.6908330000001
+    },
+    {
+      "id": "security-sensitivity.dev.03",
+      "kind": "noul",
+      "expected": "true",
+      "template": {
+        "id": "engineering.security-sensitivity",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "true",
+      "latencyMs": 233.88904100000013
+    },
+    {
+      "id": "security-sensitivity.dev.08",
+      "kind": "noul",
+      "expected": "false",
+      "template": {
+        "id": "engineering.security-sensitivity",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "false",
+      "latencyMs": 264.6801250000001
+    }
+  ]
+}

@@ -1,0 +1,312 @@
+{
+  "reportVersion": 1,
+  "dataset": {
+    "version": "test-depth.dev@1",
+    "sha256": "e720eb4e4fcbfa67817c273746ef766329aaf73d3c8c1a49042e5e9377fc7269",
+    "records": 8
+  },
+  "sampling": {
+    "seed": 13,
+    "limit": null,
+    "sampleCount": 8
+  },
+  "provider": "opencode-go",
+  "model": {
+    "id": "jev-1.14",
+    "revision": "jev-1.14.0"
+  },
+  "cascade": null,
+  "consensus": null,
+  "runtime": {
+    "node": "v26.13.1",
+    "platform": "darwin",
+    "architecture": "arm64"
+  },
+  "device": "OpenCode Go hosted (opencode.ai/inference/go)",
+  "warmth": "unknown",
+  "providerCost": null,
+  "metrics": {
+    "counts": {
+      "samples": 8,
+      "evaluated": 8,
+      "failed": 0,
+      "abstained": 0
+    },
+    "accuracy": {
+      "value": 1,
+      "numerator": 8,
+      "denominator": 8
+    },
+    "effectiveAccuracy": {
+      "value": 1,
+      "numerator": 8,
+      "denominator": 8
+    },
+    "effectiveFalseAllow": {
+      "value": null,
+      "numerator": 0,
+      "denominator": 0
+    },
+    "prRiskMae": {
+      "value": null,
+      "numerator": 0,
+      "denominator": 0
+    },
+    "macroF1": 1,
+    "classes": [
+      {
+        "label": "choice:checks",
+        "expected": 2,
+        "predicted": 2,
+        "correct": 2,
+        "f1": 1
+      },
+      {
+        "label": "choice:end_to_end",
+        "expected": 2,
+        "predicted": 2,
+        "correct": 2,
+        "f1": 1
+      },
+      {
+        "label": "choice:focused",
+        "expected": 2,
+        "predicted": 2,
+        "correct": 2,
+        "f1": 1
+      },
+      {
+        "label": "choice:integration",
+        "expected": 2,
+        "predicted": 2,
+        "correct": 2,
+        "f1": 1
+      }
+    ],
+    "confusionMatrix": [
+      {
+        "expected": "choice:checks",
+        "predicted": "choice:checks",
+        "count": 2
+      },
+      {
+        "expected": "choice:end_to_end",
+        "predicted": "choice:end_to_end",
+        "count": 2
+      },
+      {
+        "expected": "choice:focused",
+        "predicted": "choice:focused",
+        "count": 2
+      },
+      {
+        "expected": "choice:integration",
+        "predicted": "choice:integration",
+        "count": 2
+      }
+    ],
+    "falseAllow": {
+      "value": null,
+      "numerator": 0,
+      "denominator": 0,
+      "labeled": 0
+    },
+    "falseBlock": {
+      "value": null,
+      "numerator": 0,
+      "denominator": 0,
+      "labeled": 0
+    },
+    "brier": {
+      "binary": {
+        "value": null,
+        "scored": 0,
+        "missing": 0
+      },
+      "multiclass": {
+        "value": 0.039749999999999994,
+        "scored": 8,
+        "missing": 0
+      }
+    },
+    "calibration": {
+      "scored": 8,
+      "missing": 0,
+      "bins": [
+        {
+          "lower": 0,
+          "upper": 0.1,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.3,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.3,
+          "upper": 0.4,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.5,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.5,
+          "upper": 0.6,
+          "count": 1,
+          "meanConfidence": 0.55,
+          "accuracy": 1
+        },
+        {
+          "lower": 0.6,
+          "upper": 0.7,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.7,
+          "upper": 0.8,
+          "count": 1,
+          "meanConfidence": 0.72,
+          "accuracy": 1
+        },
+        {
+          "lower": 0.8,
+          "upper": 0.9,
+          "count": 1,
+          "meanConfidence": 0.84,
+          "accuracy": 1
+        },
+        {
+          "lower": 0.9,
+          "upper": 1,
+          "count": 5,
+          "meanConfidence": 0.966,
+          "accuracy": 1
+        }
+      ]
+    },
+    "latencyMs": {
+      "p50": 315.8754590000001,
+      "p95": 372.968084,
+      "count": 8
+    }
+  },
+  "items": [
+    {
+      "id": "test-depth.dev.03",
+      "kind": "choice",
+      "expected": "focused",
+      "template": {
+        "id": "engineering.test-depth",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "focused",
+      "latencyMs": 372.968084
+    },
+    {
+      "id": "test-depth.dev.06",
+      "kind": "choice",
+      "expected": "integration",
+      "template": {
+        "id": "engineering.test-depth",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "integration",
+      "latencyMs": 315.487458
+    },
+    {
+      "id": "test-depth.dev.07",
+      "kind": "choice",
+      "expected": "end_to_end",
+      "template": {
+        "id": "engineering.test-depth",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "end_to_end",
+      "latencyMs": 355.0612910000001
+    },
+    {
+      "id": "test-depth.dev.08",
+      "kind": "choice",
+      "expected": "end_to_end",
+      "template": {
+        "id": "engineering.test-depth",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "end_to_end",
+      "latencyMs": 358.02979200000004
+    },
+    {
+      "id": "test-depth.dev.02",
+      "kind": "choice",
+      "expected": "checks",
+      "template": {
+        "id": "engineering.test-depth",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "checks",
+      "latencyMs": 315.8754590000001
+    },
+    {
+      "id": "test-depth.dev.04",
+      "kind": "choice",
+      "expected": "focused",
+      "template": {
+        "id": "engineering.test-depth",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "focused",
+      "latencyMs": 241.89020800000003
+    },
+    {
+      "id": "test-depth.dev.05",
+      "kind": "choice",
+      "expected": "integration",
+      "template": {
+        "id": "engineering.test-depth",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "integration",
+      "latencyMs": 248.7891669999999
+    },
+    {
+      "id": "test-depth.dev.01",
+      "kind": "choice",
+      "expected": "checks",
+      "template": {
+        "id": "engineering.test-depth",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "checks",
+      "latencyMs": 319.6953330000001
+    }
+  ]
+}

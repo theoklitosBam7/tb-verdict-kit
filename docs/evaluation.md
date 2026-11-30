@@ -182,6 +182,34 @@ The margin is small. One more false allow in 10 would fail the criterion, and 15
 
 All three false blocks in the development and held-out runs were split decisions: `d1-omni:600m` blocked and `d3:4b` asked for review. Block precedence turns each of them into a block. The same rule also keeps true blocks where only one member blocked: three of the four development block records had only one blocking member.
 
+## OpenCode Go Jev
+
+`jev-1.14` is the TypeSafe Jev model that OpenCode Go serves (`typesafe/jev-1.14.0` in the Go model list). It ran once on each development split on 30 November 2026. The model has no digest, so the reports record `jev-1.14.0` as the revision. Latency includes the network round trip to `opencode.ai`.
+
+```bash
+export DECISION_PROVIDER=opencode-go DECISION_ALLOWED_PROVIDERS=opencode-go
+export OPENCODE_GO_ALLOWED_MODELS=jev-1.14
+node --env-file=/path/to/opencode-go.env --import tsx eval/cli.ts \
+  --dataset eval/datasets/<task>.dev.v1.jsonl --provider opencode-go --model jev-1.14 \
+  --revision jev-1.14.0 --seed 13 --device "OpenCode Go hosted (opencode.ai/inference/go)" \
+  --out-dir eval/reports/2026-11-30/opencode-go-jev-1.14/<task>.dev
+```
+
+| Task                 | `jev-1.14`          | Best local result                        | Fixed baseline `tev1:0.8b` | `jev-1.14` p50 |
+| -------------------- | ------------------- | ---------------------------------------- | -------------------------- | -------------- |
+| task-route           | 11/11               | 11/11 (`pplx-decider-flash:4b`, `d3:4b`) | 8/11                       | 331 ms         |
+| test-depth           | 8/8                 | 8/8 (`nimble:9b`)                        | 4/8                        | 316 ms         |
+| pr-risk              | MAE 0.13, 3/8 exact | MAE 0.15, 0/8 exact (`nimble:9b`)        | MAE 1.07                   | 302 ms         |
+| security-sensitivity | 8/8                 | 8/8 (`pplx-decider-flash:4b`, `d3:4b`)   | 6/8                        | 265 ms         |
+| compatibility        | 6/6                 | 6/6 (four models)                        | 4/6                        | 257 ms         |
+| action-policy        | not evaluated       | 10/12, 1/8 false allows (`d3:4b`)        | 4/12, 7/8 false allows     | -              |
+
+- `jev-1.14` matched the best local model on four tasks and had the lowest PR-risk error. It matched 3 of 8 PR-risk labels exactly. The local models matched none, because Ollama returns fractional expected scores. The splits are small, so this shows no regression against the local models, not a measured improvement.
+- Its median latency was 257 to 331 ms, lower than the local 4b and 9b models on this machine and higher than the local models of 2b and smaller.
+- No item failed. A single live call with 346 input tokens had a list cost of about $0.000015, so the five runs cost roughly $0.001 at list price, drawn from the Go allowance. This is an estimate; the reports do not record cost.
+- Action policy was not evaluated. The bundled policy profiles do not list `opencode-go`, so every record returned review with `provider_restricted` before any request. The report records these as abstained items. Evaluating Jev on action policy needs a profile that allows the provider, and the default profile would send only the reduced S07 categories.
+- `gemini-decision-1` and `gpt-6-luna-decision` were not run. Neither has zero data retention.
+
 ## Missing runs
 
 - **Official TypeSafe:** not run. No `TYPESAFE_API_KEY` was available. The datasets contain only non-sensitive synthetic records, so they are suitable for a later run with approved credentials.
