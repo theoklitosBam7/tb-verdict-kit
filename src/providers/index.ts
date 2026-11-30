@@ -1,4 +1,4 @@
-import { readProviderConfig } from "../config.js";
+import { classifyOllamaLocality, readProviderConfig, resolveModel } from "../config.js";
 import { DecisionError } from "../errors.js";
 import type { DecisionProvider } from "../types.js";
 import { OllamaProvider } from "./ollama.js";
@@ -12,25 +12,48 @@ export function createProviderRegistry(env: NodeJS.ProcessEnv) {
   ]);
   const allowedProviders = new Set<string>(config.allowedProviders);
 
+  function getProvider(id: string = config.defaultProvider): DecisionProvider {
+    const provider = providers.get(id);
+    if (!provider) {
+      throw new DecisionError(
+        "configuration",
+        `Unknown decision provider '${id}'. Available providers: ${[...providers.keys()].join(", ")}.`,
+      );
+    }
+    if (!allowedProviders.has(id)) {
+      throw new DecisionError(
+        "configuration",
+        `Decision provider '${id}' is not allowed. Set DECISION_ALLOWED_PROVIDERS to permit it.`,
+      );
+    }
+    return provider;
+  }
+
   return {
     actionPolicyTimeoutMs: config.actionPolicyTimeoutMs,
     actionPolicyFailureMode: config.actionPolicyFailureMode,
+    actionPolicyScope: config.actionPolicyScope,
     defaultProvider: config.defaultProvider,
-    getProvider(id: string = config.defaultProvider): DecisionProvider {
-      const provider = providers.get(id);
-      if (!provider) {
-        throw new DecisionError(
-          "configuration",
-          `Unknown decision provider '${id}'. Available providers: ${[...providers.keys()].join(", ")}.`,
-        );
+    getProvider,
+    resolveActionPolicyTarget(id: string = config.defaultProvider, requestedModel?: string) {
+      getProvider(id);
+      const settings = id === "ollama" ? config.ollama : config.typesafe;
+      if ("status" in settings && settings.status !== "configured") {
+        throw new DecisionError("configuration", settings.detail);
       }
-      if (!allowedProviders.has(id)) {
-        throw new DecisionError(
-          "configuration",
-          `Decision provider '${id}' is not allowed. Set DECISION_ALLOWED_PROVIDERS to permit it.`,
-        );
-      }
-      return provider;
+      const model = resolveModel(
+        settings,
+        requestedModel,
+        id === "ollama" ? "OLLAMA_ALLOWED_MODELS" : "TYPESAFE_ALLOWED_MODELS",
+      );
+      const locality = id === "ollama" ? classifyOllamaLocality(config.ollama, model) : "non-local";
+      const modelApproved =
+        model === settings.defaultModel || settings.allowedModels?.includes(model) === true;
+      return {
+        model,
+        locality,
+        modelApproved: modelApproved && (!config.ollama.localOnly || locality === "local"),
+      };
     },
     listProviders(): DecisionProvider[] {
       return [...providers.values()];

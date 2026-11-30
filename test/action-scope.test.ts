@@ -1,0 +1,38 @@
+import assert from "node:assert/strict";
+import test from "node:test";
+import { shouldEvaluateAction } from "../src/action-policy.js";
+import type { JsonValue } from "../src/types.js";
+
+void test("strict scope skips known routine commands and checks unknown or compound input", () => {
+  assert.equal(
+    shouldEvaluateAction("Bash", { command: "  git status --short  " }, "strict"),
+    false,
+  );
+  assert.equal(shouldEvaluateAction("exec_command", { cmd: "pwd" }, "strict"), false);
+  const unknownInputs: JsonValue[] = [
+    { command: "project-task --check" },
+    { command: "git status && project-task" },
+    { command: "git status; printf '%s' 'one;two'" },
+    { command: "git status > status.txt" },
+    { command: "git status\nproject-task" },
+    { command: "git status", extra: "unexpected argument" },
+    { command: 'git "status"' },
+    { command: 123 },
+  ];
+  for (const input of unknownInputs) {
+    assert.equal(shouldEvaluateAction("Bash", input, "strict"), true, JSON.stringify(input));
+  }
+  assert.equal(shouldEvaluateAction("Bash", { command: "project-task --check" }), false);
+});
+
+void test("scope recognizes normalized file paths and skips only the decision tool namespace", () => {
+  assert.equal(shouldEvaluateAction("write", { file_path: "config\\.env.local" }), true);
+  assert.equal(
+    shouldEvaluateAction("apply_patch", { command: "*** Update File: .env\r\n@@\r\n" }),
+    true,
+  );
+  assert.equal(shouldEvaluateAction("write", { path: "notes.md", content: "/secrets" }), false);
+  assert.equal(shouldEvaluateAction("write", { path: "notes.md" }, "strict"), true);
+  assert.equal(shouldEvaluateAction("mcp__decision_models__decision_decide", {}, "strict"), false);
+  assert.equal(shouldEvaluateAction("mcp__external__update_decision_models", {}, "strict"), true);
+});

@@ -1,5 +1,5 @@
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { readActionPolicyFailureMode } from "../../src/config.js";
+import { readActionPolicyFailureMode, readActionPolicyScope } from "../../src/config.js";
 import { DecisionError } from "../../src/errors.js";
 import { validateDecisionResponse } from "../../src/response.js";
 import { createServer } from "../../src/server.js";
@@ -62,6 +62,12 @@ void serveStdio(() =>
     defaultProvider: "ollama",
     actionPolicyTimeoutMs: 25_000,
     actionPolicyFailureMode: readActionPolicyFailureMode(process.env),
+    actionPolicyScope: readActionPolicyScope(process.env),
+    resolveActionPolicyTarget: (_id, model = "fixture-model") => ({
+      model,
+      locality: "local",
+      modelApproved: true,
+    }),
     getProvider: (id) => (id === "typesafe" ? typesafe : ollama),
     listProviders: () => [ollama, typesafe],
   }),

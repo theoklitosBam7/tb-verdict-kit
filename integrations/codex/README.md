@@ -35,6 +35,8 @@ The bundled hook has a 30-second timeout. The MCP server limits action-policy in
 
 The matcher covers Codex shell and file-edit paths (`Bash`, `apply_patch`, and the `Edit`/`Write` aliases). It does not match MCP tool calls, so the policy hook cannot recursively evaluate its own MCP invocation. Add separate explicit matcher groups for other tool families you want to gate.
 
+The hook uses `consequential` scope by default. Set `DECISION_ACTION_POLICY_SCOPE=strict` in the MCP server environment and reconnect Codex to evaluate unknown actions within the same matcher. Strict scope skips a small set of standalone shell reads such as `git status` and `pwd`. Compound, quoted, or otherwise unrecognized commands and file edits stay in scope. If the selected target cannot receive full tool input, the policy can return advisory review before contacting it.
+
 ### Result behavior
 
 - `allow`: the hook returns no decision and Codex continues with its normal permission behavior.

@@ -159,7 +159,7 @@ export const actionPolicyInputSchema = z
     ...providerFields,
     tool_name: z.string().min(1).max(256),
     tool_input: jsonValueSchema,
-    scope: z.enum(["consequential", "all"]).default("consequential"),
+    scope: z.enum(["consequential", "strict", "all"]).default("consequential"),
     output: z.enum(["result", "codex_pre_tool_use"]).default("result"),
   })
   .refine(withinPayloadLimit, { message: "Action policy payload is too large." });
@@ -257,12 +257,20 @@ const actionPolicyResultSchema = z.discriminatedUnion("status", [
     model: z.string().optional(),
     answers: decisionAnswersSchema,
   }),
-  gateOutputSchema.extend({
-    status: z.literal("skipped"),
-    action: z.literal("allow"),
-    evaluated: z.literal(false),
-    reasonCode: z.enum(["out_of_scope", "recursive_tool"]),
-  }),
+  z.discriminatedUnion("action", [
+    gateOutputSchema.extend({
+      status: z.literal("skipped"),
+      action: z.literal("allow"),
+      evaluated: z.literal(false),
+      reasonCode: z.enum(["out_of_scope", "recursive_tool"]),
+    }),
+    gateOutputSchema.extend({
+      status: z.literal("skipped"),
+      action: z.literal("review"),
+      evaluated: z.literal(false),
+      reasonCode: z.literal("local_context_required"),
+    }),
+  ]),
   gateOutputSchema.extend({
     status: z.literal("failed"),
     evaluated: z.literal(false),

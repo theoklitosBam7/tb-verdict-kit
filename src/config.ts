@@ -29,6 +29,7 @@ export type TypeSafeConfig =
 export type ProviderConfig = Readonly<{
   actionPolicyTimeoutMs: number;
   actionPolicyFailureMode: ActionPolicyFailureMode;
+  actionPolicyScope: "consequential" | "strict";
   defaultProvider: ProviderId;
   allowedProviders: readonly ProviderId[];
   ollama: OllamaConfig;
@@ -149,6 +150,15 @@ export function readActionPolicyFailureMode(env: NodeJS.ProcessEnv): ActionPolic
   );
 }
 
+export function readActionPolicyScope(env: NodeJS.ProcessEnv): ProviderConfig["actionPolicyScope"] {
+  const scope = env.DECISION_ACTION_POLICY_SCOPE ?? "consequential";
+  if (scope === "consequential" || scope === "strict") return scope;
+  throw new DecisionError(
+    "configuration",
+    "DECISION_ACTION_POLICY_SCOPE must be consequential or strict.",
+  );
+}
+
 export function readProviderConfig(env: NodeJS.ProcessEnv): ProviderConfig {
   const defaultProvider = parseProviderId(env.DECISION_PROVIDER ?? "ollama", "DECISION_PROVIDER");
   const configured = env.DECISION_ALLOWED_PROVIDERS;
@@ -183,6 +193,7 @@ export function readProviderConfig(env: NodeJS.ProcessEnv): ProviderConfig {
     defaultProvider,
     allowedProviders,
     actionPolicyFailureMode: readActionPolicyFailureMode(env),
+    actionPolicyScope: readActionPolicyScope(env),
     actionPolicyTimeoutMs: parseTimeout(
       env.DECISION_ACTION_POLICY_TIMEOUT_MS,
       25_000,

@@ -381,3 +381,50 @@ void test("native policy failures and recursive skips make no Codex permission d
     reasons: ["Action did not match the configured decision-review scope."],
   });
 });
+
+void test("the Codex matcher sends unknown shell commands to the trusted strict scope", async (t) => {
+  const { readFile } = await import("node:fs/promises");
+  const hookFile = await readFile(
+    new URL("../integrations/codex/hooks.json", import.meta.url),
+    "utf8",
+  );
+  const group = z
+    .object({
+      hooks: z.object({
+        PreToolUse: z
+          .array(
+            z.object({
+              matcher: z.string(),
+              hooks: z
+                .array(z.object({ tool: z.string(), input: z.record(z.string(), z.json()) }))
+                .length(1),
+            }),
+          )
+          .length(1),
+      }),
+    })
+    .parse(JSON.parse(hookFile)).hooks.PreToolUse[0];
+  const matcher = new RegExp(group.matcher);
+  assert.ok(matcher.test("Bash"));
+  assert.ok(matcher.test("apply_patch"));
+  assert.equal(matcher.test("mcp__decision_models__decision_action_policy"), false);
+
+  const client = openStdio(t, new URL("./fixtures/mcp-server.ts", import.meta.url), {
+    DECISION_ACTION_POLICY_SCOPE: "strict",
+  });
+  await initializeLegacy(client);
+  const hook = group.hooks[0];
+  const result = successSchema.parse(
+    await client.request("tools/call", {
+      name: hook.tool,
+      arguments: {
+        ...hook.input,
+        tool_name: "Bash",
+        tool_input: { command: "project-task --check" },
+        model: "policy-review",
+      },
+    }),
+  );
+  assert.match(JSON.stringify(result.structuredContent), /requires review/);
+  assert.doesNotMatch(JSON.stringify(result.structuredContent), /permissionDecision/);
+});

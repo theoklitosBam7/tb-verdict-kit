@@ -6,7 +6,21 @@ import {
   evaluateActionPolicy,
   shouldEvaluateAction,
 } from "../src/action-policy.js";
+import { createProviderRegistry } from "../src/providers/index.js";
 import type { DecisionRequest, DecisionResponse } from "../src/types.js";
+
+function localRegistry(decide: (request: DecisionRequest) => Promise<DecisionResponse>) {
+  const registry = createProviderRegistry({ OLLAMA_ALLOWED_MODELS: "nimble" });
+  return {
+    ...registry,
+    getProvider: () => ({
+      id: "ollama",
+      description: "fixture",
+      available: async () => ({ ok: true }),
+      decide,
+    }),
+  };
+}
 
 void test("consequential scope skips routine shell reads", () => {
   assert.equal(shouldEvaluateAction("Bash", { command: "git status" }), false);
@@ -109,8 +123,7 @@ void test("action policy turns a model block classification into block", async (
       toolName: "Bash",
       toolInput: { command: "kubectl delete deployment payments -n production" },
     },
-    fakeDecide,
-    25_000,
+    localRegistry(fakeDecide),
   );
 
   assert.equal(typeof captured?.state, "object");
@@ -139,7 +152,7 @@ void test("action policy returns review when a risk probability crosses a review
       toolName: "Bash",
       toolInput: { command: "rm -rf ./generated-cache" },
     },
-    fakeDecide,
+    localRegistry(fakeDecide),
   );
 
   assert.equal(result.action, "review");

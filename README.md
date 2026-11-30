@@ -63,7 +63,11 @@ The server validates provider configuration at startup. Restart the MCP connecti
 
 Action policy has a 25-second inference budget by default. Set `DECISION_ACTION_POLICY_TIMEOUT_MS` to adjust it. For a host hook, set this budget below the host's timeout. Set `DECISION_ACTION_POLICY_FAILURE_MODE` in the host or MCP server environment to choose `native` (the default), `review`, or `block` for failures the running integration can handle. See the [Codex guide](integrations/codex/README.md) and [Pi guide](integrations/pi/README.md) for host behavior.
 
-The normal `decision_action_policy` result reports `status` as `evaluated`, `skipped`, or `failed`. Skips and failures include a stable `reasonCode`. In `native` mode a failure has `action: "allow"` and `status: "failed"`. This tells the integration to defer to host permissions.
+The normal `decision_action_policy` result reports `status` as `evaluated`, `skipped`, or `failed`. Skips and failures include a stable `reasonCode`. A skipped result with `local_context_required` requires review. In `native` mode a full-context inference failure returns `action: "allow"` and defers to host permissions. A reduced-context attempt requires at least review, including when inference fails.
+
+Set `DECISION_ACTION_POLICY_SCOPE=strict` in the Codex MCP server or Pi process environment to evaluate unknown actions within the host integration’s coverage. Direct MCP callers can pass `scope: "strict"` or `scope: "all"`.
+
+For action policy, full tool input requires a loopback Ollama endpoint and a model listed in `OLLAMA_ALLOWED_MODELS` as local. Non-local and unverified targets receive only fixed categories for supported sensitive edits, with an approved model name and fixed policy questions. Actions that need full context or contain recognizable secrets return review before inference when the target cannot receive raw input. The other decision tools take the state supplied by their caller.
 
 ## Local Ollama setup
 

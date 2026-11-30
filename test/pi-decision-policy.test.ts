@@ -277,3 +277,35 @@ void test("Pi review of a policy failure requires a successful interactive confi
     }
   }
 });
+
+void test("Pi passes the trusted strict scope and blocks a review without UI", async () => {
+  const handler = captureToolCallHandler((pi) => {
+    decisionPolicy(pi, {
+      env: { DECISION_ACTION_POLICY_SCOPE: "strict" },
+      loadPolicy: async () => ({
+        isDecisionModelTool: () => false,
+        async evaluateActionPolicy(request) {
+          const scope = "scope" in request ? request.scope : undefined;
+          return scope === "strict"
+            ? { action: "review", reasons: ["unknown command"] }
+            : { action: "allow", reasons: [] };
+        },
+      }),
+    });
+  });
+  const result = await handler(
+    { toolName: "bash", input: { command: "project-task --check" } },
+    {
+      hasUI: false,
+      ui: {
+        notify: () => assert.fail("Headless review should not notify"),
+        confirm: async () => assert.fail("Headless review should not prompt"),
+      },
+    },
+  );
+  assert.deepEqual(result, {
+    block: true,
+    reason:
+      "Decision model policy requires review, but this Pi session has no approval UI: unknown command",
+  });
+});

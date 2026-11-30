@@ -199,14 +199,16 @@ export function createServer(registry: ProviderRegistry): McpServer {
           {
             toolName: tool_name,
             toolInput: tool_input as JsonValue,
-            scope,
+            scope:
+              output === "codex_pre_tool_use" && scope === "consequential"
+                ? registry.actionPolicyScope
+                : scope,
             failureMode: registry.actionPolicyFailureMode,
             provider,
             model,
             context: { signal: ctx.mcpReq.signal },
           },
-          runDecision,
-          registry.actionPolicyTimeoutMs,
+          registry,
         );
         return ok(output === "codex_pre_tool_use" ? codexPreToolUseOutput(result) : result);
       } catch (error) {

@@ -56,6 +56,8 @@ export DECISION_ACTION_POLICY_MODULE="$PWD/dist/action-policy.js"
 
 The extension listens to Pi's `tool_call` event and evaluates only consequential actions by default. Pi gives lifecycle handlers an `ExtensionContext`; nested `ctx.executeTool()` is available only to tool execution contexts. To avoid an unsupported re-entrant MCP call from `tool_call`, the interceptor imports the same built `dist/action-policy.js` core that backs the MCP tool. A model result of `block` blocks the call. A result of `review` opens Pi's confirmation UI. In non-UI sessions, `review` blocks because no human confirmation is available.
 
+Set `DECISION_ACTION_POLICY_SCOPE=strict` in Pi's environment to check unknown actions in the `tool_call` events it receives. The extension skips its own decision server namespace and the policy skips a small set of standalone shell reads. Compound or unrecognized commands and file edits stay in scope. The default scope remains `consequential`.
+
 Set `DECISION_ACTION_POLICY_FAILURE_MODE` in Pi's environment before starting Pi. The extension reads it before loading the policy module.
 
 | Setting            | Result for a provider failure or a missing policy module                                                            |
@@ -64,6 +66,6 @@ Set `DECISION_ACTION_POLICY_FAILURE_MODE` in Pi's environment before starting Pi
 | `review`           | Asks for confirmation. The extension blocks if Pi lacks an approval UI, the UI fails, or the user rejects the call. |
 | `block`            | Blocks the call.                                                                                                    |
 
-When the module is missing, the extension applies the failure setting before it can check whether a call is consequential. The decision server's own tool names still skip the check. An invalid setting blocks intercepted calls with a configuration message. Pi controls tool execution if the extension itself cannot load.
+When the module is missing, the extension applies the failure setting before it can check whether a call is consequential. The decision server's own tool names still skip the check. An invalid mode or scope blocks intercepted calls with a configuration message. Pi controls tool execution if the extension itself cannot load.
 
 The MCP server remains available to Pi for agent-driven routing and decision calls. The interceptor skips the decision server's own tool names to avoid redundant evaluation. Rerun `pnpm run build` after changing the shared policy implementation.

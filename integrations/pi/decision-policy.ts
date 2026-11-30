@@ -21,6 +21,7 @@ type ActionPolicyModule = {
     toolName: string;
     toolInput: unknown;
     failureMode: FailureMode;
+    scope: "consequential" | "strict";
   }): Promise<ActionPolicyResult>;
   isDecisionModelTool(toolName: string): boolean;
 };
@@ -58,16 +59,23 @@ async function importActionPolicyModule(
 export function decisionPolicy(pi: ExtensionAPI, options: DecisionPolicyExtensionOptions = {}) {
   // This extension can be copied, and must handle failures before the policy module loads.
   const failureMode = (options.env ?? process.env).DECISION_ACTION_POLICY_FAILURE_MODE ?? "native";
+  const scope = (options.env ?? process.env).DECISION_ACTION_POLICY_SCOPE ?? "consequential";
   const loadPolicy = options.loadPolicy ?? (() => importActionPolicyModule(options));
 
   pi.on("tool_call", async (event: ToolCallEvent, ctx: ExtensionContext) => {
-    const toolName = event.toolName.toLowerCase();
-    if (toolName.includes("decision-models") || toolName.includes("decision_models")) return;
+    if (/^(?:mcp__)?decision[-_]models(?:__|[.:/]|$)/i.test(event.toolName.trim())) return;
 
     if (failureMode !== "native" && failureMode !== "review" && failureMode !== "block") {
       return {
         block: true,
         reason: "DECISION_ACTION_POLICY_FAILURE_MODE must be native, review, or block.",
+      } satisfies ToolCallEventResult;
+    }
+
+    if (scope !== "consequential" && scope !== "strict") {
+      return {
+        block: true,
+        reason: "DECISION_ACTION_POLICY_SCOPE must be consequential or strict.",
       } satisfies ToolCallEventResult;
     }
 
@@ -81,6 +89,7 @@ export function decisionPolicy(pi: ExtensionAPI, options: DecisionPolicyExtensio
         toolName: event.toolName,
         toolInput: event.input,
         failureMode,
+        scope,
       });
     } catch {
       result = {

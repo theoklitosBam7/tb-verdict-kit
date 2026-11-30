@@ -12,7 +12,6 @@
             "input": {
               "tool_name": "${tool_name}",
               "tool_input": "${tool_input}",
-              "scope": "consequential",
               "output": "codex_pre_tool_use"
             },
             "timeout": 30,
