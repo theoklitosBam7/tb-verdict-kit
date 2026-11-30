@@ -1,35 +1,210 @@
+import { decisionStopError, ProviderQueue } from "./concurrency.js";
+import { DecisionError } from "./errors.js";
 import { isProbability } from "./probability.js";
-import { getProvider, getProviderRegistry } from "./providers/index.js";
+import { getProvider, getProviderRegistry, type ProviderRegistry } from "./providers/index.js";
 import { gatePolicySchema, type GatePolicy } from "./schemas.js";
-import type { DecisionRequest, DecisionResponse, JsonValue } from "./types.js";
+import {
+  MAX_BATCH_CONCURRENCY,
+  MAX_BATCH_STATES,
+  type BatchFailureMode,
+  type BatchItem,
+  type DecisionContext,
+  type DecisionProvider,
+  type DecisionRequest,
+  type DecisionResponse,
+  type JsonValue,
+} from "./types.js";
+
+const providerQueues = new WeakMap<DecisionProvider, ProviderQueue>();
+
+function withProviderDeadline(
+  provider: DecisionProvider,
+  context?: DecisionContext,
+): DecisionContext {
+  return {
+    signal: context?.signal,
+    deadlineAt: Math.min(
+      context?.deadlineAt ?? Infinity,
+      performance.now() + (provider.timeoutMs ?? 30_000),
+    ),
+  };
+}
+
+function runProvider<T>(
+  provider: DecisionProvider,
+  request: DecisionRequest,
+  context: DecisionContext,
+  finish: (result: DecisionResponse) => T,
+  onFailure?: (error: unknown) => void,
+): Promise<T> {
+  let queue = providerQueues.get(provider);
+  if (!queue) {
+    queue = new ProviderQueue(8, 32);
+    providerQueues.set(provider, queue);
+  }
+  return queue.run(
+    context,
+    async (signal) => {
+      const result = await provider.decide({ ...request, context: { ...context, signal } });
+      signal.throwIfAborted();
+      return finish(result);
+    },
+    onFailure,
+  );
+}
 
 export async function decide(
   request: DecisionRequest,
   registry = getProviderRegistry(),
 ): Promise<DecisionResponse> {
-  return getProvider(request.provider, registry).decide(request);
+  const provider = getProvider(request.provider, registry);
+  return runProvider(
+    provider,
+    request,
+    withProviderDeadline(provider, request.context),
+    (result) => result,
+  );
 }
 
+const MAX_BATCH_ITEM_BYTES = 1_048_576;
+const MAX_BATCH_RESULT_BYTES = 4 * MAX_BATCH_ITEM_BYTES;
+
+type BatchRequest = Omit<DecisionRequest, "state">;
+type BatchCompletion =
+  | { status: "ok"; result: DecisionResponse; bytes: number }
+  | { status: "error"; code: Extract<BatchItem, { status: "error" }>["code"] };
+
+function batchErrorCode(error: unknown) {
+  return error instanceof DecisionError ? error.code : "internal";
+}
+
+function batchResultBytes(result: DecisionResponse): number {
+  try {
+    return Buffer.byteLength(JSON.stringify(result));
+  } catch {
+    throw new DecisionError("invalid_response", "Decision result could not be serialized.");
+  }
+}
+
+export function batchDecide(
+  states: JsonValue[],
+  request: BatchRequest,
+  concurrency?: number,
+  registry?: ProviderRegistry,
+  mode?: "fail_fast",
+): Promise<DecisionResponse[]>;
+export function batchDecide(
+  states: JsonValue[],
+  request: BatchRequest,
+  concurrency: number,
+  registry: ProviderRegistry,
+  mode: "partial",
+): Promise<BatchItem[]>;
+export function batchDecide(
+  states: JsonValue[],
+  request: BatchRequest,
+  concurrency: number,
+  registry: ProviderRegistry,
+  mode: BatchFailureMode,
+): Promise<DecisionResponse[] | BatchItem[]>;
 export async function batchDecide(
   states: JsonValue[],
-  request: Omit<DecisionRequest, "state">,
+  request: BatchRequest,
   concurrency = 4,
-  registry = getProviderRegistry(),
-): Promise<DecisionResponse[]> {
-  const results: DecisionResponse[] = [];
-  results.length = states.length;
+  registry?: ProviderRegistry,
+  mode: BatchFailureMode = "fail_fast",
+): Promise<DecisionResponse[] | BatchItem[]> {
+  if (!Number.isInteger(concurrency) || concurrency < 1 || concurrency > MAX_BATCH_CONCURRENCY) {
+    throw new DecisionError(
+      "invalid_request",
+      "Batch concurrency must be an integer between 1 and 8.",
+    );
+  }
+  if (states.length > MAX_BATCH_STATES) {
+    throw new DecisionError("invalid_request", "A batch can contain at most 20 states.");
+  }
+  if (!states.length) return [];
+
+  const partial = mode === "partial";
+  let provider: DecisionProvider;
+  try {
+    provider = getProvider(request.provider, registry);
+  } catch (error) {
+    if (!partial) throw error;
+    return states.map((_, index): BatchItem => ({
+      index,
+      status: "error",
+      code: batchErrorCode(error),
+    }));
+  }
+
+  const cancelBatch = new AbortController();
+  const signal = request.context?.signal
+    ? AbortSignal.any([request.context.signal, cancelBatch.signal])
+    : cancelBatch.signal;
+  const context = withProviderDeadline(provider, { ...request.context, signal });
+  const completions: Array<BatchCompletion | undefined> = Array.from({ length: states.length });
   let next = 0;
+  let bytesUsed = 0;
+
+  let firstFailure: { error: unknown } | undefined;
+  function stopBatch(error: unknown) {
+    if (!firstFailure) {
+      firstFailure = { error };
+      cancelBatch.abort();
+    }
+    return firstFailure.error;
+  }
+
+  function accept(result: DecisionResponse): BatchCompletion {
+    const bytes = batchResultBytes(result);
+    if (bytes > MAX_BATCH_ITEM_BYTES || (!partial && bytesUsed + bytes > MAX_BATCH_RESULT_BYTES)) {
+      throw new DecisionError(
+        "output_limit",
+        "Decision batch output limit exceeded (output_limit).",
+      );
+    }
+    if (!partial) bytesUsed += bytes;
+    return { status: "ok", result, bytes };
+  }
 
   async function worker() {
-    for (;;) {
+    while (next < states.length && !decisionStopError(context)) {
       const index = next++;
-      if (index >= states.length) return;
-      results[index] = await decide({ ...request, state: states[index] }, registry);
+      try {
+        completions[index] = await runProvider(
+          provider,
+          { ...request, state: states[index] },
+          context,
+          accept,
+          partial ? undefined : stopBatch,
+        );
+      } catch (error) {
+        if (!partial) throw stopBatch(error);
+        completions[index] = { status: "error", code: batchErrorCode(error) };
+      }
     }
   }
 
-  await Promise.all(Array.from({ length: Math.min(concurrency, states.length) }, () => worker()));
-  return results;
+  await Promise.all(Array.from({ length: Math.min(concurrency, states.length) }, worker));
+  const stopped = decisionStopError(context);
+  if (!partial) {
+    if (stopped) throw stopped;
+    return Array.from(completions, (item) => {
+      if (item?.status !== "ok") throw new Error("Batch item is missing its result.");
+      return item.result;
+    });
+  }
+
+  return Array.from(completions, (item, index): BatchItem => {
+    if (!item) return { index, status: "error", code: stopped?.code ?? "internal" };
+    if (item.status === "error") return { index, ...item };
+    if (bytesUsed + item.bytes > MAX_BATCH_RESULT_BYTES) {
+      return { index, status: "error", code: "output_limit" };
+    }
+    bytesUsed += item.bytes;
+    return { index, status: "ok", result: item.result };
+  });
 }
 
 type Answer = Record<string, JsonValue>;

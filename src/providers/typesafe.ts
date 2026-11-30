@@ -12,6 +12,10 @@ export class TypeSafeProvider implements DecisionProvider {
 
   constructor(private readonly config: TypeSafeConfig) {}
 
+  get timeoutMs() {
+    return this.config.status === "configured" ? this.config.timeoutMs : undefined;
+  }
+
   async available() {
     if (this.config.status !== "configured") {
       return { ok: false, detail: this.config.detail };

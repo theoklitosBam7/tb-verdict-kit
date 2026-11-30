@@ -10,6 +10,10 @@ export class OllamaProvider implements DecisionProvider {
 
   constructor(private readonly config: OllamaConfig) {}
 
+  get timeoutMs() {
+    return this.config.timeoutMs;
+  }
+
   async available(signal?: AbortSignal) {
     const { baseUrl, loopback, localOnly } = this.config;
     if (localOnly && !loopback) {

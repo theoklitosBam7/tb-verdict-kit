@@ -69,6 +69,14 @@ Set `DECISION_ACTION_POLICY_SCOPE=strict` in the Codex MCP server or Pi process 
 
 For action policy, full tool input requires a loopback Ollama endpoint and a model listed in `OLLAMA_ALLOWED_MODELS` as local. Non-local and unverified targets receive only fixed categories for supported sensitive edits, with an approved model name and fixed policy questions. Actions that need full context or contain recognizable secrets return review before inference when the target cannot receive raw input. The other decision tools take the state supplied by their caller.
 
+## Batch limits and partial results
+
+`decision_batch` accepts 1–20 states and a concurrency of 1–8. The default concurrency is 4. Each server process shares eight active inference slots and 32 waiting slots per provider across decision tools. A full queue returns `overload`. Queue time counts toward the provider timeout, and all items in a batch share the same deadline.
+
+The default `failure_mode: "fail_fast"` preserves the existing result array and returns a tool error on the first failure. Set `failure_mode: "partial"` to get one result per input in order. Each result has a zero-based `index` and either `status: "ok"` with a `result` or `status: "error"` with a stable `code`. For example, an item that could not enter a full queue returns `{"index":2,"status":"error","code":"overload"}`.
+
+Successful result data is limited to 1 MiB per item and 4 MiB per batch, measured as compact JSON before the result envelope. In partial mode, the server applies the aggregate limit in input order and reports `output_limit` for items that exceed the available space.
+
 ## Local Ollama setup
 
 ```bash

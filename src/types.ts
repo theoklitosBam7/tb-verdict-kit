@@ -1,3 +1,5 @@
+import type { DecisionErrorCode } from "./errors.js";
+
 export type JsonValue =
   | string
   | number
@@ -58,6 +60,16 @@ export interface DecisionResponse {
 export interface DecisionProvider {
   readonly id: string;
   readonly description: string;
+  readonly timeoutMs?: number;
   decide(request: DecisionRequest): Promise<DecisionResponse>;
   available(signal?: AbortSignal): Promise<{ ok: boolean; detail?: string }>;
 }
+
+export const MAX_BATCH_STATES = 20;
+export const MAX_BATCH_CONCURRENCY = 8;
+
+export type BatchFailureMode = "fail_fast" | "partial";
+
+export type BatchItem =
+  | { index: number; status: "ok"; result: DecisionResponse }
+  | { index: number; status: "error"; code: DecisionErrorCode | "internal" };

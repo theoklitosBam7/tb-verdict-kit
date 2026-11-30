@@ -201,6 +201,21 @@ for (const era of ["legacy", "modern"] as const) {
       { results: batch },
       batch,
     );
+    const partial = [
+      { index: 0, status: "ok", result: batch[0] },
+      { index: 1, status: "error", code: "transport" },
+      { index: 2, status: "ok", result: batch[1] },
+    ];
+    await success(
+      "decision_batch",
+      { states: ["first", "provider error", "second"], questions, failure_mode: "partial" },
+      { results: partial },
+      partial,
+    );
+    const failedBatch = errorSchema.parse(
+      await call("decision_batch", { states: ["first", "provider error"], questions }),
+    );
+    assert.equal(failedBatch.content[0].text, "Fixture provider unavailable.");
     await success(
       "decision_gate",
       { answers: {} },

@@ -1,5 +1,6 @@
 import * as z from "zod/v4";
 import { decisionErrorCodes } from "./errors.js";
+import { MAX_BATCH_CONCURRENCY, MAX_BATCH_STATES } from "./types.js";
 
 const MAX_TEXT_LENGTH = 32_768;
 const MAX_DESCRIPTION_LENGTH = 4_096;
@@ -148,9 +149,10 @@ export const scoreInputSchema = z
 export const batchInputSchema = z
   .object({
     ...providerFields,
-    states: z.array(jsonValueSchema).min(1).max(20),
+    states: z.array(jsonValueSchema).min(1).max(MAX_BATCH_STATES),
     questions: questionsSchema,
-    concurrency: z.number().int().min(1).max(8).default(4),
+    concurrency: z.number().int().min(1).max(MAX_BATCH_CONCURRENCY).default(4),
+    failure_mode: z.enum(["fail_fast", "partial"]).default("fail_fast"),
   })
   .refine(withinPayloadLimit, { message: "Request payload is too large." });
 
@@ -245,8 +247,29 @@ export const decisionOutputSchema = z.object({
   usage: z.json().optional(),
 });
 
+const batchItemSchema = z.discriminatedUnion("status", [
+  z.strictObject({
+    index: z
+      .number()
+      .int()
+      .min(0)
+      .max(MAX_BATCH_STATES - 1),
+    status: z.literal("ok"),
+    result: decisionOutputSchema,
+  }),
+  z.strictObject({
+    index: z
+      .number()
+      .int()
+      .min(0)
+      .max(MAX_BATCH_STATES - 1),
+    status: z.literal("error"),
+    code: z.enum([...decisionErrorCodes, "internal"]),
+  }),
+]);
+
 export const batchOutputSchema = z.object({
-  results: z.array(decisionOutputSchema),
+  results: z.union([z.array(decisionOutputSchema), z.array(batchItemSchema)]),
 });
 
 const actionPolicyResultSchema = z.discriminatedUnion("status", [

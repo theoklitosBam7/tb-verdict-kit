@@ -21,9 +21,9 @@ import {
 
 const inferenceAnnotations = { readOnlyHint: false, openWorldHint: true };
 
-const ok = (structuredContent: object, legacyValue: unknown = structuredContent) => ({
+const ok = (structuredContent: object, legacyValue: unknown = structuredContent, indent = 2) => ({
   structuredContent,
-  content: [{ type: "text" as const, text: JSON.stringify(legacyValue, null, 2) }],
+  content: [{ type: "text" as const, text: JSON.stringify(legacyValue, null, indent) }],
 });
 
 const fail = (error: unknown) => {
@@ -146,20 +146,21 @@ export function createServer(registry: ProviderRegistry): McpServer {
     "decision_batch",
     {
       description:
-        "Run the same typed questions over several states. Implemented client-side so it works across providers.",
+        "Run the same typed questions over several states. Use partial mode to receive an indexed outcome for each input.",
       inputSchema: batchInputSchema,
       outputSchema: batchOutputSchema,
       annotations: inferenceAnnotations,
     },
-    async ({ states, questions, provider, model, concurrency }, ctx) => {
+    async ({ states, questions, provider, model, concurrency, failure_mode }, ctx) => {
       try {
         const results = await batchDecide(
           states as JsonValue[],
           { questions, provider, model, context: { signal: ctx.mcpReq.signal } },
           concurrency,
           registry,
+          failure_mode,
         );
-        return ok({ results }, results);
+        return ok({ results }, results, 0);
       } catch (error) {
         return fail(error);
       }

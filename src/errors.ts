@@ -6,6 +6,8 @@ export const decisionErrorCodes = [
   "invalid_request",
   "invalid_response",
   "configuration",
+  "overload",
+  "output_limit",
 ] as const;
 
 export type DecisionErrorCode = (typeof decisionErrorCodes)[number];
