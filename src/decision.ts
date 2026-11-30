@@ -334,14 +334,6 @@ export function gate(
       } else {
         promote("review", `${name}: required choice answer is missing`);
       }
-      continue;
-    }
-
-    if (policy.noul?.[name] && !isProbability(answer.noul)) {
-      promote("review", `${name}: required noul answer is missing or invalid`);
-    }
-    if (policy.choice?.[name] && typeof answer.choice !== "string") {
-      promote("review", `${name}: required choice answer is missing`);
     }
   }
 
@@ -365,8 +357,10 @@ export function gate(
     }
 
     const noulPolicy = policy.noul?.[name];
-    if (noulPolicy && isProbability(answer.noul)) {
-      if (noulPolicy.block_above !== undefined && answer.noul >= noulPolicy.block_above) {
+    if (noulPolicy) {
+      if ((answer.type !== undefined && answer.type !== "noul") || !isProbability(answer.noul)) {
+        promote("review", `${name}: required noul answer is missing or invalid`);
+      } else if (noulPolicy.block_above !== undefined && answer.noul >= noulPolicy.block_above) {
         promote(
           "block",
           `${name}: noul ${answer.noul} >= block threshold ${noulPolicy.block_above}`,
@@ -380,7 +374,14 @@ export function gate(
     }
 
     const choicePolicy = policy.choice?.[name];
-    if (choicePolicy && typeof answer.choice === "string") {
+    if (choicePolicy) {
+      if (
+        (answer.type !== undefined && answer.type !== "choice") ||
+        typeof answer.choice !== "string"
+      ) {
+        promote("review", `${name}: required choice answer is missing or invalid`);
+        continue;
+      }
       const choice = answer.choice;
       if (choicePolicy.block?.includes(choice))
         promote("block", `${name}: choice '${choice}' is blocked`);

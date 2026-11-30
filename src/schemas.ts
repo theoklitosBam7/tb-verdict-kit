@@ -169,7 +169,7 @@ export const actionPolicyInputSchema = z
 const gateProbabilitySchema = z.number().min(0).max(1);
 
 export const noulGateRuleSchema = z
-  .object({
+  .strictObject({
     block_above: gateProbabilitySchema.optional(),
     review_above: gateProbabilitySchema.optional(),
   })
@@ -185,7 +185,7 @@ export const noulGateRuleSchema = z
 const gateChoiceLabelsSchema = z.array(z.string().max(MAX_NAME_LENGTH)).max(100).optional();
 
 export const choiceGateRuleSchema = z
-  .object({
+  .strictObject({
     allow: gateChoiceLabelsSchema,
     review: gateChoiceLabelsSchema,
     block: gateChoiceLabelsSchema,
@@ -202,7 +202,7 @@ export const choiceGateRuleSchema = z
     { message: "A choice label may belong to only one outcome." },
   );
 
-export const gatePolicySchema = z.object({
+export const gatePolicySchema = z.strictObject({
   min_confidence: gateProbabilitySchema.optional(),
   noul: z.record(z.string().min(1).max(MAX_NAME_LENGTH), noulGateRuleSchema).optional(),
   choice: z.record(z.string().min(1).max(MAX_NAME_LENGTH), choiceGateRuleSchema).optional(),

@@ -64,12 +64,38 @@ void test("valid probabilities at threshold boundaries retain their precedence",
 const invalidPolicies = [
   { noul: { risk: { review_above: 0.8, block_above: 0.5 } } },
   { choice: { route: { allow: ["unknown"], review: ["unknown"] } } },
+  { noul: { risk: { review_above: 0.95, block_abvoe: 0.5 } } },
+  { choice: { route: { allow: ["routine"], blok: ["dangerous"] } } },
+  { min_confidence: 0.5, nouls: { risk: { block_above: 0.5 } } },
 ];
 
-void test("the gate tool schema rejects reversed thresholds and conflicting choice sets", () => {
+void test("the gate tool schema rejects invalid rules and unknown policy keys", () => {
   for (const policy of invalidPolicies) {
     assert.equal(gateInputSchema.safeParse({ answers: {}, policy }).success, false);
   }
+});
+
+void test("explicit answer types must match their rules without suppressing an unrelated block", () => {
+  const policy = {
+    noul: { risk: { block_above: 0.8 } },
+    choice: { route: { block: ["dangerous"] } },
+  };
+  assert.equal(
+    gate({ risk: { type: "choice", noul: 0.05 }, route: { choice: "dangerous" } }, policy).action,
+    "block",
+  );
+  assert.equal(
+    gate({ risk: { type: "choice", noul: 0.05 } }, { noul: policy.noul }).action,
+    "review",
+  );
+  assert.equal(
+    gate({ risk: { type: "choice", noul: 0.95 } }, { noul: policy.noul }).action,
+    "review",
+  );
+  assert.equal(
+    gate({ route: { type: "noul", choice: "dangerous" } }, { choice: policy.choice }).action,
+    "review",
+  );
 });
 
 void test("a directly supplied invalid policy requires review", () => {
