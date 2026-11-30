@@ -18,7 +18,7 @@ To add a provider, implement `DecisionProvider` in `src/providers/` and register
 - `decision_boolean` makes a yes/no judgement with a `noul` question.
 - `decision_score` places state on an ordered rubric.
 - `decision_batch` runs the same questions across several states.
-- `decision_gate` applies a local advisory `allow | review | block` policy to caller-supplied answers without another model call. Missing or malformed policy inputs return `review`. Because callers supply the answers, do not use this tool alone as an authorization boundary.
+- `decision_gate` applies a local advisory `allow | review | block` policy to caller-supplied answers without another model call. Missing or invalid required answers, unknown choice labels, and policies with no effective rules require `review`. A valid `block` takes precedence. Invalid policy rules, such as reversed thresholds or overlapping choice lists, return an MCP input error. Keep native host permissions enabled.
 - `decision_action_policy` evaluates a proposed engineering tool call, skips routine actions in the default `consequential` scope, and combines model answers with a built-in advisory `allow | review | block` policy. It can emit Codex `PreToolUse` hook output directly.
 - `decision_providers` lists providers and checks basic availability.
 

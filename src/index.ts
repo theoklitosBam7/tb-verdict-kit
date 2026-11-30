@@ -136,7 +136,7 @@ function createServer(): McpServer {
     "decision_gate",
     {
       description:
-        "Apply a local advisory allow/review/block policy to caller-supplied answers. Missing or malformed policy inputs return review. Do not use this tool alone as an authorization boundary because callers can supply the answers.",
+        "Apply a local advisory allow/review/block policy to caller-supplied answers. Missing or invalid answers require review, and invalid policy rules return an input error. Keep native host permissions enabled.",
       inputSchema: gateInputSchema,
     },
     async ({ answers, policy }) => {

@@ -1,3 +1,4 @@
+import { isProbability } from "./probability.js";
 import type {
   DecisionAnswer,
   DecisionQuestion,
@@ -23,7 +24,7 @@ function asObject(value: JsonValue | undefined, message: string): Record<string,
 }
 
 function assertProbability(value: JsonValue | undefined, label: string): asserts value is number {
-  if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 1) {
+  if (!isProbability(value)) {
     throw new InvalidDecisionResponseError(`${label} must be a number between 0 and 1.`);
   }
 }

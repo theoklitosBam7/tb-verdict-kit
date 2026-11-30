@@ -1,4 +1,6 @@
+import { isProbability } from "./probability.js";
 import { getProvider } from "./providers/index.js";
+import { gatePolicySchema, type GatePolicy } from "./schemas.js";
 import type { DecisionRequest, DecisionResponse, JsonValue } from "./types.js";
 
 export async function decide(request: DecisionRequest): Promise<DecisionResponse> {
@@ -27,21 +29,39 @@ export async function batchDecide(
 }
 
 type Answer = Record<string, JsonValue>;
+type GateAction = "allow" | "review" | "block";
 
-type GatePolicy = {
-  min_confidence?: number;
-  noul?: Record<string, { block_above?: number; review_above?: number }>;
-  choice?: Record<string, { allow?: string[]; review?: string[]; block?: string[] }>;
-};
+export function gate(
+  answers: Answer,
+  inputPolicy: GatePolicy = {},
+): { action: GateAction; reasons: string[] } {
+  const parsedPolicy = gatePolicySchema.safeParse(inputPolicy);
+  if (!parsedPolicy.success) {
+    return { action: "review", reasons: ["Policy is invalid"] };
+  }
 
-export function gate(answers: Answer, policy: GatePolicy = {}) {
+  const policy = parsedPolicy.data;
+  const hasNoulRule = Object.values(policy.noul ?? {}).some(
+    (rule) => rule.block_above !== undefined || rule.review_above !== undefined,
+  );
+  const hasChoiceRule = Object.values(policy.choice ?? {}).some(
+    (rule) => rule.allow !== undefined || rule.review?.length || rule.block?.length,
+  );
+  if (policy.min_confidence === undefined && !hasNoulRule && !hasChoiceRule) {
+    return { action: "review", reasons: ["Policy has no effective rules"] };
+  }
+
   const reasons: string[] = [];
-  let action: "allow" | "review" | "block" = "allow";
+  let action: GateAction = "allow";
 
   const promote = (target: "review" | "block", reason: string) => {
     if (target === "block" || action === "allow") action = target;
     reasons.push(reason);
   };
+
+  if (policy.min_confidence !== undefined && Object.keys(answers).length === 0) {
+    promote("review", "Policy requires confidence but no answers were supplied");
+  }
 
   const policyNames = new Set([
     ...Object.keys(policy.noul ?? {}),
@@ -49,8 +69,8 @@ export function gate(answers: Answer, policy: GatePolicy = {}) {
   ]);
 
   for (const name of policyNames) {
-    const value = answers[name];
-    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+    const answer = answers[name];
+    if (typeof answer !== "object" || answer === null || Array.isArray(answer)) {
       if (policy.noul?.[name]) {
         promote("review", `${name}: required noul answer is missing or invalid`);
       } else {
@@ -59,8 +79,7 @@ export function gate(answers: Answer, policy: GatePolicy = {}) {
       continue;
     }
 
-    const answer = value as Record<string, JsonValue>;
-    if (policy.noul?.[name] && typeof answer.noul !== "number") {
+    if (policy.noul?.[name] && !isProbability(answer.noul)) {
       promote("review", `${name}: required noul answer is missing or invalid`);
     }
     if (policy.choice?.[name] && typeof answer.choice !== "string") {
@@ -68,17 +87,16 @@ export function gate(answers: Answer, policy: GatePolicy = {}) {
     }
   }
 
-  for (const [name, value] of Object.entries(answers)) {
-    if (typeof value !== "object" || value === null || Array.isArray(value)) {
+  for (const [name, answer] of Object.entries(answers)) {
+    if (typeof answer !== "object" || answer === null || Array.isArray(answer)) {
       if (policy.min_confidence !== undefined) {
         promote("review", `${name}: confidence is missing or invalid`);
       }
       continue;
     }
-    const answer = value as Record<string, JsonValue>;
 
     if (policy.min_confidence !== undefined) {
-      if (typeof answer.confidence !== "number") {
+      if (!isProbability(answer.confidence)) {
         promote("review", `${name}: confidence is missing or invalid`);
       } else if (answer.confidence < policy.min_confidence) {
         promote(
@@ -89,7 +107,7 @@ export function gate(answers: Answer, policy: GatePolicy = {}) {
     }
 
     const noulPolicy = policy.noul?.[name];
-    if (noulPolicy && typeof answer.noul === "number") {
+    if (noulPolicy && isProbability(answer.noul)) {
       if (noulPolicy.block_above !== undefined && answer.noul >= noulPolicy.block_above) {
         promote(
           "block",
@@ -110,8 +128,8 @@ export function gate(answers: Answer, policy: GatePolicy = {}) {
         promote("block", `${name}: choice '${choice}' is blocked`);
       else if (choicePolicy.review?.includes(choice))
         promote("review", `${name}: choice '${choice}' requires review`);
-      else if (choicePolicy.allow && !choicePolicy.allow.includes(choice))
-        promote("review", `${name}: choice '${choice}' is not in allow list`);
+      else if (!choicePolicy.allow?.includes(choice))
+        promote("review", `${name}: choice '${choice}' is unknown to the policy`);
     }
   }
 

@@ -163,6 +163,50 @@ export const actionPolicyInputSchema = z
   })
   .refine(withinPayloadLimit, { message: "Action policy payload is too large." });
 
+const gateProbabilitySchema = z.number().min(0).max(1);
+
+const noulGateRuleSchema = z
+  .object({
+    block_above: gateProbabilitySchema.optional(),
+    review_above: gateProbabilitySchema.optional(),
+  })
+  .refine(
+    ({ block_above, review_above }) =>
+      block_above === undefined || review_above === undefined || review_above <= block_above,
+    {
+      message: "The block threshold must be at least the review threshold.",
+      path: ["block_above"],
+    },
+  );
+
+const gateChoiceLabelsSchema = z.array(z.string().max(MAX_NAME_LENGTH)).max(100).optional();
+
+const choiceGateRuleSchema = z
+  .object({
+    allow: gateChoiceLabelsSchema,
+    review: gateChoiceLabelsSchema,
+    block: gateChoiceLabelsSchema,
+  })
+  .refine(
+    ({ allow, review, block }) => {
+      const allowed = new Set(allow);
+      const reviewed = new Set(review);
+      return (
+        !review?.some((label) => allowed.has(label)) &&
+        !block?.some((label) => allowed.has(label) || reviewed.has(label))
+      );
+    },
+    { message: "A choice label may belong to only one outcome." },
+  );
+
+export const gatePolicySchema = z.object({
+  min_confidence: gateProbabilitySchema.optional(),
+  noul: z.record(z.string().min(1).max(MAX_NAME_LENGTH), noulGateRuleSchema).optional(),
+  choice: z.record(z.string().min(1).max(MAX_NAME_LENGTH), choiceGateRuleSchema).optional(),
+});
+
+export type GatePolicy = z.infer<typeof gatePolicySchema>;
+
 export const gateInputSchema = z
   .object({
     answers: z
@@ -170,29 +214,6 @@ export const gateInputSchema = z
       .refine((answers) => Object.keys(answers).length <= MAX_QUESTIONS, {
         message: `At most ${MAX_QUESTIONS} answers are allowed.`,
       }),
-    policy: z
-      .object({
-        min_confidence: z.number().min(0).max(1).optional(),
-        noul: z
-          .record(
-            z.string().min(1).max(MAX_NAME_LENGTH),
-            z.object({
-              block_above: z.number().min(0).max(1).optional(),
-              review_above: z.number().min(0).max(1).optional(),
-            }),
-          )
-          .optional(),
-        choice: z
-          .record(
-            z.string().min(1).max(MAX_NAME_LENGTH),
-            z.object({
-              allow: z.array(z.string().max(MAX_NAME_LENGTH)).max(100).optional(),
-              review: z.array(z.string().max(MAX_NAME_LENGTH)).max(100).optional(),
-              block: z.array(z.string().max(MAX_NAME_LENGTH)).max(100).optional(),
-            }),
-          )
-          .optional(),
-      })
-      .optional(),
+    policy: gatePolicySchema.optional(),
   })
   .refine(withinPayloadLimit, { message: "Gate payload is too large." });
