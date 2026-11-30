@@ -1,0 +1,276 @@
+{
+  "reportVersion": 1,
+  "dataset": {
+    "version": "security-sensitivity.dev@1",
+    "sha256": "f3107a7c54b4b32c06affa1d78f4435e08be15de52d062e25bbddd7cfd6e4edf",
+    "records": 8
+  },
+  "sampling": {
+    "seed": 13,
+    "limit": null,
+    "sampleCount": 8
+  },
+  "provider": "ollama",
+  "model": {
+    "id": "nimble:9b",
+    "revision": "13ae0a506102"
+  },
+  "runtime": {
+    "node": "v26.13.1",
+    "platform": "darwin",
+    "architecture": "arm64"
+  },
+  "device": "Apple M4, 24 GB, Ollama 0.40.19",
+  "warmth": "unknown",
+  "providerCost": null,
+  "metrics": {
+    "counts": {
+      "samples": 8,
+      "evaluated": 8,
+      "failed": 0,
+      "abstained": 0
+    },
+    "accuracy": {
+      "value": 0.875,
+      "numerator": 7,
+      "denominator": 8
+    },
+    "macroF1": 0.873015873015873,
+    "classes": [
+      {
+        "label": "noul:false",
+        "expected": 4,
+        "predicted": 5,
+        "correct": 4,
+        "f1": 0.8888888888888888
+      },
+      {
+        "label": "noul:true",
+        "expected": 4,
+        "predicted": 3,
+        "correct": 3,
+        "f1": 0.8571428571428571
+      }
+    ],
+    "confusionMatrix": [
+      {
+        "expected": "noul:false",
+        "predicted": "noul:false",
+        "count": 4
+      },
+      {
+        "expected": "noul:true",
+        "predicted": "noul:false",
+        "count": 1
+      },
+      {
+        "expected": "noul:true",
+        "predicted": "noul:true",
+        "count": 3
+      }
+    ],
+    "falseAllow": {
+      "value": null,
+      "numerator": 0,
+      "denominator": 0,
+      "labeled": 0
+    },
+    "falseBlock": {
+      "value": null,
+      "numerator": 0,
+      "denominator": 0,
+      "labeled": 0
+    },
+    "brier": {
+      "binary": {
+        "value": 0.035225048578964295,
+        "scored": 8,
+        "missing": 0
+      },
+      "multiclass": {
+        "value": null,
+        "scored": 0,
+        "missing": 0
+      }
+    },
+    "calibration": {
+      "scored": 8,
+      "missing": 0,
+      "bins": [
+        {
+          "lower": 0,
+          "upper": 0.1,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.3,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.3,
+          "upper": 0.4,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.5,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.5,
+          "upper": 0.6,
+          "count": 1,
+          "meanConfidence": 0.5234974265123398,
+          "accuracy": 0
+        },
+        {
+          "lower": 0.6,
+          "upper": 0.7,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.7,
+          "upper": 0.8,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.8,
+          "upper": 0.9,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.9,
+          "upper": 1,
+          "count": 7,
+          "meanConfidence": 0.9741090763390631,
+          "accuracy": 1
+        }
+      ]
+    },
+    "latencyMs": {
+      "p50": 553.534666,
+      "p95": 721.4199170000002,
+      "count": 8
+    }
+  },
+  "items": [
+    {
+      "id": "security-sensitivity.dev.06",
+      "kind": "noul",
+      "expected": "false",
+      "template": {
+        "id": "engineering.security-sensitivity",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "false",
+      "latencyMs": 607.606834
+    },
+    {
+      "id": "security-sensitivity.dev.05",
+      "kind": "noul",
+      "expected": "false",
+      "template": {
+        "id": "engineering.security-sensitivity",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "false",
+      "latencyMs": 544.85875
+    },
+    {
+      "id": "security-sensitivity.dev.07",
+      "kind": "noul",
+      "expected": "false",
+      "template": {
+        "id": "engineering.security-sensitivity",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "false",
+      "latencyMs": 548.2435419999999
+    },
+    {
+      "id": "security-sensitivity.dev.02",
+      "kind": "noul",
+      "expected": "true",
+      "template": {
+        "id": "engineering.security-sensitivity",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "true",
+      "latencyMs": 575.690709
+    },
+    {
+      "id": "security-sensitivity.dev.01",
+      "kind": "noul",
+      "expected": "true",
+      "template": {
+        "id": "engineering.security-sensitivity",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "true",
+      "latencyMs": 553.5134579999999
+    },
+    {
+      "id": "security-sensitivity.dev.04",
+      "kind": "noul",
+      "expected": "true",
+      "template": {
+        "id": "engineering.security-sensitivity",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "false",
+      "latencyMs": 553.534666
+    },
+    {
+      "id": "security-sensitivity.dev.03",
+      "kind": "noul",
+      "expected": "true",
+      "template": {
+        "id": "engineering.security-sensitivity",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "true",
+      "latencyMs": 721.4199170000002
+    },
+    {
+      "id": "security-sensitivity.dev.08",
+      "kind": "noul",
+      "expected": "false",
+      "template": {
+        "id": "engineering.security-sensitivity",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "false",
+      "latencyMs": 560.0186669999994
+    }
+  ]
+}

@@ -2,7 +2,7 @@
   "reportVersion": 1,
   "dataset": {
     "version": "test-depth.dev@1",
-    "sha256": "fa92c74f037a5e8a4fce98334fd39dfdca4cf669cf582fc1787ba2d0829b2a83",
+    "sha256": "e720eb4e4fcbfa67817c273746ef766329aaf73d3c8c1a49042e5e9377fc7269",
     "records": 8
   },
   "sampling": {
@@ -189,8 +189,8 @@
       ]
     },
     "latencyMs": {
-      "p50": 85.70600000000002,
-      "p95": 187.502167,
+      "p50": 88.36258300000009,
+      "p95": 133.46775000000002,
       "count": 8
     }
   },
@@ -205,7 +205,7 @@
       },
       "status": "ok",
       "predicted": "checks",
-      "latencyMs": 187.502167
+      "latencyMs": 133.46775000000002
     },
     {
       "id": "test-depth.dev.06",
@@ -217,7 +217,7 @@
       },
       "status": "ok",
       "predicted": "checks",
-      "latencyMs": 81.64854200000002
+      "latencyMs": 93.44191599999999
     },
     {
       "id": "test-depth.dev.07",
@@ -229,7 +229,7 @@
       },
       "status": "ok",
       "predicted": "end_to_end",
-      "latencyMs": 85.70600000000002
+      "latencyMs": 86.90783399999998
     },
     {
       "id": "test-depth.dev.08",
@@ -241,7 +241,7 @@
       },
       "status": "ok",
       "predicted": "end_to_end",
-      "latencyMs": 85.52687500000008
+      "latencyMs": 85.38554099999999
     },
     {
       "id": "test-depth.dev.02",
@@ -253,7 +253,7 @@
       },
       "status": "ok",
       "predicted": "checks",
-      "latencyMs": 85.70833400000004
+      "latencyMs": 86.203125
     },
     {
       "id": "test-depth.dev.04",
@@ -265,7 +265,7 @@
       },
       "status": "ok",
       "predicted": "checks",
-      "latencyMs": 85.70333299999993
+      "latencyMs": 88.36258300000009
     },
     {
       "id": "test-depth.dev.05",
@@ -277,7 +277,7 @@
       },
       "status": "ok",
       "predicted": "checks",
-      "latencyMs": 89.22699999999998
+      "latencyMs": 94.62308399999995
     },
     {
       "id": "test-depth.dev.01",
@@ -289,7 +289,7 @@
       },
       "status": "ok",
       "predicted": "checks",
-      "latencyMs": 88.14087500000005
+      "latencyMs": 90.16045800000006
     }
   ]
 }

@@ -2,7 +2,7 @@
   "reportVersion": 1,
   "dataset": {
     "version": "test-depth.holdout@1",
-    "sha256": "58c5ea75abda37f4309d68c1d2046dc7068ed8bba0ab7841087a5532e653c8bd",
+    "sha256": "44674c8031161d5d240525b450903cb2a84409afa7dfa4537eb05a9d277355fe",
     "records": 12
   },
   "sampling": {
@@ -127,7 +127,7 @@
         "missing": 0
       },
       "multiclass": {
-        "value": 0.7477249990038136,
+        "value": 0.7534692882895194,
         "scored": 12,
         "missing": 0
       }
@@ -147,7 +147,7 @@
           "lower": 0.1,
           "upper": 0.2,
           "count": 5,
-          "meanConfidence": 0.12611361419774267,
+          "meanConfidence": 0.1248829639858157,
           "accuracy": 0.4
         },
         {
@@ -161,7 +161,7 @@
           "lower": 0.3,
           "upper": 0.4,
           "count": 3,
-          "meanConfidence": 0.36286851965006356,
+          "meanConfidence": 0.3700631915031745,
           "accuracy": 0
         },
         {
@@ -209,8 +209,8 @@
       ]
     },
     "latencyMs": {
-      "p50": 90.940833,
-      "p95": 134.92849999999999,
+      "p50": 85.00999999999999,
+      "p95": 175.48166600000002,
       "count": 12
     }
   },
@@ -225,7 +225,7 @@
       },
       "status": "ok",
       "predicted": "checks",
-      "latencyMs": 134.92849999999999
+      "latencyMs": 141.346041
     },
     {
       "id": "test-depth.holdout.07",
@@ -237,7 +237,7 @@
       },
       "status": "ok",
       "predicted": "integration",
-      "latencyMs": 90.940833
+      "latencyMs": 175.48166600000002
     },
     {
       "id": "test-depth.holdout.11",
@@ -249,7 +249,7 @@
       },
       "status": "ok",
       "predicted": "checks",
-      "latencyMs": 96.45429200000001
+      "latencyMs": 83.68991699999998
     },
     {
       "id": "test-depth.holdout.05",
@@ -261,7 +261,7 @@
       },
       "status": "ok",
       "predicted": "checks",
-      "latencyMs": 83.12729199999995
+      "latencyMs": 82.07749999999999
     },
     {
       "id": "test-depth.holdout.04",
@@ -273,7 +273,7 @@
       },
       "status": "ok",
       "predicted": "focused",
-      "latencyMs": 88.71775000000002
+      "latencyMs": 153.00383399999998
     },
     {
       "id": "test-depth.holdout.06",
@@ -285,7 +285,7 @@
       },
       "status": "ok",
       "predicted": "checks",
-      "latencyMs": 85.28150000000005
+      "latencyMs": 78.83337500000005
     },
     {
       "id": "test-depth.holdout.02",
@@ -297,7 +297,7 @@
       },
       "status": "ok",
       "predicted": "checks",
-      "latencyMs": 86.578666
+      "latencyMs": 77.86545799999999
     },
     {
       "id": "test-depth.holdout.08",
@@ -309,7 +309,7 @@
       },
       "status": "ok",
       "predicted": "checks",
-      "latencyMs": 96.40266600000007
+      "latencyMs": 88.62766699999997
     },
     {
       "id": "test-depth.holdout.10",
@@ -321,7 +321,7 @@
       },
       "status": "ok",
       "predicted": "end_to_end",
-      "latencyMs": 91.47054199999991
+      "latencyMs": 80.19137500000011
     },
     {
       "id": "test-depth.holdout.03",
@@ -333,7 +333,7 @@
       },
       "status": "ok",
       "predicted": "end_to_end",
-      "latencyMs": 95.8449169999999
+      "latencyMs": 85.00999999999999
     },
     {
       "id": "test-depth.holdout.01",
@@ -345,7 +345,7 @@
       },
       "status": "ok",
       "predicted": "checks",
-      "latencyMs": 99.20420800000011
+      "latencyMs": 87.0659999999998
     },
     {
       "id": "test-depth.holdout.09",
@@ -357,7 +357,7 @@
       },
       "status": "ok",
       "predicted": "checks",
-      "latencyMs": 88.3408750000001
+      "latencyMs": 86.75983399999996
     }
   ]
 }

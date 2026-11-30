@@ -2,7 +2,7 @@
   "reportVersion": 1,
   "dataset": {
     "version": "pr-risk.holdout@1",
-    "sha256": "b318f291ac0172c466988ac36cc5ff4133f337ebcd8424fd873068b622422de5",
+    "sha256": "c77c1cde493b43880453b9c11c425645e3a45bd4cebd8afce6d431e05736fd47",
     "records": 12
   },
   "sampling": {
@@ -139,8 +139,8 @@
       ]
     },
     "latencyMs": {
-      "p50": 94.38054199999999,
-      "p95": 133.5525,
+      "p50": 88.55408399999988,
+      "p95": 179.812541,
       "count": 12
     }
   },
@@ -155,7 +155,7 @@
       },
       "status": "ok",
       "predicted": "0.5272753028089792",
-      "latencyMs": 133.5525
+      "latencyMs": 112.64566599999999
     },
     {
       "id": "pr-risk.holdout.09",
@@ -166,8 +166,8 @@
         "version": 1
       },
       "status": "ok",
-      "predicted": "0.5659393877634025",
-      "latencyMs": 94.38054199999999
+      "predicted": "0.5779264229040136",
+      "latencyMs": 100.337625
     },
     {
       "id": "pr-risk.holdout.01",
@@ -179,7 +179,7 @@
       },
       "status": "ok",
       "predicted": "0.31990650316945074",
-      "latencyMs": 106.56633300000004
+      "latencyMs": 104.157666
     },
     {
       "id": "pr-risk.holdout.04",
@@ -190,8 +190,8 @@
         "version": 1
       },
       "status": "ok",
-      "predicted": "0.3599277606016087",
-      "latencyMs": 90.700875
+      "predicted": "0.3650857530241037",
+      "latencyMs": 90.945833
     },
     {
       "id": "pr-risk.holdout.11",
@@ -203,7 +203,7 @@
       },
       "status": "ok",
       "predicted": "0.501270721377018",
-      "latencyMs": 92.21616700000004
+      "latencyMs": 93.30624999999998
     },
     {
       "id": "pr-risk.holdout.02",
@@ -215,7 +215,7 @@
       },
       "status": "ok",
       "predicted": "0.34255197601708454",
-      "latencyMs": 90.76279099999999
+      "latencyMs": 179.812541
     },
     {
       "id": "pr-risk.holdout.10",
@@ -227,7 +227,7 @@
       },
       "status": "ok",
       "predicted": "1.2289008832102284",
-      "latencyMs": 93.6265840000001
+      "latencyMs": 86.59312499999999
     },
     {
       "id": "pr-risk.holdout.07",
@@ -239,7 +239,7 @@
       },
       "status": "ok",
       "predicted": "0.8453035766937432",
-      "latencyMs": 100.61287500000003
+      "latencyMs": 85.34470800000008
     },
     {
       "id": "pr-risk.holdout.03",
@@ -251,7 +251,7 @@
       },
       "status": "ok",
       "predicted": "0.22271049930381465",
-      "latencyMs": 99.75404100000003
+      "latencyMs": 88.55408399999988
     },
     {
       "id": "pr-risk.holdout.12",
@@ -262,8 +262,8 @@
         "version": 1
       },
       "status": "ok",
-      "predicted": "0.8653899032899829",
-      "latencyMs": 92.98233399999992
+      "predicted": "0.84203303267265",
+      "latencyMs": 88.49000000000001
     },
     {
       "id": "pr-risk.holdout.06",
@@ -275,7 +275,7 @@
       },
       "status": "ok",
       "predicted": "0.4342771172638036",
-      "latencyMs": 95.73695900000007
+      "latencyMs": 85.52937499999985
     },
     {
       "id": "pr-risk.holdout.08",
@@ -287,7 +287,7 @@
       },
       "status": "ok",
       "predicted": "0.4884925475076867",
-      "latencyMs": 105.2645
+      "latencyMs": 88.06316599999991
     }
   ]
 }

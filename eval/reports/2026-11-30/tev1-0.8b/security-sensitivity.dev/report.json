@@ -2,7 +2,7 @@
   "reportVersion": 1,
   "dataset": {
     "version": "security-sensitivity.dev@1",
-    "sha256": "edfd4d87f192fb486ab877829237c6d236c9d3f012f5e2d82da0fca7cdb6abb5",
+    "sha256": "f3107a7c54b4b32c06affa1d78f4435e08be15de52d062e25bbddd7cfd6e4edf",
     "records": 8
   },
   "sampling": {
@@ -170,8 +170,8 @@
       ]
     },
     "latencyMs": {
-      "p50": 60.23929199999998,
-      "p95": 150.79116599999998,
+      "p50": 59.361332999999945,
+      "p95": 80.213083,
       "count": 8
     }
   },
@@ -186,7 +186,7 @@
       },
       "status": "ok",
       "predicted": "false",
-      "latencyMs": 150.79116599999998
+      "latencyMs": 80.213083
     },
     {
       "id": "security-sensitivity.dev.05",
@@ -198,7 +198,7 @@
       },
       "status": "ok",
       "predicted": "false",
-      "latencyMs": 79.99041699999998
+      "latencyMs": 58.888666
     },
     {
       "id": "security-sensitivity.dev.07",
@@ -210,7 +210,7 @@
       },
       "status": "ok",
       "predicted": "false",
-      "latencyMs": 62.118750000000034
+      "latencyMs": 59.382499999999965
     },
     {
       "id": "security-sensitivity.dev.02",
@@ -222,7 +222,7 @@
       },
       "status": "ok",
       "predicted": "false",
-      "latencyMs": 60.23929199999998
+      "latencyMs": 58.581916999999976
     },
     {
       "id": "security-sensitivity.dev.01",
@@ -234,7 +234,7 @@
       },
       "status": "ok",
       "predicted": "true",
-      "latencyMs": 57.81383299999993
+      "latencyMs": 60.26658299999997
     },
     {
       "id": "security-sensitivity.dev.04",
@@ -246,7 +246,7 @@
       },
       "status": "ok",
       "predicted": "false",
-      "latencyMs": 59.26204100000007
+      "latencyMs": 58.441958
     },
     {
       "id": "security-sensitivity.dev.03",
@@ -258,7 +258,7 @@
       },
       "status": "ok",
       "predicted": "true",
-      "latencyMs": 60.826791999999955
+      "latencyMs": 61.37370800000002
     },
     {
       "id": "security-sensitivity.dev.08",
@@ -270,7 +270,7 @@
       },
       "status": "ok",
       "predicted": "false",
-      "latencyMs": 58.385125000000016
+      "latencyMs": 59.361332999999945
     }
   ]
 }

@@ -1,0 +1,348 @@
+{
+  "reportVersion": 1,
+  "dataset": {
+    "version": "task-route.dev@1",
+    "sha256": "82bd1937fa7440ba0f8410c25c62778cef18b1cc98de9e3210c95d160891bcd0",
+    "records": 11
+  },
+  "sampling": {
+    "seed": 13,
+    "limit": null,
+    "sampleCount": 11
+  },
+  "provider": "ollama",
+  "model": {
+    "id": "strands-decider:2b",
+    "revision": "fd88a2b3ab3f"
+  },
+  "runtime": {
+    "node": "v26.13.1",
+    "platform": "darwin",
+    "architecture": "arm64"
+  },
+  "device": "Apple M4, 24 GB, Ollama 0.40.19",
+  "warmth": "unknown",
+  "providerCost": null,
+  "metrics": {
+    "counts": {
+      "samples": 11,
+      "evaluated": 11,
+      "failed": 0,
+      "abstained": 0
+    },
+    "accuracy": {
+      "value": 0.9090909090909091,
+      "numerator": 10,
+      "denominator": 11
+    },
+    "macroF1": 0.9199999999999999,
+    "classes": [
+      {
+        "label": "choice:design",
+        "expected": 2,
+        "predicted": 2,
+        "correct": 2,
+        "f1": 1
+      },
+      {
+        "label": "choice:diagnose",
+        "expected": 2,
+        "predicted": 2,
+        "correct": 2,
+        "f1": 1
+      },
+      {
+        "label": "choice:explain",
+        "expected": 2,
+        "predicted": 3,
+        "correct": 2,
+        "f1": 0.8
+      },
+      {
+        "label": "choice:implement",
+        "expected": 3,
+        "predicted": 2,
+        "correct": 2,
+        "f1": 0.8
+      },
+      {
+        "label": "choice:research",
+        "expected": 2,
+        "predicted": 2,
+        "correct": 2,
+        "f1": 1
+      }
+    ],
+    "confusionMatrix": [
+      {
+        "expected": "choice:design",
+        "predicted": "choice:design",
+        "count": 2
+      },
+      {
+        "expected": "choice:diagnose",
+        "predicted": "choice:diagnose",
+        "count": 2
+      },
+      {
+        "expected": "choice:explain",
+        "predicted": "choice:explain",
+        "count": 2
+      },
+      {
+        "expected": "choice:implement",
+        "predicted": "choice:explain",
+        "count": 1
+      },
+      {
+        "expected": "choice:implement",
+        "predicted": "choice:implement",
+        "count": 2
+      },
+      {
+        "expected": "choice:research",
+        "predicted": "choice:research",
+        "count": 2
+      }
+    ],
+    "falseAllow": {
+      "value": null,
+      "numerator": 0,
+      "denominator": 0,
+      "labeled": 0
+    },
+    "falseBlock": {
+      "value": null,
+      "numerator": 0,
+      "denominator": 0,
+      "labeled": 0
+    },
+    "brier": {
+      "binary": {
+        "value": null,
+        "scored": 0,
+        "missing": 0
+      },
+      "multiclass": {
+        "value": 0.0932416333818256,
+        "scored": 11,
+        "missing": 0
+      }
+    },
+    "calibration": {
+      "scored": 11,
+      "missing": 0,
+      "bins": [
+        {
+          "lower": 0,
+          "upper": 0.1,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.3,
+          "count": 1,
+          "meanConfidence": 0.2765824525733416,
+          "accuracy": 0
+        },
+        {
+          "lower": 0.3,
+          "upper": 0.4,
+          "count": 1,
+          "meanConfidence": 0.395112293200796,
+          "accuracy": 1
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.5,
+          "count": 1,
+          "meanConfidence": 0.4609428385120039,
+          "accuracy": 1
+        },
+        {
+          "lower": 0.5,
+          "upper": 0.6,
+          "count": 1,
+          "meanConfidence": 0.5915548835574659,
+          "accuracy": 1
+        },
+        {
+          "lower": 0.6,
+          "upper": 0.7,
+          "count": 1,
+          "meanConfidence": 0.6355022726307085,
+          "accuracy": 1
+        },
+        {
+          "lower": 0.7,
+          "upper": 0.8,
+          "count": 4,
+          "meanConfidence": 0.7534790242123796,
+          "accuracy": 1
+        },
+        {
+          "lower": 0.8,
+          "upper": 0.9,
+          "count": 1,
+          "meanConfidence": 0.8508941778030075,
+          "accuracy": 1
+        },
+        {
+          "lower": 0.9,
+          "upper": 1,
+          "count": 1,
+          "meanConfidence": 0.9201062819081449,
+          "accuracy": 1
+        }
+      ]
+    },
+    "latencyMs": {
+      "p50": 187.24683400000004,
+      "p95": 1613.0813340000002,
+      "count": 11
+    }
+  },
+  "items": [
+    {
+      "id": "task-route.dev.11",
+      "kind": "choice",
+      "expected": "design",
+      "template": {
+        "id": "engineering.task-route",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "design",
+      "latencyMs": 1613.0813340000002
+    },
+    {
+      "id": "task-route.dev.10",
+      "kind": "choice",
+      "expected": "design",
+      "template": {
+        "id": "engineering.task-route",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "design",
+      "latencyMs": 240.616667
+    },
+    {
+      "id": "task-route.dev.06",
+      "kind": "choice",
+      "expected": "diagnose",
+      "template": {
+        "id": "engineering.task-route",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "diagnose",
+      "latencyMs": 183.99241700000016
+    },
+    {
+      "id": "task-route.dev.08",
+      "kind": "choice",
+      "expected": "research",
+      "template": {
+        "id": "engineering.task-route",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "research",
+      "latencyMs": 182.30995800000028
+    },
+    {
+      "id": "task-route.dev.01",
+      "kind": "choice",
+      "expected": "explain",
+      "template": {
+        "id": "engineering.task-route",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "explain",
+      "latencyMs": 187.24683400000004
+    },
+    {
+      "id": "task-route.dev.09",
+      "kind": "choice",
+      "expected": "research",
+      "template": {
+        "id": "engineering.task-route",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "research",
+      "latencyMs": 187.20033300000023
+    },
+    {
+      "id": "task-route.dev.07",
+      "kind": "choice",
+      "expected": "diagnose",
+      "template": {
+        "id": "engineering.task-route",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "diagnose",
+      "latencyMs": 186.18570799999998
+    },
+    {
+      "id": "task-route.dev.05",
+      "kind": "choice",
+      "expected": "implement",
+      "template": {
+        "id": "engineering.task-route",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "explain",
+      "latencyMs": 188.95391599999994
+    },
+    {
+      "id": "task-route.dev.02",
+      "kind": "choice",
+      "expected": "explain",
+      "template": {
+        "id": "engineering.task-route",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "explain",
+      "latencyMs": 185.15287500000022
+    },
+    {
+      "id": "task-route.dev.04",
+      "kind": "choice",
+      "expected": "implement",
+      "template": {
+        "id": "engineering.task-route",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "implement",
+      "latencyMs": 196.0302499999998
+    },
+    {
+      "id": "task-route.dev.03",
+      "kind": "choice",
+      "expected": "implement",
+      "template": {
+        "id": "engineering.task-route",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "implement",
+      "latencyMs": 192.27945899999986
+    }
+  ]
+}

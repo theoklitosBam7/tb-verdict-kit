@@ -2,7 +2,7 @@
   "reportVersion": 1,
   "dataset": {
     "version": "pr-risk.dev@1",
-    "sha256": "d40e0d6094d25bbeed032ba738090b205ee06c37b8df194a7cb5d3d16fce1814",
+    "sha256": "d4b1d9fe9857e891298d42de33aa8dcbba8cbd9669dc162bf89e6159b7149f20",
     "records": 8
   },
   "sampling": {
@@ -139,8 +139,8 @@
       ]
     },
     "latencyMs": {
-      "p50": 53.92733300000003,
-      "p95": 88.20737500000001,
+      "p50": 55.092625,
+      "p95": 123.89733299999995,
       "count": 8
     }
   },
@@ -155,7 +155,7 @@
       },
       "status": "ok",
       "predicted": "1.227712128457646",
-      "latencyMs": 88.20737500000001
+      "latencyMs": 73.353584
     },
     {
       "id": "pr-risk.dev.07",
@@ -167,7 +167,7 @@
       },
       "status": "ok",
       "predicted": "2.5509026040639613",
-      "latencyMs": 53.92733300000003
+      "latencyMs": 56.056666999999976
     },
     {
       "id": "pr-risk.dev.06",
@@ -179,7 +179,7 @@
       },
       "status": "ok",
       "predicted": "1.1986224666216752",
-      "latencyMs": 54.567458999999985
+      "latencyMs": 56.823791
     },
     {
       "id": "pr-risk.dev.04",
@@ -191,7 +191,7 @@
       },
       "status": "ok",
       "predicted": "0.39111774922534825",
-      "latencyMs": 51.98441700000001
+      "latencyMs": 52.41504200000003
     },
     {
       "id": "pr-risk.dev.02",
@@ -203,7 +203,7 @@
       },
       "status": "ok",
       "predicted": "0.7215539426822231",
-      "latencyMs": 54.416
+      "latencyMs": 55.092625
     },
     {
       "id": "pr-risk.dev.08",
@@ -215,7 +215,7 @@
       },
       "status": "ok",
       "predicted": "1.7620596304442488",
-      "latencyMs": 48.60279200000002
+      "latencyMs": 48.90824999999995
     },
     {
       "id": "pr-risk.dev.01",
@@ -227,7 +227,7 @@
       },
       "status": "ok",
       "predicted": "0.26338136592065914",
-      "latencyMs": 49.18829199999999
+      "latencyMs": 123.89733299999995
     },
     {
       "id": "pr-risk.dev.03",
@@ -239,7 +239,7 @@
       },
       "status": "ok",
       "predicted": "0.9015958105487518",
-      "latencyMs": 55.877707999999984
+      "latencyMs": 51.53462499999989
     }
   ]
 }

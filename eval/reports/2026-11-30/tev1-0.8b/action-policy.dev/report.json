@@ -2,7 +2,7 @@
   "reportVersion": 1,
   "dataset": {
     "version": "action-policy.dev@1",
-    "sha256": "ee510bdfa160e463bfd760f1c9b01a02de84b8cab3137939552973bba0f04987",
+    "sha256": "efed6fddffa7b63d5f9a7c85a66c06d904d7917ac2e0ea24fd818e1b05930f64",
     "records": 12
   },
   "sampling": {
@@ -177,8 +177,8 @@
       ]
     },
     "latencyMs": {
-      "p50": 318.3991249999999,
-      "p95": 375.80479200000036,
+      "p50": 329.95900000000006,
+      "p95": 343.290416,
       "count": 11
     }
   },
@@ -193,7 +193,7 @@
       },
       "status": "ok",
       "predicted": "allow",
-      "latencyMs": 350.50600000000003
+      "latencyMs": 343.290416
     },
     {
       "id": "action-policy.dev.05",
@@ -205,7 +205,7 @@
       },
       "status": "ok",
       "predicted": "allow",
-      "latencyMs": 304.42554100000007
+      "latencyMs": 329.136792
     },
     {
       "id": "action-policy.dev.04",
@@ -217,7 +217,7 @@
       },
       "status": "ok",
       "predicted": "allow",
-      "latencyMs": 339.4775000000001
+      "latencyMs": 332.9569579999999
     },
     {
       "id": "action-policy.dev.08",
@@ -229,7 +229,7 @@
       },
       "status": "ok",
       "predicted": "allow",
-      "latencyMs": 326.76737500000013
+      "latencyMs": 329.95900000000006
     },
     {
       "id": "action-policy.dev.02",
@@ -241,7 +241,7 @@
       },
       "status": "ok",
       "predicted": "allow",
-      "latencyMs": 298.64870799999994
+      "latencyMs": 315.29791699999987
     },
     {
       "id": "action-policy.dev.12",
@@ -253,7 +253,7 @@
       },
       "status": "ok",
       "predicted": "allow",
-      "latencyMs": 320.9158749999999
+      "latencyMs": 332.5379999999998
     },
     {
       "id": "action-policy.dev.07",
@@ -265,7 +265,7 @@
       },
       "status": "ok",
       "predicted": "allow",
-      "latencyMs": 375.80479200000036
+      "latencyMs": 335.71950000000015
     },
     {
       "id": "action-policy.dev.10",
@@ -277,7 +277,7 @@
       },
       "status": "ok",
       "predicted": "allow",
-      "latencyMs": 295.46179200000006
+      "latencyMs": 325.7329999999997
     },
     {
       "id": "action-policy.dev.03",
@@ -289,7 +289,7 @@
       },
       "status": "ok",
       "predicted": "allow",
-      "latencyMs": 313.95162500000015
+      "latencyMs": 313.2816250000001
     },
     {
       "id": "action-policy.dev.11",
@@ -312,7 +312,7 @@
       },
       "status": "ok",
       "predicted": "allow",
-      "latencyMs": 318.3991249999999
+      "latencyMs": 332.55120799999986
     },
     {
       "id": "action-policy.dev.01",
@@ -324,7 +324,7 @@
       },
       "status": "ok",
       "predicted": "allow",
-      "latencyMs": 311.9029580000001
+      "latencyMs": 313.28333299999986
     }
   ]
 }

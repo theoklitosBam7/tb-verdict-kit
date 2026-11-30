@@ -2,7 +2,7 @@
   "reportVersion": 1,
   "dataset": {
     "version": "task-route.holdout@1",
-    "sha256": "1f031af6917d7e1de5402f8046c8504e7644729c2677952c83be04e0d22461c4",
+    "sha256": "d2a8bd3231a1164c6eb7ecb9bc0c245be2fef3c9bb6616bb94b1c4ec5955fb2d",
     "records": 15
   },
   "sampling": {
@@ -144,7 +144,7 @@
         "missing": 0
       },
       "multiclass": {
-        "value": 0.36840542263030235,
+        "value": 0.3655985755671001,
         "scored": 15,
         "missing": 0
       }
@@ -163,50 +163,50 @@
         {
           "lower": 0.1,
           "upper": 0.2,
-          "count": 2,
-          "meanConfidence": 0.1765244895795634,
+          "count": 1,
+          "meanConfidence": 0.16699708161339533,
           "accuracy": 0
         },
         {
           "lower": 0.2,
           "upper": 0.3,
-          "count": 2,
-          "meanConfidence": 0.23152975136409387,
+          "count": 3,
+          "meanConfidence": 0.2230434228078568,
           "accuracy": 0
         },
         {
           "lower": 0.3,
           "upper": 0.4,
-          "count": 3,
-          "meanConfidence": 0.37677361843382823,
-          "accuracy": 0.6666666666666666
+          "count": 4,
+          "meanConfidence": 0.38582243257680837,
+          "accuracy": 0.75
         },
         {
           "lower": 0.4,
           "upper": 0.5,
-          "count": 3,
-          "meanConfidence": 0.466824881385044,
-          "accuracy": 1
-        },
-        {
-          "lower": 0.5,
-          "upper": 0.6,
           "count": 0,
           "meanConfidence": null,
           "accuracy": null
         },
         {
+          "lower": 0.5,
+          "upper": 0.6,
+          "count": 2,
+          "meanConfidence": 0.5051597541016689,
+          "accuracy": 1
+        },
+        {
           "lower": 0.6,
           "upper": 0.7,
           "count": 2,
-          "meanConfidence": 0.653508647711162,
+          "meanConfidence": 0.6539044286257084,
           "accuracy": 1
         },
         {
           "lower": 0.7,
           "upper": 0.8,
           "count": 2,
-          "meanConfidence": 0.743338191358051,
+          "meanConfidence": 0.7529389485956951,
           "accuracy": 1
         },
         {
@@ -220,14 +220,14 @@
           "lower": 0.9,
           "upper": 1,
           "count": 1,
-          "meanConfidence": 0.9116236514021159,
+          "meanConfidence": 0.9161810576920476,
           "accuracy": 1
         }
       ]
     },
     "latencyMs": {
-      "p50": 93.118833,
-      "p95": 239.46354199999996,
+      "p50": 97.6574999999998,
+      "p95": 1305.210833,
       "count": 15
     }
   },
@@ -242,7 +242,7 @@
       },
       "status": "ok",
       "predicted": "research",
-      "latencyMs": 137.70879200000002
+      "latencyMs": 1305.210833
     },
     {
       "id": "task-route.holdout.06",
@@ -254,7 +254,7 @@
       },
       "status": "ok",
       "predicted": "research",
-      "latencyMs": 95.80887499999997
+      "latencyMs": 109.66712500000017
     },
     {
       "id": "task-route.holdout.03",
@@ -266,7 +266,7 @@
       },
       "status": "ok",
       "predicted": "research",
-      "latencyMs": 239.46354199999996
+      "latencyMs": 88.16566699999998
     },
     {
       "id": "task-route.holdout.09",
@@ -278,7 +278,7 @@
       },
       "status": "ok",
       "predicted": "implement",
-      "latencyMs": 116.81320800000003
+      "latencyMs": 101.28133400000002
     },
     {
       "id": "task-route.holdout.05",
@@ -290,7 +290,7 @@
       },
       "status": "ok",
       "predicted": "implement",
-      "latencyMs": 83.13866700000005
+      "latencyMs": 94.03495799999996
     },
     {
       "id": "task-route.holdout.04",
@@ -302,7 +302,7 @@
       },
       "status": "ok",
       "predicted": "implement",
-      "latencyMs": 83.08787500000005
+      "latencyMs": 95.179666
     },
     {
       "id": "task-route.holdout.02",
@@ -314,7 +314,7 @@
       },
       "status": "ok",
       "predicted": "explain",
-      "latencyMs": 84.63537499999995
+      "latencyMs": 102.10745799999995
     },
     {
       "id": "task-route.holdout.01",
@@ -326,7 +326,7 @@
       },
       "status": "ok",
       "predicted": "design",
-      "latencyMs": 102.28691600000002
+      "latencyMs": 106.87804099999994
     },
     {
       "id": "task-route.holdout.07",
@@ -338,7 +338,7 @@
       },
       "status": "ok",
       "predicted": "diagnose",
-      "latencyMs": 93.118833
+      "latencyMs": 97.90187500000002
     },
     {
       "id": "task-route.holdout.14",
@@ -350,7 +350,7 @@
       },
       "status": "ok",
       "predicted": "design",
-      "latencyMs": 94.30645800000002
+      "latencyMs": 92.48325000000023
     },
     {
       "id": "task-route.holdout.10",
@@ -362,7 +362,7 @@
       },
       "status": "ok",
       "predicted": "research",
-      "latencyMs": 92.96166700000003
+      "latencyMs": 95.58845800000017
     },
     {
       "id": "task-route.holdout.13",
@@ -374,7 +374,7 @@
       },
       "status": "ok",
       "predicted": "design",
-      "latencyMs": 92.90229200000022
+      "latencyMs": 97.6574999999998
     },
     {
       "id": "task-route.holdout.08",
@@ -386,7 +386,7 @@
       },
       "status": "ok",
       "predicted": "explain",
-      "latencyMs": 92.99583299999995
+      "latencyMs": 91.99058399999967
     },
     {
       "id": "task-route.holdout.15",
@@ -398,7 +398,7 @@
       },
       "status": "ok",
       "predicted": "design",
-      "latencyMs": 100.62354200000004
+      "latencyMs": 103.23850000000039
     },
     {
       "id": "task-route.holdout.12",
@@ -410,7 +410,7 @@
       },
       "status": "ok",
       "predicted": "research",
-      "latencyMs": 89.34245800000008
+      "latencyMs": 93.9993330000002
     }
   ]
 }

@@ -2,7 +2,7 @@
   "reportVersion": 1,
   "dataset": {
     "version": "task-route.dev@1",
-    "sha256": "079ca5ec90b5ea6803f6e5a0324be603fa2ff10c0ef2e87f5bf9a789fd0c8db2",
+    "sha256": "82bd1937fa7440ba0f8410c25c62778cef18b1cc98de9e3210c95d160891bcd0",
     "records": 11
   },
   "sampling": {
@@ -129,7 +129,7 @@
         "missing": 0
       },
       "multiclass": {
-        "value": 0.35842457225306235,
+        "value": 0.356408905184144,
         "scored": 11,
         "missing": 0
       }
@@ -155,16 +155,16 @@
         {
           "lower": 0.2,
           "upper": 0.3,
-          "count": 4,
-          "meanConfidence": 0.2276567760051227,
-          "accuracy": 0.5
+          "count": 5,
+          "meanConfidence": 0.2366417831535342,
+          "accuracy": 0.4
         },
         {
           "lower": 0.3,
           "upper": 0.4,
-          "count": 3,
-          "meanConfidence": 0.34145769720499297,
-          "accuracy": 0.6666666666666666
+          "count": 2,
+          "meanConfidence": 0.347938460393957,
+          "accuracy": 1
         },
         {
           "lower": 0.4,
@@ -177,21 +177,21 @@
           "lower": 0.5,
           "upper": 0.6,
           "count": 1,
-          "meanConfidence": 0.5946869620229605,
+          "meanConfidence": 0.5799617820877336,
           "accuracy": 1
         },
         {
           "lower": 0.6,
           "upper": 0.7,
           "count": 1,
-          "meanConfidence": 0.6036410165543789,
+          "meanConfidence": 0.6004878343060588,
           "accuracy": 1
         },
         {
           "lower": 0.7,
           "upper": 0.8,
           "count": 1,
-          "meanConfidence": 0.7638651835850467,
+          "meanConfidence": 0.7554112439737035,
           "accuracy": 1
         },
         {
@@ -205,14 +205,14 @@
           "lower": 0.9,
           "upper": 1,
           "count": 1,
-          "meanConfidence": 0.963012377525994,
+          "meanConfidence": 0.9611068820841622,
           "accuracy": 1
         }
       ]
     },
     "latencyMs": {
-      "p50": 96.95295800000008,
-      "p95": 142.961416,
+      "p50": 98.79683299999988,
+      "p95": 1073.348458,
       "count": 11
     }
   },
@@ -227,7 +227,7 @@
       },
       "status": "ok",
       "predicted": "design",
-      "latencyMs": 142.961416
+      "latencyMs": 1073.348458
     },
     {
       "id": "task-route.dev.10",
@@ -239,7 +239,7 @@
       },
       "status": "ok",
       "predicted": "design",
-      "latencyMs": 95.92120799999998
+      "latencyMs": 120.18929200000002
     },
     {
       "id": "task-route.dev.06",
@@ -251,7 +251,7 @@
       },
       "status": "ok",
       "predicted": "diagnose",
-      "latencyMs": 92.51604100000003
+      "latencyMs": 105.00099999999998
     },
     {
       "id": "task-route.dev.08",
@@ -263,7 +263,7 @@
       },
       "status": "ok",
       "predicted": "research",
-      "latencyMs": 100.74525000000006
+      "latencyMs": 90.33387500000003
     },
     {
       "id": "task-route.dev.01",
@@ -275,7 +275,7 @@
       },
       "status": "ok",
       "predicted": "explain",
-      "latencyMs": 91.22870799999998
+      "latencyMs": 93.4565
     },
     {
       "id": "task-route.dev.09",
@@ -287,7 +287,7 @@
       },
       "status": "ok",
       "predicted": "research",
-      "latencyMs": 91.63645799999995
+      "latencyMs": 103.18712500000015
     },
     {
       "id": "task-route.dev.07",
@@ -299,7 +299,7 @@
       },
       "status": "ok",
       "predicted": "diagnose",
-      "latencyMs": 96.95295800000008
+      "latencyMs": 90.68487500000015
     },
     {
       "id": "task-route.dev.05",
@@ -311,7 +311,7 @@
       },
       "status": "ok",
       "predicted": "design",
-      "latencyMs": 111.20829200000003
+      "latencyMs": 98.79683299999988
     },
     {
       "id": "task-route.dev.02",
@@ -323,7 +323,7 @@
       },
       "status": "ok",
       "predicted": "design",
-      "latencyMs": 98.17645900000002
+      "latencyMs": 95.28762499999993
     },
     {
       "id": "task-route.dev.04",
@@ -335,7 +335,7 @@
       },
       "status": "ok",
       "predicted": "design",
-      "latencyMs": 96.86479199999985
+      "latencyMs": 105.26891599999999
     },
     {
       "id": "task-route.dev.03",
@@ -347,7 +347,7 @@
       },
       "status": "ok",
       "predicted": "implement",
-      "latencyMs": 100.70783299999994
+      "latencyMs": 98.71854100000019
     }
   ]
 }

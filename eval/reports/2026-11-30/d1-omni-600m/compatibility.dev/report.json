@@ -2,7 +2,7 @@
   "reportVersion": 1,
   "dataset": {
     "version": "compatibility.dev@1",
-    "sha256": "78ca8aaaa690446f0cd8ad9bf7f206393bebfb08d2b0ad0500a21462ce94dfed",
+    "sha256": "be0f990c2383bc9b072fee627a33091272849909191dce5bb979b9776563d576",
     "records": 6
   },
   "sampling": {
@@ -182,8 +182,8 @@
       ]
     },
     "latencyMs": {
-      "p50": 37.72458400000002,
-      "p95": 75.92204199999999,
+      "p50": 37.96379200000001,
+      "p95": 55.104957999999996,
       "count": 6
     }
   },
@@ -198,7 +198,7 @@
       },
       "status": "ok",
       "predicted": "additive",
-      "latencyMs": 75.92204199999999
+      "latencyMs": 55.104957999999996
     },
     {
       "id": "compatibility.dev.04",
@@ -210,7 +210,7 @@
       },
       "status": "ok",
       "predicted": "additive",
-      "latencyMs": 37.72458400000002
+      "latencyMs": 38.53383400000001
     },
     {
       "id": "compatibility.dev.05",
@@ -222,7 +222,7 @@
       },
       "status": "ok",
       "predicted": "none",
-      "latencyMs": 41.27041700000001
+      "latencyMs": 37.416708
     },
     {
       "id": "compatibility.dev.03",
@@ -234,7 +234,7 @@
       },
       "status": "ok",
       "predicted": "additive",
-      "latencyMs": 36.616625
+      "latencyMs": 36.928792000000016
     },
     {
       "id": "compatibility.dev.01",
@@ -246,7 +246,7 @@
       },
       "status": "ok",
       "predicted": "additive",
-      "latencyMs": 37.66958299999999
+      "latencyMs": 38.999000000000024
     },
     {
       "id": "compatibility.dev.06",
@@ -258,7 +258,7 @@
       },
       "status": "ok",
       "predicted": "additive",
-      "latencyMs": 37.83695799999998
+      "latencyMs": 37.96379200000001
     }
   ]
 }
