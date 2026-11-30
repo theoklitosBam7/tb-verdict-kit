@@ -1,0 +1,245 @@
+{
+  "reportVersion": 1,
+  "dataset": {
+    "version": "pr-risk.dev@1",
+    "sha256": "d40e0d6094d25bbeed032ba738090b205ee06c37b8df194a7cb5d3d16fce1814",
+    "records": 8
+  },
+  "sampling": {
+    "seed": 13,
+    "limit": null,
+    "sampleCount": 8
+  },
+  "provider": "ollama",
+  "model": {
+    "id": "tev1:0.8b",
+    "revision": "b661d5650816"
+  },
+  "runtime": {
+    "node": "v26.13.1",
+    "platform": "darwin",
+    "architecture": "arm64"
+  },
+  "device": "Apple M4, 24 GB, Ollama 0.40.19",
+  "warmth": "unknown",
+  "providerCost": null,
+  "metrics": {
+    "counts": {
+      "samples": 8,
+      "evaluated": 8,
+      "failed": 0,
+      "abstained": 0
+    },
+    "accuracy": {
+      "value": 0,
+      "numerator": 0,
+      "denominator": 8
+    },
+    "macroF1": null,
+    "classes": [],
+    "confusionMatrix": [],
+    "falseAllow": {
+      "value": null,
+      "numerator": 0,
+      "denominator": 0,
+      "labeled": 0
+    },
+    "falseBlock": {
+      "value": null,
+      "numerator": 0,
+      "denominator": 0,
+      "labeled": 0
+    },
+    "brier": {
+      "binary": {
+        "value": null,
+        "scored": 0,
+        "missing": 0
+      },
+      "multiclass": {
+        "value": null,
+        "scored": 0,
+        "missing": 0
+      }
+    },
+    "calibration": {
+      "scored": 0,
+      "missing": 0,
+      "bins": [
+        {
+          "lower": 0,
+          "upper": 0.1,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.3,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.3,
+          "upper": 0.4,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.5,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.5,
+          "upper": 0.6,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.6,
+          "upper": 0.7,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.7,
+          "upper": 0.8,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.8,
+          "upper": 0.9,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.9,
+          "upper": 1,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        }
+      ]
+    },
+    "latencyMs": {
+      "p50": 91.13162499999999,
+      "p95": 112.25724999999998,
+      "count": 8
+    }
+  },
+  "items": [
+    {
+      "id": "pr-risk.dev.05",
+      "kind": "score",
+      "expected": "2",
+      "template": {
+        "id": "engineering.pr-risk",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "0.6781648856526317",
+      "latencyMs": 112.25724999999998
+    },
+    {
+      "id": "pr-risk.dev.07",
+      "kind": "score",
+      "expected": "3",
+      "template": {
+        "id": "engineering.pr-risk",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "1.136648130866126",
+      "latencyMs": 90.87341700000002
+    },
+    {
+      "id": "pr-risk.dev.06",
+      "kind": "score",
+      "expected": "2",
+      "template": {
+        "id": "engineering.pr-risk",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "0.5373329352386123",
+      "latencyMs": 92.00066599999997
+    },
+    {
+      "id": "pr-risk.dev.04",
+      "kind": "score",
+      "expected": "1",
+      "template": {
+        "id": "engineering.pr-risk",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "0.29881226474901",
+      "latencyMs": 87.46979199999998
+    },
+    {
+      "id": "pr-risk.dev.02",
+      "kind": "score",
+      "expected": "0",
+      "template": {
+        "id": "engineering.pr-risk",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "0.2507209011519994",
+      "latencyMs": 93.60679099999999
+    },
+    {
+      "id": "pr-risk.dev.08",
+      "kind": "score",
+      "expected": "3",
+      "template": {
+        "id": "engineering.pr-risk",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "0.7202354129699999",
+      "latencyMs": 90.54724999999996
+    },
+    {
+      "id": "pr-risk.dev.01",
+      "kind": "score",
+      "expected": "0",
+      "template": {
+        "id": "engineering.pr-risk",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "0.1821264916072901",
+      "latencyMs": 91.13162499999999
+    },
+    {
+      "id": "pr-risk.dev.03",
+      "kind": "score",
+      "expected": "1",
+      "template": {
+        "id": "engineering.pr-risk",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "0.5314701906562594",
+      "latencyMs": 95.17320800000005
+    }
+  ]
+}

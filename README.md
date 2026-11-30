@@ -136,6 +136,8 @@ Accuracy uses evaluated rows, with exact scores and a 0.5 cutoff for `noul`. Mac
 
 CI runs deterministic [evaluation fixtures](eval/fixtures). Run live benchmarks separately with an installed model and approved data.
 
+The [engineering datasets](eval/datasets) cover task routing, test depth, PR risk, security sensitivity, compatibility, and action policy. Each task has a development split and a held-out split. CI checks their integrity and split membership. See [Evaluation datasets and baselines](docs/evaluation.md) for the review rules, the acceptance criteria, and the recorded baseline results.
+
 ## Local Ollama setup
 
 ```bash

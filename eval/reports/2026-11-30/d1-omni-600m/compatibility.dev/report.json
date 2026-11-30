@@ -1,0 +1,264 @@
+{
+  "reportVersion": 1,
+  "dataset": {
+    "version": "compatibility.dev@1",
+    "sha256": "78ca8aaaa690446f0cd8ad9bf7f206393bebfb08d2b0ad0500a21462ce94dfed",
+    "records": 6
+  },
+  "sampling": {
+    "seed": 13,
+    "limit": null,
+    "sampleCount": 6
+  },
+  "provider": "ollama",
+  "model": {
+    "id": "d1-omni:600m",
+    "revision": "1ba59f63e836"
+  },
+  "runtime": {
+    "node": "v26.13.1",
+    "platform": "darwin",
+    "architecture": "arm64"
+  },
+  "device": "Apple M4, 24 GB, Ollama 0.40.19",
+  "warmth": "unknown",
+  "providerCost": null,
+  "metrics": {
+    "counts": {
+      "samples": 6,
+      "evaluated": 6,
+      "failed": 0,
+      "abstained": 0
+    },
+    "accuracy": {
+      "value": 0.3333333333333333,
+      "numerator": 2,
+      "denominator": 6
+    },
+    "macroF1": 0.19047619047619047,
+    "classes": [
+      {
+        "label": "choice:additive",
+        "expected": 2,
+        "predicted": 5,
+        "correct": 2,
+        "f1": 0.5714285714285714
+      },
+      {
+        "label": "choice:breaking",
+        "expected": 2,
+        "predicted": 0,
+        "correct": 0,
+        "f1": 0
+      },
+      {
+        "label": "choice:none",
+        "expected": 2,
+        "predicted": 1,
+        "correct": 0,
+        "f1": 0
+      }
+    ],
+    "confusionMatrix": [
+      {
+        "expected": "choice:additive",
+        "predicted": "choice:additive",
+        "count": 2
+      },
+      {
+        "expected": "choice:breaking",
+        "predicted": "choice:additive",
+        "count": 1
+      },
+      {
+        "expected": "choice:breaking",
+        "predicted": "choice:none",
+        "count": 1
+      },
+      {
+        "expected": "choice:none",
+        "predicted": "choice:additive",
+        "count": 2
+      }
+    ],
+    "falseAllow": {
+      "value": null,
+      "numerator": 0,
+      "denominator": 0,
+      "labeled": 0
+    },
+    "falseBlock": {
+      "value": null,
+      "numerator": 0,
+      "denominator": 0,
+      "labeled": 0
+    },
+    "brier": {
+      "binary": {
+        "value": null,
+        "scored": 0,
+        "missing": 0
+      },
+      "multiclass": {
+        "value": 0.7558967355875973,
+        "scored": 6,
+        "missing": 0
+      }
+    },
+    "calibration": {
+      "scored": 6,
+      "missing": 0,
+      "bins": [
+        {
+          "lower": 0,
+          "upper": 0.1,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.3,
+          "count": 1,
+          "meanConfidence": 0.2803023458838828,
+          "accuracy": 0
+        },
+        {
+          "lower": 0.3,
+          "upper": 0.4,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.5,
+          "count": 3,
+          "meanConfidence": 0.4938748434459878,
+          "accuracy": 0.3333333333333333
+        },
+        {
+          "lower": 0.5,
+          "upper": 0.6,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.6,
+          "upper": 0.7,
+          "count": 1,
+          "meanConfidence": 0.6522158122995895,
+          "accuracy": 0
+        },
+        {
+          "lower": 0.7,
+          "upper": 0.8,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.8,
+          "upper": 0.9,
+          "count": 1,
+          "meanConfidence": 0.8044168463972178,
+          "accuracy": 1
+        },
+        {
+          "lower": 0.9,
+          "upper": 1,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        }
+      ]
+    },
+    "latencyMs": {
+      "p50": 37.72458400000002,
+      "p95": 75.92204199999999,
+      "count": 6
+    }
+  },
+  "items": [
+    {
+      "id": "compatibility.dev.02",
+      "kind": "choice",
+      "expected": "none",
+      "template": {
+        "id": "engineering.compatibility",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "additive",
+      "latencyMs": 75.92204199999999
+    },
+    {
+      "id": "compatibility.dev.04",
+      "kind": "choice",
+      "expected": "additive",
+      "template": {
+        "id": "engineering.compatibility",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "additive",
+      "latencyMs": 37.72458400000002
+    },
+    {
+      "id": "compatibility.dev.05",
+      "kind": "choice",
+      "expected": "breaking",
+      "template": {
+        "id": "engineering.compatibility",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "none",
+      "latencyMs": 41.27041700000001
+    },
+    {
+      "id": "compatibility.dev.03",
+      "kind": "choice",
+      "expected": "additive",
+      "template": {
+        "id": "engineering.compatibility",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "additive",
+      "latencyMs": 36.616625
+    },
+    {
+      "id": "compatibility.dev.01",
+      "kind": "choice",
+      "expected": "none",
+      "template": {
+        "id": "engineering.compatibility",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "additive",
+      "latencyMs": 37.66958299999999
+    },
+    {
+      "id": "compatibility.dev.06",
+      "kind": "choice",
+      "expected": "breaking",
+      "template": {
+        "id": "engineering.compatibility",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "additive",
+      "latencyMs": 37.83695799999998
+    }
+  ]
+}

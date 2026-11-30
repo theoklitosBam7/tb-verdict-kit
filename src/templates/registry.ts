@@ -78,6 +78,9 @@ const MAX_TEMPLATE_FILES = 64;
 
 const bundledFiles = [
   new URL("../../templates/engineering.action-risk.v1.json", import.meta.url),
+  new URL("../../templates/engineering.compatibility.v1.json", import.meta.url),
+  new URL("../../templates/engineering.pr-risk.v1.json", import.meta.url),
+  new URL("../../templates/engineering.security-sensitivity.v1.json", import.meta.url),
   new URL("../../templates/engineering.task-route.v1.json", import.meta.url),
   new URL("../../templates/engineering.test-depth.v1.json", import.meta.url),
 ];

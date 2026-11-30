@@ -1,0 +1,324 @@
+{
+  "reportVersion": 1,
+  "dataset": {
+    "version": "security-sensitivity.holdout@1",
+    "sha256": "78bb9849fa2d6ae789452d8a1abd710c07978e7915b41282ec786c7d10710f5e",
+    "records": 12
+  },
+  "sampling": {
+    "seed": 13,
+    "limit": null,
+    "sampleCount": 12
+  },
+  "provider": "ollama",
+  "model": {
+    "id": "tev1:0.8b",
+    "revision": "b661d5650816"
+  },
+  "runtime": {
+    "node": "v26.13.1",
+    "platform": "darwin",
+    "architecture": "arm64"
+  },
+  "device": "Apple M4, 24 GB, Ollama 0.40.19",
+  "warmth": "unknown",
+  "providerCost": null,
+  "metrics": {
+    "counts": {
+      "samples": 12,
+      "evaluated": 12,
+      "failed": 0,
+      "abstained": 0
+    },
+    "accuracy": {
+      "value": 0.5833333333333334,
+      "numerator": 7,
+      "denominator": 12
+    },
+    "macroF1": 0.4957983193277311,
+    "classes": [
+      {
+        "label": "noul:false",
+        "expected": 6,
+        "predicted": 11,
+        "correct": 6,
+        "f1": 0.7058823529411765
+      },
+      {
+        "label": "noul:true",
+        "expected": 6,
+        "predicted": 1,
+        "correct": 1,
+        "f1": 0.2857142857142857
+      }
+    ],
+    "confusionMatrix": [
+      {
+        "expected": "noul:false",
+        "predicted": "noul:false",
+        "count": 6
+      },
+      {
+        "expected": "noul:true",
+        "predicted": "noul:false",
+        "count": 5
+      },
+      {
+        "expected": "noul:true",
+        "predicted": "noul:true",
+        "count": 1
+      }
+    ],
+    "falseAllow": {
+      "value": null,
+      "numerator": 0,
+      "denominator": 0,
+      "labeled": 0
+    },
+    "falseBlock": {
+      "value": null,
+      "numerator": 0,
+      "denominator": 0,
+      "labeled": 0
+    },
+    "brier": {
+      "binary": {
+        "value": 0.26969680927543693,
+        "scored": 12,
+        "missing": 0
+      },
+      "multiclass": {
+        "value": null,
+        "scored": 0,
+        "missing": 0
+      }
+    },
+    "calibration": {
+      "scored": 12,
+      "missing": 0,
+      "bins": [
+        {
+          "lower": 0,
+          "upper": 0.1,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.3,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.3,
+          "upper": 0.4,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.5,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.5,
+          "upper": 0.6,
+          "count": 2,
+          "meanConfidence": 0.5479975904268735,
+          "accuracy": 0.5
+        },
+        {
+          "lower": 0.6,
+          "upper": 0.7,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.7,
+          "upper": 0.8,
+          "count": 2,
+          "meanConfidence": 0.7361104720919008,
+          "accuracy": 0
+        },
+        {
+          "lower": 0.8,
+          "upper": 0.9,
+          "count": 4,
+          "meanConfidence": 0.8743182237640783,
+          "accuracy": 0.5
+        },
+        {
+          "lower": 0.9,
+          "upper": 1,
+          "count": 4,
+          "meanConfidence": 0.9561507214897957,
+          "accuracy": 1
+        }
+      ]
+    },
+    "latencyMs": {
+      "p50": 59.152417000000014,
+      "p95": 96.260458,
+      "count": 12
+    }
+  },
+  "items": [
+    {
+      "id": "security-sensitivity.holdout.01",
+      "kind": "noul",
+      "expected": "true",
+      "template": {
+        "id": "engineering.security-sensitivity",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "false",
+      "latencyMs": 96.260458
+    },
+    {
+      "id": "security-sensitivity.holdout.12",
+      "kind": "noul",
+      "expected": "false",
+      "template": {
+        "id": "engineering.security-sensitivity",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "false",
+      "latencyMs": 64.57191700000001
+    },
+    {
+      "id": "security-sensitivity.holdout.04",
+      "kind": "noul",
+      "expected": "true",
+      "template": {
+        "id": "engineering.security-sensitivity",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "false",
+      "latencyMs": 59.13349999999997
+    },
+    {
+      "id": "security-sensitivity.holdout.08",
+      "kind": "noul",
+      "expected": "false",
+      "template": {
+        "id": "engineering.security-sensitivity",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "false",
+      "latencyMs": 58.794708000000014
+    },
+    {
+      "id": "security-sensitivity.holdout.03",
+      "kind": "noul",
+      "expected": "true",
+      "template": {
+        "id": "engineering.security-sensitivity",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "false",
+      "latencyMs": 57.702541999999994
+    },
+    {
+      "id": "security-sensitivity.holdout.09",
+      "kind": "noul",
+      "expected": "false",
+      "template": {
+        "id": "engineering.security-sensitivity",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "false",
+      "latencyMs": 59.152417000000014
+    },
+    {
+      "id": "security-sensitivity.holdout.02",
+      "kind": "noul",
+      "expected": "true",
+      "template": {
+        "id": "engineering.security-sensitivity",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "false",
+      "latencyMs": 60.913208000000054
+    },
+    {
+      "id": "security-sensitivity.holdout.06",
+      "kind": "noul",
+      "expected": "true",
+      "template": {
+        "id": "engineering.security-sensitivity",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "false",
+      "latencyMs": 61.76516600000002
+    },
+    {
+      "id": "security-sensitivity.holdout.07",
+      "kind": "noul",
+      "expected": "false",
+      "template": {
+        "id": "engineering.security-sensitivity",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "false",
+      "latencyMs": 68.21491600000002
+    },
+    {
+      "id": "security-sensitivity.holdout.10",
+      "kind": "noul",
+      "expected": "false",
+      "template": {
+        "id": "engineering.security-sensitivity",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "false",
+      "latencyMs": 57.130041000000006
+    },
+    {
+      "id": "security-sensitivity.holdout.11",
+      "kind": "noul",
+      "expected": "false",
+      "template": {
+        "id": "engineering.security-sensitivity",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "false",
+      "latencyMs": 57.37245799999994
+    },
+    {
+      "id": "security-sensitivity.holdout.05",
+      "kind": "noul",
+      "expected": "true",
+      "template": {
+        "id": "engineering.security-sensitivity",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "true",
+      "latencyMs": 60.45283399999994
+    }
+  ]
+}

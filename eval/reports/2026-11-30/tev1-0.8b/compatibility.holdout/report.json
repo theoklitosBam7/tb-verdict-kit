@@ -1,0 +1,310 @@
+{
+  "reportVersion": 1,
+  "dataset": {
+    "version": "compatibility.holdout@1",
+    "sha256": "7d92566d3642ac5c5ab54260de101ab1055e989d3ccad11b2a5148b79d5944bc",
+    "records": 9
+  },
+  "sampling": {
+    "seed": 13,
+    "limit": null,
+    "sampleCount": 9
+  },
+  "provider": "ollama",
+  "model": {
+    "id": "tev1:0.8b",
+    "revision": "b661d5650816"
+  },
+  "runtime": {
+    "node": "v26.13.1",
+    "platform": "darwin",
+    "architecture": "arm64"
+  },
+  "device": "Apple M4, 24 GB, Ollama 0.40.19",
+  "warmth": "unknown",
+  "providerCost": null,
+  "metrics": {
+    "counts": {
+      "samples": 9,
+      "evaluated": 9,
+      "failed": 0,
+      "abstained": 0
+    },
+    "accuracy": {
+      "value": 0.5555555555555556,
+      "numerator": 5,
+      "denominator": 9
+    },
+    "macroF1": 0.5555555555555555,
+    "classes": [
+      {
+        "label": "choice:additive",
+        "expected": 3,
+        "predicted": 3,
+        "correct": 2,
+        "f1": 0.6666666666666666
+      },
+      {
+        "label": "choice:breaking",
+        "expected": 3,
+        "predicted": 1,
+        "correct": 1,
+        "f1": 0.5
+      },
+      {
+        "label": "choice:none",
+        "expected": 3,
+        "predicted": 5,
+        "correct": 2,
+        "f1": 0.5
+      }
+    ],
+    "confusionMatrix": [
+      {
+        "expected": "choice:additive",
+        "predicted": "choice:additive",
+        "count": 2
+      },
+      {
+        "expected": "choice:additive",
+        "predicted": "choice:none",
+        "count": 1
+      },
+      {
+        "expected": "choice:breaking",
+        "predicted": "choice:breaking",
+        "count": 1
+      },
+      {
+        "expected": "choice:breaking",
+        "predicted": "choice:none",
+        "count": 2
+      },
+      {
+        "expected": "choice:none",
+        "predicted": "choice:additive",
+        "count": 1
+      },
+      {
+        "expected": "choice:none",
+        "predicted": "choice:none",
+        "count": 2
+      }
+    ],
+    "falseAllow": {
+      "value": null,
+      "numerator": 0,
+      "denominator": 0,
+      "labeled": 0
+    },
+    "falseBlock": {
+      "value": null,
+      "numerator": 0,
+      "denominator": 0,
+      "labeled": 0
+    },
+    "brier": {
+      "binary": {
+        "value": null,
+        "scored": 0,
+        "missing": 0
+      },
+      "multiclass": {
+        "value": 0.49692284062530845,
+        "scored": 9,
+        "missing": 0
+      }
+    },
+    "calibration": {
+      "scored": 9,
+      "missing": 0,
+      "bins": [
+        {
+          "lower": 0,
+          "upper": 0.1,
+          "count": 2,
+          "meanConfidence": 0.03128592414494258,
+          "accuracy": 0.5
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "count": 2,
+          "meanConfidence": 0.18721675429365364,
+          "accuracy": 0.5
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.3,
+          "count": 1,
+          "meanConfidence": 0.23897433692815795,
+          "accuracy": 0
+        },
+        {
+          "lower": 0.3,
+          "upper": 0.4,
+          "count": 1,
+          "meanConfidence": 0.3024103442681495,
+          "accuracy": 1
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.5,
+          "count": 2,
+          "meanConfidence": 0.4659166382035123,
+          "accuracy": 1
+        },
+        {
+          "lower": 0.5,
+          "upper": 0.6,
+          "count": 1,
+          "meanConfidence": 0.5077672918787959,
+          "accuracy": 0
+        },
+        {
+          "lower": 0.6,
+          "upper": 0.7,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.7,
+          "upper": 0.8,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.8,
+          "upper": 0.9,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.9,
+          "upper": 1,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        }
+      ]
+    },
+    "latencyMs": {
+      "p50": 86.04208399999999,
+      "p95": 156.61929199999997,
+      "count": 9
+    }
+  },
+  "items": [
+    {
+      "id": "compatibility.holdout.01",
+      "kind": "choice",
+      "expected": "none",
+      "template": {
+        "id": "engineering.compatibility",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "none",
+      "latencyMs": 132.83933299999998
+    },
+    {
+      "id": "compatibility.holdout.07",
+      "kind": "choice",
+      "expected": "breaking",
+      "template": {
+        "id": "engineering.compatibility",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "none",
+      "latencyMs": 86.04208399999999
+    },
+    {
+      "id": "compatibility.holdout.02",
+      "kind": "choice",
+      "expected": "none",
+      "template": {
+        "id": "engineering.compatibility",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "none",
+      "latencyMs": 94.28025000000002
+    },
+    {
+      "id": "compatibility.holdout.04",
+      "kind": "choice",
+      "expected": "additive",
+      "template": {
+        "id": "engineering.compatibility",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "additive",
+      "latencyMs": 83.74345799999998
+    },
+    {
+      "id": "compatibility.holdout.05",
+      "kind": "choice",
+      "expected": "additive",
+      "template": {
+        "id": "engineering.compatibility",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "none",
+      "latencyMs": 83.87058400000001
+    },
+    {
+      "id": "compatibility.holdout.09",
+      "kind": "choice",
+      "expected": "breaking",
+      "template": {
+        "id": "engineering.compatibility",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "none",
+      "latencyMs": 156.61929199999997
+    },
+    {
+      "id": "compatibility.holdout.03",
+      "kind": "choice",
+      "expected": "none",
+      "template": {
+        "id": "engineering.compatibility",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "additive",
+      "latencyMs": 99.26158299999997
+    },
+    {
+      "id": "compatibility.holdout.08",
+      "kind": "choice",
+      "expected": "breaking",
+      "template": {
+        "id": "engineering.compatibility",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "breaking",
+      "latencyMs": 81.81900000000007
+    },
+    {
+      "id": "compatibility.holdout.06",
+      "kind": "choice",
+      "expected": "additive",
+      "template": {
+        "id": "engineering.compatibility",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "additive",
+      "latencyMs": 82.87874999999997
+    }
+  ]
+}

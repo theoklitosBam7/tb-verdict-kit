@@ -1,0 +1,26 @@
+{
+  "id": "engineering.pr-risk",
+  "version": 1,
+  "description": "Score the review risk of a proposed pull request.",
+  "state_schema": {
+    "type": "object",
+    "properties": {
+      "change": { "type": "string", "minLength": 1 },
+      "context": { "type": "string" }
+    },
+    "required": ["change"],
+    "additionalProperties": false
+  },
+  "questions": {
+    "risk": {
+      "type": "score",
+      "instructions": "Score the risk that this pull request causes a defect, outage, data loss, or security problem after merge.",
+      "criteria": [
+        "Minimal: documentation, comments, or formatting with no behavior change.",
+        "Low: a small, contained behavior change with clear tests.",
+        "Elevated: a change to shared code, data handling, or public behavior.",
+        "High: a change to security, data migration, deployment, or core infrastructure."
+      ]
+    }
+  }
+}

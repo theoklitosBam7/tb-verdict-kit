@@ -1,0 +1,25 @@
+{
+  "id": "engineering.compatibility",
+  "version": 1,
+  "description": "Classify the compatibility impact of a change to a public interface.",
+  "state_schema": {
+    "type": "object",
+    "properties": {
+      "change": { "type": "string", "minLength": 1 },
+      "context": { "type": "string" }
+    },
+    "required": ["change"],
+    "additionalProperties": false
+  },
+  "questions": {
+    "impact": {
+      "type": "choice",
+      "instructions": "Classify the effect of the change on existing users of the public interface.",
+      "criteria": {
+        "none": "Existing users see no change in the public interface or its behavior.",
+        "additive": "The change adds optional behavior and existing usage continues to work.",
+        "breaking": "Some existing usage fails, changes its result, or needs a migration."
+      }
+    }
+  }
+}

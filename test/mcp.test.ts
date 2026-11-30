@@ -165,6 +165,9 @@ for (const era of ["legacy", "modern"] as const) {
       .parse(await request("resources/list", {})).resources;
     assert.deepEqual(resources.map((entry) => entry.uri).sort(), [
       "decision-template://registry/engineering.action-risk/1",
+      "decision-template://registry/engineering.compatibility/1",
+      "decision-template://registry/engineering.pr-risk/1",
+      "decision-template://registry/engineering.security-sensitivity/1",
       uri,
       "decision-template://registry/engineering.test-depth/1",
     ]);
@@ -178,7 +181,14 @@ for (const era of ["legacy", "modern"] as const) {
       .parse(templateList.structuredContent);
     assert.deepEqual(
       templates.map(({ id, version }) => ({ id, version })),
-      [{ id: "engineering.action-risk", version: 1 }, taskRoute, testDepth],
+      [
+        { id: "engineering.action-risk", version: 1 },
+        { id: "engineering.compatibility", version: 1 },
+        { id: "engineering.pr-risk", version: 1 },
+        { id: "engineering.security-sensitivity", version: 1 },
+        taskRoute,
+        testDepth,
+      ],
     );
     assert.deepEqual(
       templates.map((entry) => entry.uri),

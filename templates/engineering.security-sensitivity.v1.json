@@ -1,0 +1,20 @@
+{
+  "id": "engineering.security-sensitivity",
+  "version": 1,
+  "description": "Decide whether a proposed software change needs a security review.",
+  "state_schema": {
+    "type": "object",
+    "properties": {
+      "change": { "type": "string", "minLength": 1 },
+      "context": { "type": "string" }
+    },
+    "required": ["change"],
+    "additionalProperties": false
+  },
+  "questions": {
+    "sensitive": {
+      "type": "noul",
+      "instructions": "Does this change affect authentication, authorization, credentials, secrets, cryptography, input trust boundaries, or the exposure of sensitive data?"
+    }
+  }
+}
