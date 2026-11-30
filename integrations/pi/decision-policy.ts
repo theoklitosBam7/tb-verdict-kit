@@ -22,6 +22,7 @@ type PolicyRequest = {
   toolInput: unknown;
   failureMode: FailureMode;
   scope: "consequential" | "strict";
+  context: { signal?: AbortSignal };
 };
 
 type ActionPolicyModule = {
@@ -88,6 +89,15 @@ export function decisionPolicy(pi: ExtensionAPI, options: DecisionPolicyExtensio
   pi.on("tool_call", async (event: ToolCallEvent, ctx: ExtensionContext) => {
     if (mode === "disabled") return;
     if (/^(?:mcp__)?decision[-_]models(?:__|[.:/]|$)/i.test(event.toolName.trim())) return;
+    const { signal } = ctx;
+    const cancelled =
+      mode === "observe"
+        ? undefined
+        : ({
+            block: true,
+            reason: "Tool call cancelled during decision policy review.",
+          } satisfies ToolCallEventResult);
+    if (signal?.aborted) return cancelled;
 
     if (mode !== "observe" && mode !== "enforce") {
       return {
@@ -117,11 +127,13 @@ export function decisionPolicy(pi: ExtensionAPI, options: DecisionPolicyExtensio
       toolInput: event.input,
       failureMode,
       scope,
+      context: { signal },
     };
     let result: ActionPolicyResult;
     let failureCode = "module_unavailable";
     try {
       const policy = await loadPolicy();
+      if (signal?.aborted) return cancelled;
       failureCode = "internal";
       if (policy.isDecisionModelTool(event.toolName)) return;
       if (mode === "observe") {
@@ -133,12 +145,14 @@ export function decisionPolicy(pi: ExtensionAPI, options: DecisionPolicyExtensio
         return;
       }
       result = await policy.evaluateActionPolicy(request);
+      if (signal?.aborted) return cancelled;
       if (selectedProfile !== undefined) {
         const applied = result.profile && `${result.profile.id}@${result.profile.version}`;
         if (applied !== selectedProfile)
           throw new Error("Configured policy profile was not applied.");
       }
     } catch (error) {
+      if (signal?.aborted) return cancelled;
       const configurationError =
         error instanceof Error && "code" in error && error.code === "configuration";
       if (mode === "observe") {
@@ -194,14 +208,17 @@ export function decisionPolicy(pi: ExtensionAPI, options: DecisionPolicyExtensio
       approved = await ctx.ui.confirm(
         "Decision model review",
         `${event.toolName}\n\n${reason}\n\nAllow this tool call?`,
+        { signal },
       );
     } catch {
+      if (signal?.aborted) return cancelled;
       return {
         block: true,
         reason: `Pi could not obtain approval for this tool call: ${reason}`,
       } satisfies ToolCallEventResult;
     }
 
+    if (signal?.aborted) return cancelled;
     if (!approved) {
       return {
         block: true,

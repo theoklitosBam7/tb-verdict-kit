@@ -15,9 +15,10 @@ type ToolCallHandler = (
   event: { toolName: string; input: Record<string, unknown> },
   ctx: {
     hasUI: boolean;
+    signal?: AbortSignal;
     ui: {
       notify(message: string, level?: "info" | "warning" | "error"): void;
-      confirm(title: string, message: string): Promise<boolean>;
+      confirm(title: string, message: string, options?: { signal?: AbortSignal }): Promise<boolean>;
     };
   },
 ) => Promise<unknown>;
@@ -43,6 +44,56 @@ const repoExtensionUrl = pathToFileURL(
 
 const builtPolicyPath = resolve(testDir, "../dist/action-policy.js");
 const fixturePolicyPath = resolve(testDir, "fixtures/action-policy-stub.js");
+
+void test("Pi passes cancellation to policy inference and confirmation and does not start after abort", async () => {
+  const event = { toolName: "bash", input: { command: "git status" } };
+  for (const phase of ["before", "load", "inference", "confirmation"] as const) {
+    const controller = new AbortController();
+    const { signal } = controller;
+    const calls: string[] = [];
+    const handler = captureToolCallHandler((pi) =>
+      decisionPolicy(pi, {
+        env: {},
+        async loadPolicy() {
+          calls.push("load");
+          if (phase === "load") controller.abort();
+          return {
+            isDecisionModelTool: () => false,
+            async evaluateActionPolicy(request) {
+              calls.push("inference");
+              const context = "context" in request ? request.context : undefined;
+              assert.deepEqual(context, { signal });
+              if (phase === "inference") controller.abort();
+              return { action: "review", reasons: [] };
+            },
+          };
+        },
+      }),
+    );
+    if (phase === "before") controller.abort();
+    const result = await handler(event, {
+      signal,
+      hasUI: true,
+      ui: {
+        notify: () => assert.fail("No cancellation notification expected"),
+        async confirm(_title, _message, options) {
+          calls.push("confirmation");
+          assert.equal(options?.signal, signal);
+          controller.abort();
+          return true;
+        },
+      },
+    });
+    assert.deepEqual(
+      calls,
+      ["load", "inference", "confirmation"].slice(
+        0,
+        ["before", "load", "inference", "confirmation"].indexOf(phase),
+      ),
+    );
+    assert.match(JSON.stringify(result) ?? "", /"block":true/);
+  }
+});
 
 void test("repo extension path resolves to the built action-policy module", () => {
   const href = resolveActionPolicyModuleHref({
