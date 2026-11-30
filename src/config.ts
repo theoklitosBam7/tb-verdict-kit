@@ -8,7 +8,7 @@ export type ActionPolicyFailureMode = "native" | "review" | "block";
 
 export type ProviderId = (typeof providerIds)[number];
 
-type ModelConfig = Readonly<{
+export type ModelConfig = Readonly<{
   defaultModel: string;
   allowedModels?: readonly string[];
 }>;
@@ -263,7 +263,10 @@ export function resolveModel(
   return model;
 }
 
-export function classifyOllamaLocality(config: OllamaConfig, model: string) {
+export function classifyOllamaLocality(
+  config: OllamaConfig,
+  model: string,
+): "local" | "non-local" | "unknown" {
   const modelName = model.split("/").at(-1) ?? model;
   if (!config.loopback || /[:-]cloud(?:$|[-:@])/i.test(modelName)) return "non-local";
   if (config.allowedModels?.includes(model)) return "local";

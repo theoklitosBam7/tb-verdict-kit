@@ -149,6 +149,7 @@ void test("optional TypeSafe stays inactive without blocking the Ollama startup"
   assert.equal(registry.defaultProvider, "ollama");
   assert.deepEqual(await registry.getProvider("typesafe").available(), {
     ok: false,
+    readiness: "not_configured",
     detail: "TYPESAFE_API_KEY is not configured.",
   });
 });

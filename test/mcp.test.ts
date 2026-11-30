@@ -332,6 +332,7 @@ for (const era of ["legacy", "modern"] as const) {
           id,
           description: `${id} fixture provider`,
           ok: true,
+          readiness: "unknown",
         })),
       },
     );

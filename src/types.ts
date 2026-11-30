@@ -57,12 +57,38 @@ export interface DecisionResponse {
   usage?: JsonValue;
 }
 
+export type ProviderReadiness =
+  | "ready"
+  | "not_configured"
+  | "unreachable"
+  | "unauthenticated"
+  | "model_missing"
+  | "model_unsupported"
+  | "unknown";
+
+export type ModelReadiness = {
+  name: string;
+  default: boolean;
+  status: "ready" | "missing" | "unsupported" | "unknown";
+  locality: "local" | "non-local" | "unknown";
+  revision?: string;
+};
+
+export type ProviderStatus = {
+  // True when the provider endpoint answered the discovery request.
+  ok: boolean;
+  detail?: string;
+  readiness?: ProviderReadiness;
+  questionTypes?: Array<DecisionQuestion["type"]>;
+  models?: ModelReadiness[];
+};
+
 export interface DecisionProvider {
   readonly id: string;
   readonly description: string;
   readonly timeoutMs?: number;
   decide(request: DecisionRequest): Promise<DecisionResponse>;
-  available(signal?: AbortSignal): Promise<{ ok: boolean; detail?: string }>;
+  available(signal?: AbortSignal): Promise<ProviderStatus>;
 }
 
 export const MAX_BATCH_STATES = 20;

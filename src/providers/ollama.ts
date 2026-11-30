@@ -1,8 +1,41 @@
+import * as z from "zod/v4";
 import { classifyOllamaLocality, resolveModel, type OllamaConfig } from "../config.js";
 import { DecisionError } from "../errors.js";
-import { postJson } from "../http.js";
+import { getJson, postJson } from "../http.js";
 import { validateDecisionResponse } from "../response.js";
-import type { DecisionProvider, DecisionRequest, DecisionResponse } from "../types.js";
+import type {
+  DecisionProvider,
+  DecisionRequest,
+  DecisionResponse,
+  ModelReadiness,
+  ProviderStatus,
+} from "../types.js";
+import {
+  approvedModels,
+  cachedProbe,
+  discovered,
+  discoveryFailure,
+  notConfigured,
+  PROBE_TIMEOUT_MS,
+  unexpectedModelList,
+} from "./discovery.js";
+
+// Ollama's GET /api/tags lists installed models. Ollama 0.40.19 also returns each model's capabilities.
+const tagsSchema = z.object({
+  models: z.array(
+    z.looseObject({
+      name: z.string(),
+      model: z.string().optional(),
+      digest: z.string().optional(),
+      capabilities: z.array(z.string()).optional(),
+    }),
+  ),
+});
+
+// Ollama treats a model name without a tag as the latest tag.
+function withTag(name: string) {
+  return /:[^/]*$/.test(name) ? name : `${name}:latest`;
+}
 
 export class OllamaProvider implements DecisionProvider {
   readonly id = "ollama";
@@ -14,28 +47,50 @@ export class OllamaProvider implements DecisionProvider {
     return this.config.timeoutMs;
   }
 
-  async available(signal?: AbortSignal) {
-    const { baseUrl, loopback, localOnly } = this.config;
+  readonly available = cachedProbe(() => this.discover());
+
+  private async discover(): Promise<ProviderStatus> {
+    const { baseUrl, defaultModel, loopback, localOnly } = this.config;
     if (localOnly && !loopback) {
-      return { ok: false, detail: "Local-only mode requires a loopback Ollama endpoint." };
+      return notConfigured("Local-only mode requires a loopback Ollama endpoint.");
     }
+    const names = approvedModels(this.config);
+    if (!names) return notConfigured("The default model is not in OLLAMA_ALLOWED_MODELS.");
+    if (localOnly && classifyOllamaLocality(this.config, defaultModel) !== "local") {
+      return notConfigured("Local-only mode requires an approved local default model.");
+    }
+
+    let raw: unknown;
     try {
-      const timeout = AbortSignal.timeout(2_000);
-      signal?.throwIfAborted();
-      const response = await fetch(`${baseUrl}/api/version`, {
-        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
-        redirect: "error",
-      });
-      void response.body?.cancel().catch(() => undefined);
-      return response.ok
-        ? { ok: true }
-        : { ok: false, detail: `Ollama returned HTTP ${response.status}.` };
-    } catch {
-      return {
-        ok: false,
-        detail: "Ollama availability check failed.",
-      };
+      raw = await getJson(this.id, `${baseUrl}/api/tags`, { timeoutMs: PROBE_TIMEOUT_MS });
+    } catch (error) {
+      return discoveryFailure("Ollama", error);
     }
+    const parsed = tagsSchema.safeParse(raw);
+    if (!parsed.success) return unexpectedModelList("Ollama");
+
+    return discovered(
+      names.map((name): ModelReadiness => {
+        const locality = classifyOllamaLocality(this.config, name);
+        const installed = parsed.data.models.find((model) =>
+          [model.name, model.model].some(
+            (installedName) => installedName && withTag(installedName) === withTag(name),
+          ),
+        );
+        const identity = { name, default: name === defaultModel, locality };
+        if (!installed) return { ...identity, status: "missing" };
+        const status = !installed.capabilities
+          ? "unknown"
+          : installed.capabilities.includes("decision")
+            ? "ready"
+            : "unsupported";
+        return {
+          ...identity,
+          status,
+          ...(installed.digest ? { revision: installed.digest } : {}),
+        };
+      }),
+    );
   }
 
   async decide(request: DecisionRequest): Promise<DecisionResponse> {

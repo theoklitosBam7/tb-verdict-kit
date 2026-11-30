@@ -20,7 +20,7 @@ To add a provider, implement `DecisionProvider` in `src/providers/` and register
 - `decision_batch` runs the same questions across several states.
 - `decision_gate` applies a local advisory `allow | review | block` policy to caller-supplied answers without another model call. Missing or invalid required answers, unknown choice labels, and policies with no effective rules require `review`. A valid `block` takes precedence. Invalid policy rules, such as reversed thresholds or overlapping choice lists, return an MCP input error. Keep native host permissions enabled.
 - `decision_action_policy` evaluates a proposed engineering tool call, skips routine actions in the default `consequential` scope, and combines model answers with a versioned advisory `allow | review | block` policy. It can emit Codex `PreToolUse` hook output directly.
-- `decision_providers` lists providers and reports configuration or availability status.
+- `decision_providers` lists providers and reports whether each provider and its approved models are ready. See [Provider readiness](#provider-readiness).
 - `decision_templates` lists installed template versions and their resource URIs.
 - `decision_validate` checks state against a template version locally.
 - `decision_run` evaluates state using the questions from a specific template version.
@@ -113,6 +113,24 @@ Caching is off by default. Set `DECISION_CACHE_TTL_MS` to a value from 1 to 3000
 
 When caching is enabled, results include `{"status":"hit" | "miss" | "shared" | "bypass"}` in MCP metadata under `decision-models/cache`. The structured result and JSON text are unchanged.
 
+## Provider readiness
+
+`decision_providers` keeps the `id`, `description`, `ok`, and `detail` fields. `ok` is `true` when the provider endpoint answered the discovery request. Each provider also reports one `readiness` value:
+
+| Readiness           | Meaning                                                                                     |
+| ------------------- | ------------------------------------------------------------------------------------------- |
+| `ready`             | The default model is available and supports decisions.                                      |
+| `not_configured`    | The provider is inactive, or its settings prevent the default model from running.           |
+| `unreachable`       | The provider did not respond within 2 seconds, or it returned a server error or rate limit. |
+| `unauthenticated`   | The provider rejected the credentials.                                                      |
+| `model_missing`     | The default model is not installed or not available to the account.                         |
+| `model_unsupported` | Ollama lists the default model without the `decision` capability.                           |
+| `unknown`           | The checks could not prove readiness, for example when the model list has no capabilities.  |
+
+When the provider can list its models, the result includes `questionTypes` and a `models` list. The list contains only the models that the server accepts: the entries of `OLLAMA_ALLOWED_MODELS` or `TYPESAFE_ALLOWED_MODELS`, or the default model when no allowlist is set. Each model has a `status` (`ready`, `missing`, `unsupported`, or `unknown`), a `locality` (`local`, `non-local`, or `unknown`), and a `default` flag. Ollama models also include their digest as `revision`. TypeSafe does not report revisions.
+
+Discovery does not run inference. Ollama uses `GET /api/tags`. A model name without a tag matches the `latest` tag. Each server process reuses a discovery result for 10 seconds.
+
 ## Versioned decision templates
 
 The two reusable engineering templates accept an optional `context` string. The server also exposes `engineering.action-risk@1`, which supplies the questions for action policy profiles.
@@ -169,7 +187,7 @@ export OLLAMA_DECISION_MODEL=nimble
 pnpm run dev
 ```
 
-The provider availability check confirms that Ollama responds. It does not check whether the selected model is installed.
+`decision_providers` reads the installed models from Ollama and reports whether each approved model is installed and supports decisions. See [Provider readiness](#provider-readiness).
 
 The default model is `nimble`. The adapter has passed live text checks with `tev1:0.8b`, `tev1:4b` and `d1-omni:600m`. Select any model your Ollama server supports through `/v1/systemone`.
 
@@ -199,7 +217,7 @@ Create an API key in the TypeSafe console and set `TYPESAFE_API_KEY` in your MCP
 
 To keep Ollama as the default, set `DECISION_ALLOWED_PROVIDERS=ollama,typesafe` and pass `"provider": "typesafe"` when you want a hosted decision. A per-call `model` takes precedence over `TYPESAFE_DECISION_MODEL`, which defaults to `jev-latest`. Set `TYPESAFE_TIMEOUT_MS` to change the default 30-second timeout.
 
-For TypeSafe, `decision_providers` checks local configuration. Authentication and model availability remain unverified by that tool.
+For TypeSafe, `decision_providers` calls `GET https://api.typesafe.ai/v1/models` with the same key and origin as inference. The call lists models and runs no inference. It reports a rejected key as `unauthenticated`. Before this change, `ok` was `true` for any configured key. It is now `false` when the key is rejected or the API cannot be reached.
 
 If you used the former community provider, replace `jev` with `typesafe` in provider settings and tool calls. Remove the old `JEV_*` settings and use a key issued by TypeSafe AI.
 
@@ -324,7 +342,7 @@ interface DecisionProvider {
 
 Then register the provider in `src/providers/index.ts`.
 
-Implement `decide()` to translate the common `state` and `questions` request into the provider API and normalize its response to `DecisionResponse`. Implement `available()` to report basic provider availability.
+Implement `decide()` to translate the common `state` and `questions` request into the provider API and normalize its response to `DecisionResponse`. Implement `available()` to report provider availability. Return a `readiness` value and the approved models when the provider API can list them. The server reports `unknown` readiness for a provider that omits it.
 
 ## Development
 

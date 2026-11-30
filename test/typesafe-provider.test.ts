@@ -119,20 +119,6 @@ void test("TypeSafe needs an explicit provider allowance when Ollama is the defa
   assert.equal(send.mock.callCount(), 0);
 });
 
-void test("TypeSafe reports configuration without authenticating or running inference", async (t) => {
-  const registry = createProviderRegistry({
-    DECISION_ALLOWED_PROVIDERS: "ollama,typesafe",
-    TYPESAFE_API_KEY: "official-test-key",
-  });
-  const send = t.mock.method(globalThis, "fetch", () =>
-    Promise.resolve(Response.json(typeSafeAnswer)),
-  );
-  const status = await registry.getProvider("typesafe").available();
-  assert.equal(status.ok, true);
-  assert.match(status.detail ?? "", /authentication.*unverified/i);
-  assert.equal(send.mock.callCount(), 0);
-});
-
 void test("invalid active TypeSafe settings fail at startup without including secrets", () => {
   const settings = {
     DECISION_ALLOWED_PROVIDERS: "ollama,typesafe",

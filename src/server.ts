@@ -266,6 +266,8 @@ export function createServer(
           registry.listProviders().map(async (provider) => ({
             id: provider.id,
             description: provider.description,
+            // Providers that cannot prove model readiness report it as unknown.
+            readiness: "unknown" as const,
             ...(await provider.available(ctx.mcpReq.signal)),
           })),
         );

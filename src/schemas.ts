@@ -280,6 +280,27 @@ export const providersOutputSchema = z.object({
       description: z.string(),
       ok: z.boolean(),
       detail: z.string().optional(),
+      readiness: z.enum([
+        "ready",
+        "not_configured",
+        "unreachable",
+        "unauthenticated",
+        "model_missing",
+        "model_unsupported",
+        "unknown",
+      ]),
+      questionTypes: z.array(z.enum(["choice", "noul", "score"])).optional(),
+      models: z
+        .array(
+          z.object({
+            name: z.string(),
+            default: z.boolean(),
+            status: z.enum(["ready", "missing", "unsupported", "unknown"]),
+            locality: z.enum(["local", "non-local", "unknown"]),
+            revision: z.string().optional(),
+          }),
+        )
+        .optional(),
     }),
   ),
 });

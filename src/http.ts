@@ -59,17 +59,36 @@ async function readLimitedText(
   }
 }
 
-export async function postJson(
+type RequestOptions = {
+  context?: DecisionContext;
+  headers?: Record<string, string>;
+  timeoutMs?: number;
+  maxRequestBytes?: number;
+  maxResponseBytes?: number;
+};
+
+export function postJson(
   provider: string,
   url: string,
   payload: unknown,
-  options: {
-    context?: DecisionContext;
-    headers?: Record<string, string>;
-    timeoutMs?: number;
-    maxRequestBytes?: number;
-    maxResponseBytes?: number;
-  } = {},
+  options: RequestOptions = {},
+): Promise<JsonValue> {
+  return requestJson(provider, url, { method: "POST", payload }, options);
+}
+
+export function getJson(
+  provider: string,
+  url: string,
+  options: Omit<RequestOptions, "maxRequestBytes"> = {},
+): Promise<JsonValue> {
+  return requestJson(provider, url, { method: "GET" }, options);
+}
+
+async function requestJson(
+  provider: string,
+  url: string,
+  request: { method: "GET" } | { method: "POST"; payload: unknown },
+  options: RequestOptions,
 ): Promise<JsonValue> {
   const controller = new AbortController();
   const { signal } = controller;
@@ -104,18 +123,18 @@ export async function postJson(
   try {
     let body: string | undefined;
     try {
-      body = JSON.stringify(payload);
+      body = request.method === "POST" ? JSON.stringify(request.payload) : undefined;
     } catch {
       // The diagnostic below stays independent of the payload.
     }
-    if (body === undefined) {
+    if (request.method === "POST" && body === undefined) {
       throw new DecisionProviderError(
         "invalid_request",
         `${provider} request could not be serialized as JSON.`,
         provider,
       );
     }
-    if (Buffer.byteLength(body) > maxRequestBytes) {
+    if (body !== undefined && Buffer.byteLength(body) > maxRequestBytes) {
       throw new DecisionProviderError(
         "invalid_request",
         `${provider} request exceeded ${maxRequestBytes} bytes.`,
@@ -125,9 +144,9 @@ export async function postJson(
 
     checkDeadline();
     const response = await fetch(url, {
-      method: "POST",
+      method: request.method,
       headers: {
-        "Content-Type": "application/json",
+        ...(body === undefined ? {} : { "Content-Type": "application/json" }),
         Accept: "application/json",
         ...options.headers,
       },
