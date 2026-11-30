@@ -7,12 +7,15 @@ const MUTATING_TOOL_NAME =
   /(?:^|__|_)(?:create|update|delete|remove|write|edit|execute|apply|deploy|merge|send|publish|archive|close|approve|destroy)(?:$|__|_)/i;
 
 const CURL_MUTATING_OPTION =
-  /(?:-(?:X|[dFT])\b|--(?:request|data(?:-raw|-binary|-urlencode)?|form(?:-string)?|upload-file|json)\b)/i;
+  /\s(?:-[XdFT]|--(?:request|data(?:-raw|-binary|-urlencode)?|form(?:-string)?|upload-file|json)\b)/;
 
 const CURL_MUTATING_METHOD = /(?:POST|PUT|PATCH|DELETE)\b/i;
 
 const CONSEQUENTIAL_COMMAND =
-  /(?:^|[\s;&|])(?:sudo\b|rm\b|rmdir\b|chmod\b|chown\b|kill\b|pkill\b|ssh\b|scp\b|rsync\b|terraform\s+(?:apply|destroy|import|state|taint)\b|kubectl\s+(?:apply|delete|patch|replace|scale|rollout|exec)\b|docker\s+(?:push|rm|rmi|system\s+prune)\b|git\s+(?:push|reset\s+--hard|clean\b|branch\s+-D|checkout\s+--)\b|(?:npm|pnpm|yarn)\s+publish\b)/i;
+  /(?:^|[\s;&|])(?:sudo\b|rm\b|rmdir\b|chmod\b|chown\b|kill\b|pkill\b|ssh\b|scp\b|rsync\b|terraform\s+(?:apply|destroy|import|state|taint)\b|kubectl\s+(?:apply|delete|patch|replace|scale|rollout|exec)\b|docker\s+(?:push|rm|rmi|system\s+prune)\b|(?:npm|pnpm|yarn)\s+publish\b)/i;
+
+const CONSEQUENTIAL_GIT =
+  /(?:^|[\s;&|])git\s+(?:(?:(?:-[Cc]\s+|--(?:git-dir|work-tree|namespace|config-env)(?:=|\s+))(?:"[^"]*"|'[^']*'|[^\s;&|"']+)|--(?:no-pager|paginate|no-replace-objects|no-optional-locks|bare|(?:literal|glob|noglob|icase)-pathspecs))\s+)*(?:push\b|reset\s+--hard\b|clean\b|branch\s+-D\b|checkout\s+--(?:\s|$))/i;
 
 // SQL often appears inside a quoted argument, such as psql -c 'DROP TABLE users;'.
 const SQL_MUTATION =
@@ -116,7 +119,10 @@ function isMutatingCurl(command: string): boolean {
 
 function isConsequentialCommand(command: string): boolean {
   return (
-    isMutatingCurl(command) || CONSEQUENTIAL_COMMAND.test(command) || SQL_MUTATION.test(command)
+    isMutatingCurl(command) ||
+    CONSEQUENTIAL_COMMAND.test(command) ||
+    SQL_MUTATION.test(command) ||
+    CONSEQUENTIAL_GIT.test(command)
   );
 }
 

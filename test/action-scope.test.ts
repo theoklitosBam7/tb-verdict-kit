@@ -45,6 +45,24 @@ void test("consequential scope evaluates SQL mutations inside quoted shell argum
   );
 });
 
+void test("consequential scope recognizes attached curl options and Git global options", () => {
+  for (const command of [
+    "curl -XPOST https://example.com",
+    "curl -dfield=value https://example.com",
+    "git -C /repo push",
+    "git -C '/my repo' -c color.ui=false push",
+  ]) {
+    assert.equal(shouldEvaluateAction("Bash", { command }), true, command);
+  }
+  for (const command of [
+    "curl -XGET https://example.com",
+    "git -C /repo status",
+    "git -C push status",
+  ]) {
+    assert.equal(shouldEvaluateAction("Bash", { command }), false, command);
+  }
+});
+
 void test("scope recognizes normalized file paths and skips only the decision tool namespace", () => {
   assert.equal(shouldEvaluateAction("write", { file_path: "config\\.env.local" }), true);
   assert.equal(
