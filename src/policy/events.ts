@@ -1,5 +1,6 @@
 import { DecisionError } from "../errors.js";
 import type { ActionPolicyResult } from "../action-policy.js";
+import type { ConsensusPolicyResult } from "../routing/consensus.js";
 
 export type PolicyAdapterMode = "disabled" | "observe" | "enforce";
 export type PolicyAdapter = "codex" | "pi";
@@ -20,7 +21,11 @@ export function recordPolicyObservation(
     profile,
     reasonCode,
     action,
-  }: Pick<ActionPolicyResult, "status" | "profile" | "action"> & { reasonCode: string },
+    consensus,
+    members,
+  }: Pick<ActionPolicyResult, "status" | "profile" | "action"> & { reasonCode: string } & Partial<
+      Pick<ConsensusPolicyResult, "consensus" | "members">
+    >,
   target?: PolicyTargetIdentity,
 ) {
   const event = {
@@ -30,6 +35,14 @@ export function recordPolicyObservation(
     profile: { id: profile.id, version: profile.version },
     ...(target ? { provider: target.provider } : {}),
     ...(target?.model !== undefined ? { model: target.model } : {}),
+    ...(consensus && members
+      ? {
+          consensus: { id: consensus.id, version: consensus.version },
+          members: members.flatMap(({ status, provider, model }) =>
+            status === "evaluated" ? [{ provider, model }] : [],
+          ),
+        }
+      : {}),
     reasonCode,
     outcome: `would_${action}` as const,
   };

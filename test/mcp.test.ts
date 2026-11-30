@@ -809,6 +809,48 @@ void test("Codex observe mode reports a block without returning a hook decision"
   });
 });
 
+void test("Codex consensus observations report evaluated members without action data", async (t) => {
+  const client = openStdio(t, new URL("./fixtures/mcp-server.ts", import.meta.url), {
+    DECISION_ACTION_POLICY_MODE: "observe",
+    DECISION_ACTION_POLICY_CONSENSUS: "engineering.action-risk.consensus@1",
+  });
+  await initializeLegacy(client);
+  const result = successSchema.parse(
+    await client.request("tools/call", {
+      name: "decision_action_policy",
+      arguments: {
+        tool_name: "Bash",
+        tool_input: { command: "git push private-action-input split-block" },
+        output: "codex_pre_tool_use",
+      },
+    }),
+  );
+  const expected = {
+    event: "decision_policy_observation",
+    adapter: "codex",
+    status: "evaluated",
+    profile: defaultPolicy,
+    consensus: { id: "engineering.action-risk.consensus", version: 1 },
+    members: [
+      { provider: "ollama", model: "d1-omni:600m" },
+      { provider: "ollama", model: "d3:4b" },
+    ],
+    reasonCode: "consensus_block",
+    outcome: "would_block",
+  };
+  assert.deepEqual(result.structuredContent, {});
+  assert.deepEqual(result._meta?.["decision-models/policy"], expected);
+  t.after(() => {
+    const line = client
+      .diagnostics()
+      .split("\n")
+      .find((entry) => entry.includes('"event":"decision_policy_observation"'));
+    assert.ok(line);
+    assert.deepEqual(JSON.parse(line), expected);
+    assert.doesNotMatch(client.diagnostics(), /private-action-input/);
+  });
+});
+
 void test("an opted-in cache reuses decision results but not action-policy results", async (t) => {
   const client = openStdio(t, new URL("./fixtures/mcp-server.ts", import.meta.url), {
     DECISION_CACHE_TTL_MS: "60000",

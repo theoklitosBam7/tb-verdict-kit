@@ -354,10 +354,7 @@ export function createServer(
           };
           if (hook && mode === "observe") {
             const event = recordPolicyObservation("codex", result);
-            return audited(
-              { ...ok({}), _meta: { "decision-models/policy": { ...event, ...policyMeta } } },
-              result,
-            );
+            return audited({ ...ok({}), _meta: { "decision-models/policy": event } }, result);
           }
           if (hook) {
             return audited(

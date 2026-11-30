@@ -93,7 +93,7 @@ Set `DECISION_ACTION_POLICY_MODE` in the Codex MCP server or Pi process environm
 - `observe` evaluates policy and leaves approval and execution to the host. It writes one JSON event to stderr for each policy check.
 - `disabled` skips hook inference. Explicit MCP calls that request a normal policy result remain available.
 
-An observation reports `would_allow`, `would_review`, or `would_block` with an `evaluated`, `skipped`, or `failed` status. It includes the profile version and approved provider or model identity when known. It omits action input, answers, and free-form reasons. The event describes the policy outcome before the host decides what to do. Codex MCP hook results also carry the event in `decision-models/policy` metadata.
+An observation reports `would_allow`, `would_review`, or `would_block` with an `evaluated`, `skipped`, or `failed` status. It includes the profile version and approved provider or model identity when known. A consensus observation includes the consensus ID and version and the provider and model of each evaluated member, up to four. The event omits action input, answers, and free-form reasons. It describes the policy outcome before the host decides what to do. Codex MCP hook results also carry the event in `decision-models/policy` metadata.
 
 ## Batch limits and partial results
 
