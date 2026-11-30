@@ -24,6 +24,8 @@ To add a provider, implement `DecisionProvider` in `src/providers/` and register
 
 Model-facing tools accept optional `provider` and `model` parameters. Set `DECISION_ALLOWED_PROVIDERS` to a comma-separated allowlist when per-call provider switching is required.
 
+Successful MCP calls return `structuredContent` and the existing JSON text. For `decision_batch`, `structuredContent` is an object with a `results` array. The JSON text remains an array. The Codex hook still receives its existing JSON shape.
+
 ## Use cases
 
 Use this server when an MCP host or coding agent needs a structured decision rather than an open-ended text response:

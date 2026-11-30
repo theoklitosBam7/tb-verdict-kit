@@ -37,7 +37,7 @@ export function createProviderRegistry(env: NodeJS.ProcessEnv) {
   };
 }
 
-type ProviderRegistry = ReturnType<typeof createProviderRegistry>;
+export type ProviderRegistry = ReturnType<typeof createProviderRegistry>;
 let processRegistry: ProviderRegistry | undefined;
 
 export function getProviderRegistry(): ProviderRegistry {

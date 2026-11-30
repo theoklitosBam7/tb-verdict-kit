@@ -217,3 +217,70 @@ export const gateInputSchema = z
     policy: gatePolicySchema.optional(),
   })
   .refine(withinPayloadLimit, { message: "Gate payload is too large." });
+
+export const gateOutputSchema = z.object({
+  action: z.enum(["allow", "review", "block"]),
+  reasons: z.array(z.string()),
+});
+
+const answerMetadata = {
+  confidence: gateProbabilitySchema.optional(),
+  probabilities: z.record(z.string(), gateProbabilitySchema).optional(),
+};
+
+const decisionAnswersSchema = z.record(
+  z.string(),
+  z.discriminatedUnion("type", [
+    z.looseObject({ type: z.literal("choice"), choice: z.string(), ...answerMetadata }),
+    z.looseObject({ type: z.literal("noul"), noul: gateProbabilitySchema, ...answerMetadata }),
+    z.looseObject({ type: z.literal("score"), score: z.number(), ...answerMetadata }),
+  ]),
+);
+
+export const decisionOutputSchema = z.object({
+  provider: z.string(),
+  model: z.string().optional(),
+  answers: decisionAnswersSchema,
+  usage: z.json().optional(),
+});
+
+export const batchOutputSchema = z.object({
+  results: z.array(decisionOutputSchema),
+});
+
+const actionPolicyResultSchema = gateOutputSchema.extend({
+  evaluated: z.boolean(),
+  provider: z.string().optional(),
+  model: z.string().optional(),
+  answers: decisionAnswersSchema.optional(),
+});
+
+const codexHookResultSchema = z.strictObject({
+  hookSpecificOutput: z.union([
+    z.strictObject({
+      hookEventName: z.literal("PreToolUse"),
+      permissionDecision: z.literal("deny"),
+      permissionDecisionReason: z.string(),
+    }),
+    z.strictObject({
+      hookEventName: z.literal("PreToolUse"),
+      additionalContext: z.string(),
+    }),
+  ]),
+});
+
+export const actionPolicyOutputSchema = z
+  .union([actionPolicyResultSchema, codexHookResultSchema, z.strictObject({})])
+  .meta({ type: "object" });
+
+export const providersOutputSchema = z.object({
+  default: z.string(),
+  providers: z.array(
+    z.object({
+      id: z.string(),
+      description: z.string(),
+      ok: z.boolean(),
+      detail: z.string().optional(),
+    }),
+  ),
+});
