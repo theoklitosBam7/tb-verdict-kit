@@ -3,6 +3,7 @@ import { evaluateActionPolicy } from "../src/action-policy.js";
 import { decide } from "../src/decision.js";
 import { DecisionError } from "../src/errors.js";
 import { loadPolicyProfile, type ResolvedPolicyProfile } from "../src/policy/registry.js";
+import { policyProfileSchema, type PolicyProfile } from "../src/policy/schema.js";
 import { isProbability } from "../src/probability.js";
 import type { ProviderRegistry } from "../src/providers/index.js";
 import { runCascade, type ResolvedCascade } from "../src/routing/cascade.js";
@@ -25,6 +26,12 @@ export type EvaluationOptions = {
   model?: string;
   cascade?: ResolvedCascade;
   consensus?: ResolvedConsensus;
+  // Eval only: replaces the providers that each action record's policy profile allows.
+  // The rules, scope, failure mode, and data mode stay as the bundled profile defines them.
+  policyProviders?: string[];
+  // Eval only: treats every action policy target as local, so a hosted provider gets the
+  // whole action and can allow. Use it only with synthetic datasets.
+  fullPolicyContext?: boolean;
   seed: number;
   limit?: number;
   revision?: string;
@@ -42,7 +49,11 @@ function digest(value: string) {
   return createHash("sha256").update(value, "utf8").digest("hex");
 }
 
-async function prepare(dataset: ReturnType<typeof parseDataset>, options: EvaluationOptions) {
+async function prepare(
+  dataset: ReturnType<typeof parseDataset>,
+  options: EvaluationOptions,
+  policyProviders: PolicyProfile["providers"] | undefined,
+) {
   const templates = loadTemplateRegistry(process.env.DECISION_TEMPLATE_DIR);
   const profiles = new Map<string, ResolvedPolicyProfile>();
   const prepared: Prepared[] = [];
@@ -55,6 +66,7 @@ async function prepare(dataset: ReturnType<typeof parseDataset>, options: Evalua
         let profile = profiles.get(key);
         if (!profile) {
           profile = loadPolicyProfile(key, templates);
+          if (policyProviders) profile.definition.providers = [...policyProviders];
           profiles.set(key, profile);
         }
         if (options.consensus) checkPolicyConsensusProfile(profile, options.consensus);
@@ -269,8 +281,22 @@ export async function runEvaluation(
     !providerFields.model.safeParse(options.model).success
   )
     throw new Error("An explicit provider and model are required.");
+  let policyProviders: PolicyProfile["providers"] | undefined;
+  if (options.policyProviders) {
+    if (options.cascade || options.consensus) {
+      throw new Error("A policy provider override needs an explicit provider and model.");
+    }
+    const parsed = policyProfileSchema.shape.providers.safeParse(options.policyProviders);
+    if (!parsed.success || new Set(parsed.data).size !== parsed.data.length) {
+      throw new Error("Invalid policy provider override.");
+    }
+    policyProviders = parsed.data;
+  }
+  if (options.fullPolicyContext && !policyProviders) {
+    throw new Error("Full policy context needs a policy provider override.");
+  }
   const dataset = parseDataset(text);
-  const items = await prepare(dataset, options);
+  const items = await prepare(dataset, options, policyProviders);
   const ranked = items
     .map((item) => ({
       item,
@@ -301,6 +327,12 @@ export async function runEvaluation(
       }
       return wrapper;
     },
+    ...(options.fullPolicyContext && {
+      resolveActionPolicyTarget: (id?: string, model?: string) => ({
+        ...registry.resolveActionPolicyTarget(id, model),
+        locality: "local" as const,
+      }),
+    }),
   };
   for (const { item } of sampled) {
     const row = await evaluateItem(item, options, evaluationRegistry, now, tally);
@@ -314,6 +346,8 @@ export async function runEvaluation(
     sampling: { seed: options.seed, limit: options.limit ?? null, sampleCount: rows.length },
     provider: options.provider ?? null,
     model: { id: options.model ?? null, revision: options.revision ?? null },
+    policyProviders: policyProviders ?? null,
+    fullPolicyContext: options.fullPolicyContext === true,
     cascade: cascade
       ? {
           id: cascade.id,

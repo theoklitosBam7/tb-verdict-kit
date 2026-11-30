@@ -183,6 +183,8 @@ The setting is opt-in, and it is not the default, because the evidence is small.
 
 To benchmark a consensus profile, run `pnpm eval --dataset <jsonl> --consensus <id@version> --seed <integer> --out-dir <directory>` without `--provider` or `--model`. Action-policy records use conservative aggregation. Other records count `disagreed` and `no_quorum` as abstained items. The report adds a `consensus` object with the number of model calls and a count of each outcome.
 
+Two flags exist only for evaluation. `--policy-providers <provider,...>` replaces the providers that the action-policy profile allows. `--full-policy-context` also treats the target as local, so a hosted provider gets the whole action and can allow. It needs `--policy-providers`. Use these flags only with synthetic datasets. The live server always applies the bundled profiles. The report records both settings in `policyProviders` and `fullPolicyContext`.
+
 ## Decision telemetry
 
 Telemetry is off by default. To turn it on, set `DECISION_TELEMETRY_FILE` to an absolute path for a regular file or a new file in the MCP server environment and restart the connection. Devices, FIFOs, and symlinks are not accepted. The server appends one JSON line to that file for each call to an inference tool: the decision tools, `decision_batch`, `decision_action_policy`, `decision_run`, `decision_cascade`, and `decision_consensus`. Local tools such as `decision_gate` and `decision_templates` record nothing.

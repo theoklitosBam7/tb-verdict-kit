@@ -11,7 +11,8 @@ const usage =
   "Usage: pnpm eval --dataset <jsonl> --provider <provider> --model <model> --seed <integer> --out-dir <directory>\n" +
   "   or: pnpm eval --dataset <jsonl> --cascade <id@version> --seed <integer> --out-dir <directory>\n" +
   "   or: pnpm eval --dataset <jsonl> --consensus <id@version> --seed <integer> --out-dir <directory>\n" +
-  "Optional: --limit <count> --revision <model revision or digest> --device <description> --warmth <cold|warm>";
+  "Optional: --limit <count> --revision <model revision or digest> --device <description> --warmth <cold|warm>\n" +
+  "Eval only: --policy-providers <provider,...> [--full-policy-context]";
 
 async function main() {
   const { values } = parseArgs({
@@ -27,6 +28,8 @@ async function main() {
       warmth: { type: "string" },
       cascade: { type: "string" },
       consensus: { type: "string" },
+      "policy-providers": { type: "string" },
+      "full-policy-context": { type: "boolean" },
       help: { type: "boolean" },
     },
   });
@@ -89,6 +92,8 @@ async function main() {
             version: Number(consensusMatch[2]),
           })
         : undefined,
+      policyProviders: values["policy-providers"]?.split(","),
+      fullPolicyContext: values["full-policy-context"],
       seed: Number(seed),
       limit: limit === undefined ? undefined : Number(limit),
       revision,
