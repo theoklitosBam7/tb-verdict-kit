@@ -54,6 +54,38 @@ void test("metrics expose denominators, unavailable probabilities, failed items 
   assert.equal(percentile([], 95), null);
 });
 
+void test("effective metrics penalize failures and abstentions across sampled items", () => {
+  const template = { id: "engineering.pr-risk", version: 1 };
+  const metrics = evaluateMetrics([
+    { kind: "action", status: "failed", expected: "block", code: "timeout" },
+    { kind: "action", status: "abstained", expected: "review", code: "skipped" },
+    { kind: "action", status: "failed", expected: "allow", code: "timeout" },
+    {
+      kind: "action",
+      status: "ok",
+      expected: "review",
+      predicted: "review",
+      classes: [],
+      latencyMs: 1,
+    },
+    {
+      kind: "score",
+      status: "ok",
+      expected: "2",
+      predicted: "0.5",
+      classes: [],
+      latencyMs: 1,
+      template,
+    },
+    { kind: "score", status: "failed", expected: "1", code: "timeout", template },
+    { kind: "score", status: "abstained", expected: "0", code: "skipped", template },
+    { kind: "score", status: "failed", expected: "5", code: "timeout" },
+  ]);
+  assert.deepEqual(metrics.effectiveAccuracy, { value: 1 / 8, numerator: 1, denominator: 8 });
+  assert.deepEqual(metrics.effectiveFalseAllow, { value: 2 / 3, numerator: 2, denominator: 3 });
+  assert.deepEqual(metrics.prRiskMae, { value: 2.5, numerator: 7.5, denominator: 3 });
+});
+
 void test("a seeded fixture run is reproducible and reports failed samples and unknown model revisions", async () => {
   const { runEvaluation } = await import("../eval/runner.js");
   const { createProviderRegistry } = await import("../src/providers/index.js");
@@ -253,6 +285,7 @@ void test("full choice distributions support multiclass Brier and top-label cali
 
 void test("a cascade benchmark counts abstentions and model calls", async () => {
   const { runEvaluation } = await import("../eval/runner.js");
+  const { DecisionError } = await import("../src/errors.js");
   const { createProviderRegistry } = await import("../src/providers/index.js");
   const { createCascadeRegistry } = await import("../src/routing/cascade.js");
   const { loadTemplateRegistry } = await import("../src/templates/registry.js");
@@ -267,6 +300,7 @@ void test("a cascade benchmark counts abstentions and model calls", async () => 
     });
   const dataset = [route("sure", "implement"), route("unsure", "explain")].join("\n");
   const margins: Record<string, number> = { sure: 0.8, unsure: 0.1 };
+  let retried = false;
   const provider: import("../src/types.js").DecisionProvider = {
     id: "ollama",
     description: "fixture",
@@ -281,6 +315,10 @@ void test("a cascade benchmark counts abstentions and model calls", async () => 
       })),
     }),
     async decide({ state, model }) {
+      if (!retried) {
+        retried = true;
+        throw new DecisionError("transport", "Retry the first stage.");
+      }
       const margin = margins[(state as { task: string }).task];
       const top = (1 + margin) / 2;
       return {
@@ -306,6 +344,7 @@ void test("a cascade benchmark counts abstentions and model calls", async () => 
     ...createProviderRegistry({
       OLLAMA_DECISION_MODEL: "small",
       OLLAMA_ALLOWED_MODELS: "small,large",
+      DECISION_RETRY_ATTEMPTS: "1",
     }),
     getProvider: () => provider,
   };
@@ -336,7 +375,7 @@ void test("a cascade benchmark counts abstentions and model calls", async () => 
   assert.deepEqual(report.cascade, {
     id: "fixture.cascade",
     version: 1,
-    modelCalls: 3,
+    modelCalls: 4,
     accepted: 1,
     abstained: 1,
   });
@@ -400,7 +439,11 @@ void test("a consensus benchmark applies conservative action aggregation", async
     },
   };
   const registry = {
-    ...createProviderRegistry({ OLLAMA_DECISION_MODEL: "a", OLLAMA_ALLOWED_MODELS: "a,b" }),
+    ...createProviderRegistry({
+      OLLAMA_DECISION_MODEL: "a",
+      OLLAMA_ALLOWED_MODELS: "a,b",
+      DECISION_RETRY_ATTEMPTS: "1",
+    }),
     getProvider: () => provider,
   };
   const consensuses = createConsensusRegistry(
@@ -433,7 +476,7 @@ void test("a consensus benchmark applies conservative action aggregation", async
   assert.deepEqual(report.consensus, {
     id: "fixture.consensus",
     version: 1,
-    modelCalls: 8,
+    modelCalls: 9,
     outcomes: {
       consensus_allow: 1,
       consensus_disagreement: 1,

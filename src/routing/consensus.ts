@@ -417,7 +417,9 @@ export async function evaluateConsensusActionPolicy(
     async ({ provider, model, revision }): Promise<ConsensusPolicyMember> => {
       const target = registry.resolveActionPolicyTarget(provider, model);
       if (revision) {
-        const status = await registry.getProvider(provider).available(request.context?.signal);
+        const status = await registry
+          .getProvider(provider)
+          .available(request.context?.signal, deadlineAt);
         const entry = status.models?.find((candidate) => candidate.name === model);
         if (entry?.status !== "ready" || !entry.revision?.toLowerCase().startsWith(revision)) {
           return { provider, model, status: "failed", reasonCode: "configuration" };

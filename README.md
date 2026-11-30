@@ -136,9 +136,9 @@ When retries or fallback are enabled, results from the cached decision tools inc
 `decision_cascade` takes `{"cascade": {"id": ..., "version": ...}, "state": ...}`. Profiles are trusted files in [`config/routing`](config/routing). A caller can choose a profile but cannot change its models or thresholds. Each profile names a template, ordered stages, and a budget:
 
 - Each stage has a provider, a model, the evaluated model revision, and a minimum margin. The margin is the gap between the two most likely answers. For a `noul` answer, it is the distance of the probability from 0.5, doubled. With several questions, the least certain answer decides.
-- A stage accepts an answer only when the margin is at least its minimum. An answer without a complete probability distribution is never accepted.
-- A stage runs only when provider readiness reports the evaluated revision. A missing or different revision gives `uncalibrated`, and that stage makes no model call. TypeSafe does not report revisions, so its stages never run.
-- `max_attempts` limits model calls. `max_non_local_attempts` limits calls to non-local targets. Retries from `DECISION_RETRY_ATTEMPTS` count as one attempt.
+- A stage accepts an answer only when the margin is at least its minimum. It does not accept an incomplete distribution or a choice below the top class.
+- A stage runs only when discovery reports the model as `ready` at the evaluated revision. Otherwise, it reports `uncalibrated` and does not call the model. TypeSafe does not report revisions, so its stages never run.
+- `max_attempts` limits stages that run. `max_non_local_attempts` limits stages that run on non-local targets. A stage and its retries use one attempt. Evaluation reports count each actual provider call, including retries, for both cascade and consensus.
 - Before the first call, every stage must pass the provider allowlist, the model allowlist, and local-only mode. All stages share one deadline.
 
 The result has `status` (`accepted` or `abstained`), `result` when accepted, and one `stages` entry per stage with `provider`, `model`, `outcome`, and `margin` when known. The outcome is `accepted`, `uncertain`, `uncalibrated`, `budget`, or an error code. Treat `abstained` as "no reliable answer", not as a decision. The cache does not apply to cascades.

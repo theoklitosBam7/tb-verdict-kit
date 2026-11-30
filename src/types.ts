@@ -88,7 +88,7 @@ export interface DecisionProvider {
   readonly description: string;
   readonly timeoutMs?: number;
   decide(request: DecisionRequest): Promise<DecisionResponse>;
-  available(signal?: AbortSignal): Promise<ProviderStatus>;
+  available(signal?: AbortSignal, deadlineAt?: number): Promise<ProviderStatus>;
 }
 
 export const MAX_BATCH_STATES = 20;

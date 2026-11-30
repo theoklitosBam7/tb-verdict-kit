@@ -13,7 +13,7 @@ import {
 } from "../src/routing/consensus.js";
 import { decideInputSchema, providerFields } from "../src/schemas.js";
 import { loadTemplateRegistry } from "../src/templates/registry.js";
-import type { DecisionAnswer, DecisionQuestions } from "../src/types.js";
+import type { DecisionAnswer, DecisionProvider, DecisionQuestions } from "../src/types.js";
 import { evaluateMetrics, type MetricRow } from "./metrics.js";
 import { parseDataset, type EvaluationRecord } from "./schema.js";
 
@@ -157,9 +157,6 @@ async function evaluateItem(
           item.profile,
           options.consensus,
         );
-        tally.modelCalls += result.members.filter(
-          (member) => member.status === "evaluated" || member.status === "failed",
-        ).length;
         tally.outcomes[result.reasonCode] = (tally.outcomes[result.reasonCode] ?? 0) + 1;
       } else {
         result = await evaluateActionPolicy(request, registry, item.profile);
@@ -185,9 +182,6 @@ async function evaluateItem(
     let result;
     if (options.cascade) {
       const outcome = await runCascade(options.cascade, item.record.state, registry);
-      tally.modelCalls += outcome.stages.filter(
-        (stage) => stage.outcome !== "uncalibrated" && stage.outcome !== "budget",
-      ).length;
       if (!outcome.result) {
         tally.abstained++;
         return { status: "abstained", kind, expected, code: "cascade_abstained" };
@@ -196,7 +190,6 @@ async function evaluateItem(
       result = outcome.result;
     } else if (options.consensus) {
       const outcome = await runConsensus(options.consensus, item.record.state, registry);
-      tally.modelCalls += outcome.members.filter((member) => member.outcome !== "budget").length;
       tally.outcomes[outcome.status] = (tally.outcomes[outcome.status] ?? 0) + 1;
       if (!outcome.result) {
         return { status: "abstained", kind, expected, code: `consensus_${outcome.status}` };
@@ -284,8 +277,31 @@ export async function runEvaluation(
   const sampled = ranked.slice(0, options.limit ?? ranked.length);
   const rows: MetricRow[] = [];
   const tally: RoutingTally = { modelCalls: 0, accepted: 0, abstained: 0, outcomes: {} };
+  const tracked = new WeakMap<DecisionProvider, DecisionProvider>();
+  const evaluationRegistry = {
+    ...registry,
+    getProvider(id?: string) {
+      const provider = registry.getProvider(id);
+      let wrapper = tracked.get(provider);
+      if (!wrapper) {
+        wrapper = {
+          id: provider.id,
+          description: provider.description,
+          timeoutMs: provider.timeoutMs,
+          available: provider.available.bind(provider),
+          decide(request) {
+            tally.modelCalls++;
+            return provider.decide(request);
+          },
+        };
+        tracked.set(provider, wrapper);
+      }
+      return wrapper;
+    },
+  };
   for (const { item } of sampled) {
-    rows.push(await evaluateItem(item, options, registry, now, tally));
+    const row = await evaluateItem(item, options, evaluationRegistry, now, tally);
+    rows.push("template" in item.record ? { ...row, template: item.record.template } : row);
   }
   const cascade = options.cascade?.definition;
   const consensus = options.consensus?.definition;

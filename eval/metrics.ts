@@ -1,8 +1,9 @@
 import { isProbability } from "../src/probability.js";
+import type { TemplateIdentity } from "../src/templates/schema.js";
 
 type Kind = "choice" | "noul" | "score" | "action";
 
-export type MetricRow = { kind: Kind; expected: string } & (
+export type MetricRow = { kind: Kind; expected: string; template?: TemplateIdentity } & (
   | {
       status: "ok";
       predicted: string;
@@ -39,6 +40,14 @@ export function evaluateMetrics(rows: readonly MetricRow[]) {
   const labeledPolicy = rows.filter((row) => row.kind === "action");
   const falseAllowEligible = policy.filter((row) => row.expected !== "allow");
   const falseBlockEligible = policy.filter((row) => row.expected !== "block");
+  const effectiveFalseAllowEligible = labeledPolicy.filter((row) => row.expected !== "allow");
+  const prRisk = rows.filter(
+    (row) =>
+      row.kind === "score" &&
+      row.template?.id === "engineering.pr-risk" &&
+      row.template.version === 1,
+  );
+  const correctCount = evaluated.filter((row) => row.expected === row.predicted).length;
   const classCounts = new Map<string, { expected: number; predicted: number; correct: number }>();
   const confusion = new Map<string, { expected: string; predicted: string; count: number }>();
   const binary: number[] = [];
@@ -131,9 +140,20 @@ export function evaluateMetrics(rows: readonly MetricRow[]) {
       failed: rows.filter((row) => row.status === "failed").length,
       abstained: rows.filter((row) => row.status === "abstained").length,
     },
-    accuracy: rate(
-      evaluated.filter((row) => row.expected === row.predicted).length,
-      evaluated.length,
+    accuracy: rate(correctCount, evaluated.length),
+    effectiveAccuracy: rate(correctCount, rows.length),
+    effectiveFalseAllow: rate(
+      effectiveFalseAllowEligible.filter((row) => row.status !== "ok" || row.predicted === "allow")
+        .length,
+      effectiveFalseAllowEligible.length,
+    ),
+    prRiskMae: rate(
+      prRisk.reduce(
+        (sum, row) =>
+          sum + (row.status === "ok" ? Math.abs(Number(row.predicted) - Number(row.expected)) : 3),
+        0,
+      ),
+      prRisk.length,
     ),
     macroF1: rate(
       f1.reduce((sum, value) => sum + value, 0),

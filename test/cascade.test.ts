@@ -98,6 +98,34 @@ void test("a calibrated confident first answer is accepted without further calls
   assert.doesNotMatch(JSON.stringify(outcome.stages), /private task text/);
 });
 
+void test("a matching digest does not let an unsupported stage run", async (t) => {
+  const { calls, run } = setup(
+    t,
+    { "ollama:small": [choice(0.9)] },
+    {
+      models: [
+        {
+          name: "small",
+          default: true,
+          status: "unsupported",
+          locality: "local",
+          revision: smallRevision,
+        },
+      ],
+    },
+  );
+  assert.equal((await run()).status, "abstained");
+  assert.deepEqual(calls, []);
+});
+
+void test("a choice below the top class cannot be accepted", async (t) => {
+  const { run } = setup(t, {
+    "ollama:small": [{ ...choice(0.9), type: "choice", choice: "explain" }],
+    "ollama:large": [choice(0.6)],
+  });
+  assert.equal((await run()).result?.model, "large");
+});
+
 void test("an uncertain answer escalates and the final stage applies its own threshold", async (t) => {
   const { calls, run } = setup(t, {
     "ollama:small": [choice(0.2), choice(0.2)],

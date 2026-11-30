@@ -83,7 +83,10 @@ export async function routeDecision(
     if (index > 0) {
       const stopped = decisionStopError({ signal, deadlineAt });
       if (stopped) throw stopped;
-      if (!(await canServe(provider, target.model, signal))) continue;
+      const available = await canServe(provider, target.model, signal, deadlineAt);
+      const stoppedAfterProbe = decisionStopError({ signal, deadlineAt });
+      if (stoppedAfterProbe) throw stoppedAfterProbe;
+      if (!available) continue;
     }
     // A retry to a hosted or unverified target can be billed again, so it needs an opt-in.
     const retries =

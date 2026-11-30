@@ -142,7 +142,11 @@ export function loadCascadeRegistry(templates: TemplateRegistry): CascadeRegistr
   return createCascadeRegistry(definitions, templates);
 }
 
-function distributionMargin(probabilities: JsonValue | undefined, labels: string[]) {
+function distributionMargin(
+  probabilities: JsonValue | undefined,
+  labels: string[],
+  choice?: string,
+) {
   if (typeof probabilities !== "object" || probabilities === null || Array.isArray(probabilities)) {
     return undefined;
   }
@@ -153,6 +157,9 @@ function distributionMargin(probabilities: JsonValue | undefined, labels: string
     values.push(value);
   }
   values.sort((left, right) => right - left);
+  if (choice !== undefined && (!labels.includes(choice) || probabilities[choice] !== values[0])) {
+    return undefined;
+  }
   return values[0] - values[1];
 }
 
@@ -168,7 +175,11 @@ function answerMargin(question: DecisionQuestion, answer: DecisionAnswer | undef
       : question.type === "score"
         ? question.criteria.map((_, level) => String(level))
         : [];
-  return distributionMargin(answer.probabilities, labels);
+  return distributionMargin(
+    answer.probabilities,
+    labels,
+    answer.type === "choice" ? answer.choice : undefined,
+  );
 }
 
 function responseMargin(questions: DecisionQuestions, response: DecisionResponse) {
@@ -188,11 +199,12 @@ async function revisionMatches(
   model: string,
   revision: string,
   signal?: AbortSignal,
+  deadlineAt?: number,
 ) {
   try {
-    const status = await provider.available(signal);
+    const status = await provider.available(signal, deadlineAt);
     const entry = status.models?.find((candidate) => candidate.name === model);
-    return entry?.revision?.toLowerCase().startsWith(revision) === true;
+    return entry?.status === "ready" && entry.revision?.toLowerCase().startsWith(revision) === true;
   } catch {
     return false;
   }
@@ -242,7 +254,17 @@ export async function runCascade(
       continue;
     }
     const provider = registry.getProvider(stage.provider);
-    if (!(await revisionMatches(provider, stage.model, stage.revision, signal))) {
+    const matches = await revisionMatches(
+      provider,
+      stage.model,
+      stage.revision,
+      signal,
+      deadlineAt,
+    );
+    const stoppedAfterProbe = decisionStopError({ signal, deadlineAt });
+    if (stoppedAfterProbe?.code === "cancelled") throw stoppedAfterProbe;
+    if (stoppedAfterProbe) break;
+    if (!matches) {
       stages.push({ ...target, outcome: "uncalibrated" });
       continue;
     }

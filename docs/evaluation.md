@@ -86,7 +86,7 @@ No run had a failed item or an abstained item. The action-policy development rep
 
 ### Decision tasks
 
-Effective accuracy is correct items divided by all items. For PR risk, the table shows mean absolute error (MAE) and, in parentheses, the number of scores that round to the label. For security sensitivity, the parentheses show the Brier score.
+New reports include `effectiveAccuracy` (correct items divided by all samples) and `effectiveFalseAllow` (allows, failures, and abstentions divided by all non-allow action labels). `prRiskMae` is the mean absolute error for `engineering.pr-risk@1`, with an error of 3 for each failure or abstention. The existing evaluated-only fields are unchanged. The PR-risk table also shows the number of scores that round to the label in parentheses. For security sensitivity, the parentheses show the Brier score.
 
 Development splits:
 

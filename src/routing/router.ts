@@ -25,9 +25,14 @@ export function planTargets(
 }
 
 // A fallback target is skipped when discovery shows that it cannot answer.
-export async function canServe(provider: DecisionProvider, model: string, signal?: AbortSignal) {
+export async function canServe(
+  provider: DecisionProvider,
+  model: string,
+  signal?: AbortSignal,
+  deadlineAt?: number,
+) {
   try {
-    const status = await provider.available(signal);
+    const status = await provider.available(signal, deadlineAt);
     if (!status.ok) return false;
     const entry = status.models?.find((candidate) => candidate.name === model);
     return entry === undefined || entry.status === "ready" || entry.status === "unknown";

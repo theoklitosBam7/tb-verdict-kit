@@ -1,4 +1,7 @@
+import { addAbortListener } from "node:events";
+import { decisionStopError } from "../concurrency.js";
 import type { ModelConfig } from "../config.js";
+import { DecisionError } from "../errors.js";
 import { DecisionProviderError } from "../http.js";
 import type { ModelReadiness, ProviderReadiness, ProviderStatus } from "../types.js";
 
@@ -15,7 +18,10 @@ export const QUESTION_TYPES: NonNullable<ProviderStatus["questionTypes"]> = [
 export function cachedProbe(probe: () => Promise<ProviderStatus>) {
   let cached: { status: ProviderStatus; expiresAt: number } | undefined;
   let inflight: Promise<ProviderStatus> | undefined;
-  return () => {
+  return async (signal?: AbortSignal, deadlineAt?: number) => {
+    const context = { signal, deadlineAt };
+    const stopped = decisionStopError(context);
+    if (stopped) throw stopped;
     if (cached && Date.now() < cached.expiresAt) return Promise.resolve(cached.status);
     inflight ??= probe()
       .then((status) => {
@@ -25,7 +31,31 @@ export function cachedProbe(probe: () => Promise<ProviderStatus>) {
       .finally(() => {
         inflight = undefined;
       });
-    return inflight;
+    if (!signal && deadlineAt === undefined) return inflight;
+    let listener: ReturnType<typeof addAbortListener> | undefined;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    const stop = new Promise<never>((_resolve, reject) => {
+      listener =
+        signal &&
+        addAbortListener(signal, () =>
+          reject(new DecisionError("cancelled", "Decision request was cancelled.")),
+        );
+      if (deadlineAt !== undefined && Number.isFinite(deadlineAt)) {
+        timer = setTimeout(
+          () => reject(new DecisionError("timeout", "Decision request timed out.")),
+          Math.max(1, Math.ceil(deadlineAt - performance.now())),
+        );
+      }
+    });
+    try {
+      const status = await Promise.race([inflight, stop]);
+      const stopped = decisionStopError(context);
+      if (stopped) throw stopped;
+      return status;
+    } finally {
+      clearTimeout(timer);
+      listener?.[Symbol.dispose]();
+    }
   };
 }
 

@@ -132,6 +132,36 @@ void test("a stalled discovery probe times out and repeated probes reuse a recen
   assert.equal(fetch.mock.callCount(), 2);
 });
 
+void test("callers can stop waiting without cancelling a shared discovery probe", async (t) => {
+  t.mock.timers.enable({ apis: ["setTimeout"] });
+  t.mock.method(performance, "now", () => 100);
+  let resolve!: (response: Response) => void;
+  const promise = new Promise<Response>((done) => {
+    resolve = done;
+  });
+  const fetch = mockFetch(t, () => promise);
+  const controller = new AbortController();
+  const provider = ollama();
+  const kept = provider.available();
+  const cancelled = assert.rejects(provider.available(controller.signal), { code: "cancelled" });
+  const expired = assert.rejects(provider.available(undefined, performance.now() + 50), {
+    code: "timeout",
+  });
+  controller.abort();
+  t.mock.timers.tick(50);
+  assert.equal(
+    await Promise.race([
+      Promise.all([cancelled, expired]).then(() => "stopped"),
+      new Promise((done) => setImmediate(() => done("still waiting"))),
+    ]),
+    "stopped",
+  );
+  assert.equal(fetch.mock.callCount(), 1);
+  assert.equal(fetch.mock.calls[0].arguments[1]?.signal?.aborted, false);
+  resolve(Response.json(tags([{ name: "tev1:0.8b", capabilities: ["decision"] }])));
+  assert.equal((await kept).readiness, "ready");
+});
+
 void test("discovery keeps denied providers inactive without probing them", async (t) => {
   const fetch = mockFetch(t, async () => Response.json({ models: [{ name: "jev-latest" }] }));
   const registry = createProviderRegistry({
