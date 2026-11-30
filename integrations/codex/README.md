@@ -19,8 +19,8 @@ Run from this repository, replacing the path with an absolute path if needed:
 codex mcp add decision-models \
   --env DECISION_PROVIDER=ollama \
   --env OLLAMA_BASE_URL=http://127.0.0.1:11434 \
-  --env OLLAMA_DECISION_MODEL=nimble \
-  --env OLLAMA_ALLOWED_MODELS=nimble \
+  --env OLLAMA_DECISION_MODEL=d3:4b \
+  --env OLLAMA_ALLOWED_MODELS=d3:4b \
   -- node "$PWD/dist/index.js"
 
 codex mcp list

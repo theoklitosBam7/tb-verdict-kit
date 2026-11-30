@@ -16,8 +16,8 @@ Configure the provider in the environment where Pi starts, for example:
 ```bash
 export DECISION_PROVIDER=ollama
 export OLLAMA_BASE_URL=http://127.0.0.1:11434
-export OLLAMA_DECISION_MODEL=nimble
-export OLLAMA_ALLOWED_MODELS=nimble
+export OLLAMA_DECISION_MODEL=d3:4b
+export OLLAMA_ALLOWED_MODELS=d3:4b
 ```
 
 List the selected local model in `OLLAMA_ALLOWED_MODELS` so action policy can send it full tool input.

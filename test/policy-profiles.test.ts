@@ -75,7 +75,7 @@ void test("the default review threshold stays inclusive and strict scope cannot 
     },
   };
   const registry = {
-    ...createProviderRegistry({ OLLAMA_ALLOWED_MODELS: "nimble" }),
+    ...createProviderRegistry({ OLLAMA_ALLOWED_MODELS: "d3:4b" }),
     getProvider: () => provider,
   };
   const request = { toolName: "Write", toolInput: { path: ".env" } };

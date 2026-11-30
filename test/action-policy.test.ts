@@ -11,7 +11,7 @@ import { createProviderRegistry } from "../src/providers/index.js";
 import type { DecisionRequest, DecisionResponse } from "../src/types.js";
 
 function localRegistry(decide: (request: DecisionRequest) => Promise<DecisionResponse>) {
-  const registry = createProviderRegistry({ OLLAMA_ALLOWED_MODELS: "nimble" });
+  const registry = createProviderRegistry({ OLLAMA_ALLOWED_MODELS: "d3:4b" });
   return {
     ...registry,
     getProvider: () => ({

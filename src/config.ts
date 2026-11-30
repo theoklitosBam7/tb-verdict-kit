@@ -134,7 +134,7 @@ function readOllama(env: NodeJS.ProcessEnv, localOnly: boolean): OllamaConfig {
     baseUrl: url.href.replace(/\/+$/, ""),
     loopback,
     localOnly,
-    defaultModel: validateModelName(env.OLLAMA_DECISION_MODEL ?? "nimble", "OLLAMA_DECISION_MODEL"),
+    defaultModel: validateModelName(env.OLLAMA_DECISION_MODEL ?? "d3:4b", "OLLAMA_DECISION_MODEL"),
     allowedModels:
       env.OLLAMA_ALLOWED_MODELS === undefined ? undefined : parseList(env.OLLAMA_ALLOWED_MODELS),
     timeoutMs: parseTimeout(env.OLLAMA_TIMEOUT_MS, 120_000, "OLLAMA_TIMEOUT_MS"),

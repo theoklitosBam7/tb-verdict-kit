@@ -65,11 +65,11 @@ void test("a registry keeps its startup defaults after the source environment ch
   const result = await decide(request, registry);
 
   assert.equal(registry.defaultProvider, "ollama");
-  assert.equal(result.model, "nimble");
+  assert.equal(result.model, "d3:4b");
   const [url, options] = send.mock.calls[0].arguments;
   const outbound = new Request(url, options);
   assert.equal(outbound.url, "http://127.0.0.1:11434/v1/systemone");
-  assert.deepEqual(await outbound.json(), { ...request, model: "nimble", keep_alive: "10m" });
+  assert.deepEqual(await outbound.json(), { ...request, model: "d3:4b", keep_alive: "10m" });
 });
 
 void test("a model allowlist rejects unapproved overrides and defaults for each provider", async (t) => {
@@ -124,7 +124,7 @@ void test("local-only mode denies unapproved execution and skips non-local Ollam
     DECISION_LOCAL_ONLY: "true",
     DECISION_ALLOWED_PROVIDERS: "ollama,typesafe",
     OLLAMA_BASE_URL: "https://ollama.example.invalid",
-    OLLAMA_ALLOWED_MODELS: "nimble",
+    OLLAMA_ALLOWED_MODELS: "d3:4b",
     TYPESAFE_API_KEY: "fixture-key",
   });
   const withoutAllowlist = createProviderRegistry({ DECISION_LOCAL_ONLY: "true" });

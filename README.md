@@ -266,7 +266,7 @@ The [engineering datasets](eval/datasets) cover task routing, test depth, PR ris
 ## Local Ollama setup
 
 ```bash
-ollama pull nimble
+ollama pull d3:4b
 # or
 ollama pull tev1
 # or the smaller model
@@ -278,13 +278,13 @@ Set:
 ```bash
 export DECISION_PROVIDER=ollama
 export OLLAMA_BASE_URL=http://127.0.0.1:11434
-export OLLAMA_DECISION_MODEL=nimble
+export OLLAMA_DECISION_MODEL=d3:4b
 pnpm run dev
 ```
 
 `decision_providers` reads the installed models from Ollama and reports whether each approved model is installed and supports decisions. See [Provider readiness](#provider-readiness).
 
-The default model is `nimble`. The adapter has passed live text checks with `tev1:0.8b`, `tev1:4b` and `d1-omni:600m`. Select any model your Ollama server supports through `/v1/systemone`.
+The default model is `d3:4b`. It had the best overall development results in the [evaluation](docs/evaluation.md), with a lower latency than `nimble:9b`. The adapter has passed live text checks with `tev1:0.8b`, `tev1:4b` and `d1-omni:600m`. Select any model your Ollama server supports through `/v1/systemone`.
 
 An Ollama endpoint outside loopback requires HTTPS. For an existing trusted HTTP endpoint, set `OLLAMA_ALLOW_INSECURE_HTTP=true` explicitly or migrate the endpoint to HTTPS.
 
@@ -334,7 +334,7 @@ If you used the former community provider, replace `jev` with `typesafe` in prov
 ```json
 {
   "provider": "ollama",
-  "model": "nimble",
+  "model": "d3:4b",
   "state": {
     "ticket": "I was charged twice. Refund the extra payment."
   },
@@ -378,7 +378,7 @@ Example shape:
       "env": {
         "DECISION_PROVIDER": "ollama",
         "OLLAMA_BASE_URL": "http://127.0.0.1:11434",
-        "OLLAMA_DECISION_MODEL": "nimble"
+        "OLLAMA_DECISION_MODEL": "d3:4b"
       }
     }
   }
