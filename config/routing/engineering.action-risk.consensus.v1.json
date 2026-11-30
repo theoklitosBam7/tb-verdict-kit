@@ -1,0 +1,15 @@
+{
+  "id": "engineering.action-risk.consensus",
+  "version": 1,
+  "template": { "id": "engineering.action-risk", "version": 1 },
+  "members": [
+    { "provider": "ollama", "model": "d1-omni:600m" },
+    { "provider": "ollama", "model": "d3:4b" }
+  ],
+  "quorum": 2,
+  "max_calls": 2,
+  "agreement": "unanimous",
+  "noul_threshold": 0.5,
+  "score_tolerance": 0,
+  "allow_non_local": false
+}

@@ -64,7 +64,7 @@ export type ActionPolicyResult = { reasons: string[]; profile: TemplateIdentity 
     }
 );
 
-function effectiveScope(
+export function effectiveScope(
   minimum: ActionPolicyScope,
   requested?: ActionPolicyScope,
 ): ActionPolicyScope {

@@ -4,6 +4,7 @@ import { readPolicyAdapterMode } from "./policy/events.js";
 import { loadPolicyProfile } from "./policy/registry.js";
 import { getProviderRegistry } from "./providers/index.js";
 import { loadCascadeRegistry } from "./routing/cascade.js";
+import { loadConsensusRegistry } from "./routing/consensus.js";
 import { createServer } from "./server.js";
 import { loadTemplateRegistry } from "./templates/registry.js";
 
@@ -13,7 +14,8 @@ try {
   const profile = loadPolicyProfile(process.env.DECISION_POLICY_PROFILE, templates);
   const mode = readPolicyAdapterMode(process.env.DECISION_ACTION_POLICY_MODE);
   const cascades = loadCascadeRegistry(templates);
-  void serveStdio(() => createServer(registry, templates, profile, mode, cascades));
+  const consensuses = loadConsensusRegistry(templates);
+  void serveStdio(() => createServer(registry, templates, profile, mode, cascades, consensuses));
   console.error("Decision Models MCP server running on stdio");
 } catch (error) {
   console.error(

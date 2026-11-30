@@ -13,6 +13,13 @@ import {
   runCascade,
   type CascadeRegistry,
 } from "./routing/cascade.js";
+import {
+  consensusInputSchema,
+  consensusOutputSchema,
+  loadConsensusRegistry,
+  runConsensus,
+  type ConsensusRegistry,
+} from "./routing/consensus.js";
 import { batchDecide, gate } from "./decision.js";
 import { readPolicyAdapterMode } from "./policy/events.js";
 import { loadPolicyProfile } from "./policy/registry.js";
@@ -61,6 +68,7 @@ export function createServer(
   profile = loadPolicyProfile(process.env.DECISION_POLICY_PROFILE, templates),
   mode = readPolicyAdapterMode(process.env.DECISION_ACTION_POLICY_MODE),
   cascades: CascadeRegistry = loadCascadeRegistry(templates),
+  consensuses: ConsensusRegistry = loadConsensusRegistry(templates),
 ): McpServer {
   // One cache per server instance keeps cached results inside one client connection.
   const cache = createDecisionCache(registry.cache);
@@ -396,6 +404,32 @@ export function createServer(
           signal: ctx.mcpReq.signal,
         });
         return ok({ cascade, template, ...outcome });
+      } catch (error) {
+        return fail(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "decision_consensus",
+    {
+      description:
+        "Run a trusted consensus profile: several approved models answer the same template, and the result is returned only when every answering member agrees. Returns agreed with a result, disagreed, or no_quorum, with each member's outcome. Treat disagreement as a signal for review.",
+      inputSchema: consensusInputSchema,
+      outputSchema: consensusOutputSchema,
+      annotations: inferenceAnnotations,
+    },
+    async ({ consensus, state }, ctx) => {
+      try {
+        const resolved = consensuses.get(consensus);
+        const { template } = resolved.definition;
+        if (!(await templates.validateState(template, state))) {
+          throw new DecisionError("invalid_request", invalidState);
+        }
+        const outcome = await runConsensus(resolved, state as JsonValue, registry, {
+          signal: ctx.mcpReq.signal,
+        });
+        return ok({ consensus, template, ...outcome });
       } catch (error) {
         return fail(error);
       }

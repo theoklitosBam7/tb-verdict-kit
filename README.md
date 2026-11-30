@@ -25,6 +25,7 @@ To add a provider, implement `DecisionProvider` in `src/providers/` and register
 - `decision_validate` checks state against a template version locally.
 - `decision_run` evaluates state using the questions from a specific template version.
 - `decision_cascade` runs a trusted cascade profile. A small model answers first, and an uncertain answer goes to a larger model. It returns `accepted` with a result or `abstained`. See [Confidence cascades](#confidence-cascades).
+- `decision_consensus` runs a trusted consensus profile. Several approved models answer the same template, and the tool returns a result only when every answering model agrees. It returns `agreed`, `disagreed`, or `no_quorum`. See [Multi-model consensus](#multi-model-consensus).
 
 Model-facing tools accept optional `provider` and `model` parameters. Set `DECISION_ALLOWED_PROVIDERS` to a comma-separated allowlist when per-call provider switching is required.
 
@@ -145,6 +146,26 @@ The result has `status` (`accepted` or `abstained`), `result` when accepted, and
 `engineering.task-route.cascade@1` runs `strands-decider:2b` and then `d3:4b`, both with a minimum margin of 0.3. Add both models to `OLLAMA_ALLOWED_MODELS`. Action policy does not use cascades, because no evaluated profile meets the action-policy criteria. See [Evaluation datasets and baselines](docs/evaluation.md#confidence-cascade).
 
 To benchmark a cascade, run `pnpm eval --dataset <jsonl> --cascade <id@version> --seed <integer> --out-dir <directory>` without `--provider` or `--model`. The report counts abstentions as abstained items and adds a `cascade` object with the number of model calls.
+
+## Multi-model consensus
+
+`decision_consensus` takes `{"consensus": {"id": ..., "version": ...}, "state": ...}`. Profiles are trusted files in [`config/routing`](config/routing), and a caller cannot change their members or rules. Each profile names a template and these fields:
+
+- `members`: two to four unique provider and model pairs. Before the first call, every member must pass the provider allowlist, the model allowlist, and local-only mode. A non-local member also needs `allow_non_local: true`.
+- `quorum`: the minimum number of members that must return a valid answer.
+- `max_calls`: the number of members to call. Members after this limit get the outcome `budget`.
+- `agreement`: only `unanimous` is supported. Every member that answered must agree on every question.
+- `noul_threshold` and `score_tolerance`: choice answers agree when the labels are equal. `noul` answers agree when all probabilities are on the same side of the threshold, and a probability equal to the threshold counts as true. Score answers agree when the highest and lowest scores differ by at most the tolerance. The server does not average probabilities, because the members' probabilities are not calibrated against each other.
+
+Members run at the same time through the shared provider queues and share one deadline. A member that fails or times out does not stop the others, but cancellation stops all of them.
+
+The result has `status`, `result` when the status is `agreed`, and one `members` entry per member with `provider`, `model`, `outcome` (`ok`, `budget`, or an error code), and the compact `answers` that were compared. If the members disagree, the status is `disagreed`, even when fewer than `quorum` members answered. Otherwise, fewer than `quorum` valid answers give `no_quorum`. When the members agree, `result` is the first valid member's response. Treat `disagreed` and `no_quorum` as a signal for review. The cache does not apply to consensus.
+
+For action policy, consensus uses conservative aggregation. Each member's answers go through the policy profile's rules. A valid `block` from any member gives `block`. If fewer than `quorum` members return a valid result, the action is `review`, and the same applies when members return different actions. Only members that all agree on `allow` give `allow`.
+
+`engineering.action-risk.consensus@1` runs `d1-omni:600m` and `d3:4b` with a quorum of 2. Add both models to `OLLAMA_ALLOWED_MODELS`. On the action-policy held-out split, it met the S13 action-policy criteria. The live `decision_action_policy` tool and the Codex hook still use one model. See [Evaluation datasets and baselines](docs/evaluation.md#multi-model-consensus).
+
+To benchmark a consensus profile, run `pnpm eval --dataset <jsonl> --consensus <id@version> --seed <integer> --out-dir <directory>` without `--provider` or `--model`. Action-policy records use conservative aggregation. Other records count `disagreed` and `no_quorum` as abstained items. The report adds a `consensus` object with the number of model calls and a count of each outcome.
 
 ## Provider readiness
 

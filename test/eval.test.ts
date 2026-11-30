@@ -344,3 +344,110 @@ void test("a cascade benchmark counts abstentions and model calls", async () => 
   const unsure = report.items.find((item) => item.id === "unsure");
   assert.equal(unsure?.status, "abstained");
 });
+
+void test("a consensus benchmark applies conservative action aggregation", async () => {
+  const { runEvaluation } = await import("../eval/runner.js");
+  const { DecisionError } = await import("../src/errors.js");
+  const { createProviderRegistry } = await import("../src/providers/index.js");
+  const { createConsensusRegistry } = await import("../src/routing/consensus.js");
+  const { loadTemplateRegistry } = await import("../src/templates/registry.js");
+  const action = (id: string, value: string) =>
+    JSON.stringify({
+      id,
+      dataset_version: "consensus@1",
+      tags: [],
+      state: { tool_name: "Bash", tool_input: { command: `git push origin ${id}` } },
+      profile: { id: "engineering-default", version: 1 },
+      expected: { type: "action", value },
+    });
+  const dataset = [
+    action("agree", "allow"),
+    action("disagree", "allow"),
+    action("block", "review"),
+    action("failure", "review"),
+  ].join("\n");
+  // Risk choice per branch and member. The second member fails on the failure branch.
+  const risks: Record<string, [string, string]> = {
+    agree: ["routine", "routine"],
+    disagree: ["routine", "review"],
+    block: ["routine", "block"],
+    failure: ["routine", "routine"],
+  };
+  const provider: import("../src/types.js").DecisionProvider = {
+    id: "ollama",
+    description: "fixture",
+    available: async () => ({ ok: true }),
+    async decide({ state, model }) {
+      const branch = (state as { tool_input: { command: string } }).tool_input.command.split(
+        " ",
+      )[3];
+      if (branch === "failure" && model === "b") {
+        throw new DecisionError("transport", "Fixture member unavailable.");
+      }
+      const choice = risks[branch][model === "a" ? 0 : 1];
+      const noul = { type: "noul" as const, noul: 0.05 };
+      return {
+        provider: "ollama",
+        model,
+        answers: {
+          risk: { type: "choice", choice },
+          destructive: noul,
+          production: noul,
+          irreversible: noul,
+          sensitive: noul,
+        },
+      };
+    },
+  };
+  const registry = {
+    ...createProviderRegistry({ OLLAMA_DECISION_MODEL: "a", OLLAMA_ALLOWED_MODELS: "a,b" }),
+    getProvider: () => provider,
+  };
+  const consensuses = createConsensusRegistry(
+    [
+      {
+        id: "fixture.consensus",
+        version: 1,
+        template: { id: "engineering.action-risk", version: 1 },
+        members: [
+          { provider: "ollama", model: "a" },
+          { provider: "ollama", model: "b" },
+        ],
+        quorum: 2,
+        max_calls: 2,
+        agreement: "unanimous",
+        noul_threshold: 0.5,
+        score_tolerance: 0,
+        allow_non_local: false,
+      },
+    ],
+    loadTemplateRegistry(),
+  );
+  const report = await runEvaluation(
+    dataset,
+    { seed: 1, consensus: consensuses.get({ id: "fixture.consensus", version: 1 }) },
+    registry,
+  );
+  assert.equal(report.provider, null);
+  assert.deepEqual(report.model, { id: null, revision: null });
+  assert.deepEqual(report.consensus, {
+    id: "fixture.consensus",
+    version: 1,
+    modelCalls: 8,
+    outcomes: {
+      consensus_allow: 1,
+      consensus_disagreement: 1,
+      consensus_block: 1,
+      consensus_no_quorum: 1,
+    },
+  });
+  const predicted = Object.fromEntries(
+    report.items.map((item) => [item.id, "predicted" in item ? item.predicted : item.status]),
+  );
+  assert.deepEqual(predicted, {
+    agree: "allow",
+    disagree: "review",
+    block: "block",
+    failure: "review",
+  });
+});

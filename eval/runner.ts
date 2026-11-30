@@ -6,6 +6,11 @@ import { loadPolicyProfile, type ResolvedPolicyProfile } from "../src/policy/reg
 import { isProbability } from "../src/probability.js";
 import type { ProviderRegistry } from "../src/providers/index.js";
 import { runCascade, type ResolvedCascade } from "../src/routing/cascade.js";
+import {
+  evaluateConsensusActionPolicy,
+  runConsensus,
+  type ResolvedConsensus,
+} from "../src/routing/consensus.js";
 import { decideInputSchema, providerFields } from "../src/schemas.js";
 import { loadTemplateRegistry } from "../src/templates/registry.js";
 import type { DecisionAnswer, DecisionQuestions } from "../src/types.js";
@@ -13,10 +18,12 @@ import { evaluateMetrics, type MetricRow } from "./metrics.js";
 import { parseDataset, type EvaluationRecord } from "./schema.js";
 
 export type EvaluationOptions = {
-  // A cascade chooses its own providers and models, so it replaces provider and model.
+  // A cascade or consensus profile chooses its own providers and models, so it replaces
+  // provider and model.
   provider?: string;
   model?: string;
   cascade?: ResolvedCascade;
+  consensus?: ResolvedConsensus;
   seed: number;
   limit?: number;
   revision?: string;
@@ -52,16 +59,16 @@ async function prepare(dataset: ReturnType<typeof parseDataset>, options: Evalua
         continue;
       }
 
-      const cascadeTemplate = options.cascade?.definition.template;
+      const routedTemplate = (options.cascade ?? options.consensus)?.definition.template;
       if (
-        cascadeTemplate &&
+        routedTemplate &&
         !(
           "template" in record &&
-          record.template.id === cascadeTemplate.id &&
-          record.template.version === cascadeTemplate.version
+          record.template.id === routedTemplate.id &&
+          record.template.version === routedTemplate.version
         )
       ) {
-        throw new Error("Cascade benchmarks need records for the cascade template.");
+        throw new Error("Routed benchmarks need records for the profile's template.");
       }
       if ("template" in record && !(await templates.validateState(record.template, record.state))) {
         throw new Error("Template state mismatch.");
@@ -116,14 +123,19 @@ function choiceProbabilities(answer: DecisionAnswer) {
   return Object.fromEntries(distribution);
 }
 
-type CascadeTally = { modelCalls: number; accepted: number; abstained: number };
+type RoutingTally = {
+  modelCalls: number;
+  accepted: number;
+  abstained: number;
+  outcomes: Record<string, number>;
+};
 
 async function evaluateItem(
   item: Prepared,
   options: EvaluationOptions,
   registry: ProviderRegistry,
   now: () => number,
-  tally: CascadeTally,
+  tally: RoutingTally,
 ): Promise<MetricRow> {
   const kind = item.record.expected.type;
   const expected = String(item.record.expected.value);
@@ -131,16 +143,27 @@ async function evaluateItem(
   try {
     if (item.kind === "action") {
       const { tool_name, tool_input } = item.record.state;
-      const result = await evaluateActionPolicy(
-        {
-          toolName: tool_name,
-          toolInput: tool_input,
-          provider: options.provider,
-          model: options.model,
-        },
-        registry,
-        item.profile,
-      );
+      const request = {
+        toolName: tool_name,
+        toolInput: tool_input,
+        provider: options.provider,
+        model: options.model,
+      };
+      let result;
+      if (options.consensus) {
+        result = await evaluateConsensusActionPolicy(
+          request,
+          registry,
+          item.profile,
+          options.consensus,
+        );
+        tally.modelCalls += result.members.filter(
+          (member) => member.status === "evaluated" || member.status === "failed",
+        ).length;
+        tally.outcomes[result.reasonCode] = (tally.outcomes[result.reasonCode] ?? 0) + 1;
+      } else {
+        result = await evaluateActionPolicy(request, registry, item.profile);
+      }
       if (result.status !== "evaluated") {
         return {
           kind,
@@ -170,6 +193,14 @@ async function evaluateItem(
         return { status: "abstained", kind, expected, code: "cascade_abstained" };
       }
       tally.accepted++;
+      result = outcome.result;
+    } else if (options.consensus) {
+      const outcome = await runConsensus(options.consensus, item.record.state, registry);
+      tally.modelCalls += outcome.members.filter((member) => member.outcome !== "budget").length;
+      tally.outcomes[outcome.status] = (tally.outcomes[outcome.status] ?? 0) + 1;
+      if (!outcome.result) {
+        return { status: "abstained", kind, expected, code: `consensus_${outcome.status}` };
+      }
       result = outcome.result;
     } else {
       result = await decide(
@@ -228,9 +259,12 @@ export async function runEvaluation(
   if (options.limit !== undefined && (!Number.isSafeInteger(options.limit) || options.limit < 1)) {
     throw new Error("Invalid evaluation limit.");
   }
-  if (options.cascade) {
+  if (options.cascade && options.consensus) {
+    throw new Error("Select a cascade or a consensus profile, not both.");
+  }
+  if (options.cascade || options.consensus) {
     if (options.provider !== undefined || options.model !== undefined) {
-      throw new Error("A cascade benchmark takes no provider or model.");
+      throw new Error("A cascade or consensus benchmark takes no provider or model.");
     }
   } else if (
     !options.provider ||
@@ -249,18 +283,35 @@ export async function runEvaluation(
     .sort((a, b) => a.rank.localeCompare(b.rank));
   const sampled = ranked.slice(0, options.limit ?? ranked.length);
   const rows: MetricRow[] = [];
-  const tally: CascadeTally = { modelCalls: 0, accepted: 0, abstained: 0 };
+  const tally: RoutingTally = { modelCalls: 0, accepted: 0, abstained: 0, outcomes: {} };
   for (const { item } of sampled) {
     rows.push(await evaluateItem(item, options, registry, now, tally));
   }
   const cascade = options.cascade?.definition;
+  const consensus = options.consensus?.definition;
   return {
     reportVersion: 1,
     dataset: { version: dataset.version, sha256: digest(text), records: items.length },
     sampling: { seed: options.seed, limit: options.limit ?? null, sampleCount: rows.length },
     provider: options.provider ?? null,
     model: { id: options.model ?? null, revision: options.revision ?? null },
-    cascade: cascade ? { id: cascade.id, version: cascade.version, ...tally } : null,
+    cascade: cascade
+      ? {
+          id: cascade.id,
+          version: cascade.version,
+          modelCalls: tally.modelCalls,
+          accepted: tally.accepted,
+          abstained: tally.abstained,
+        }
+      : null,
+    consensus: consensus
+      ? {
+          id: consensus.id,
+          version: consensus.version,
+          modelCalls: tally.modelCalls,
+          outcomes: tally.outcomes,
+        }
+      : null,
     runtime: { node: process.version, platform: process.platform, architecture: process.arch },
     device: options.device ?? null,
     warmth: options.warmth ?? "unknown",

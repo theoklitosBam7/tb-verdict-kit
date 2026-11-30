@@ -134,7 +134,7 @@ for (const era of ["legacy", "modern"] as const) {
       .object({ tools: z.array(advertisedToolSchema) })
       .parse(await request("tools/list", {}));
     const byName = new Map(tools.map((tool) => [tool.name, tool]));
-    assert.equal(byName.size, 12);
+    assert.equal(byName.size, 13);
     assert.deepEqual(byName.get("decision_gate")?.annotations, {
       readOnlyHint: true,
       openWorldHint: false,
@@ -272,6 +272,47 @@ for (const era of ["legacy", "modern"] as const) {
     assert.equal(badState.content[0].text, "State does not match the template schema.");
     errorSchema.parse(
       await call("decision_cascade", { cascade: { ...cascade, version: 2 }, state }),
+    );
+
+    // The fixture gives each member the same answers, so the bundled members agree.
+    const consensus = { id: "engineering.action-risk.consensus", version: 1 };
+    const actionRisk = { id: "engineering.action-risk", version: 1 };
+    const actionState = { tool_name: "Bash", tool_input: { command: "git status" } };
+    const agreed = successSchema.parse(
+      await call("decision_consensus", { consensus, state: actionState }),
+    );
+    const consensusTool = byName.get("decision_consensus");
+    assert.ok(consensusTool);
+    const consensusValidation = await fromJsonSchema(consensusTool.outputSchema)[
+      "~standard"
+    ].validate(agreed.structuredContent);
+    assert.equal(consensusValidation.issues, undefined);
+    const agreedContent = z
+      .object({
+        consensus: z.json(),
+        template: z.json(),
+        status: z.string(),
+        result: z.object({ provider: z.string(), model: z.string() }).loose(),
+        members: z.array(z.object({ model: z.string(), outcome: z.string() }).loose()),
+      })
+      .parse(agreed.structuredContent);
+    assert.deepEqual(agreedContent.consensus, consensus);
+    assert.deepEqual(agreedContent.template, actionRisk);
+    assert.equal(agreedContent.status, "agreed");
+    assert.deepEqual(
+      [agreedContent.result.provider, agreedContent.result.model],
+      ["ollama", "d1-omni:600m"],
+    );
+    assert.deepEqual(
+      agreedContent.members.map(({ model, outcome }) => [model, outcome]),
+      [
+        ["d1-omni:600m", "ok"],
+        ["d3:4b", "ok"],
+      ],
+    );
+    assert.deepEqual(JSON.parse(agreed.content[0].text), agreed.structuredContent);
+    errorSchema.parse(
+      await call("decision_consensus", { consensus: { ...consensus, version: 2 }, state }),
     );
 
     const questions = { flag: { type: "noul", instructions: "Apply the flag?" } };
