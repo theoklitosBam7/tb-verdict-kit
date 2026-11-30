@@ -4,7 +4,7 @@ import { isSensitiveEdit } from "./scope.js";
 const RECOGNIZED_SECRET =
   /-----BEGIN [A-Z ]*PRIVATE KEY-----|\bBearer\s+[^\s"]+|\b(?:api[_-]?key|access[_-]?token|password|secret|token)\s*=\s*[^\s"]+|"(?:authorization|api[_-]?key|access[_-]?token|password|secret|token)"\s*:\s*"[^"]+/i;
 
-export function containsRecognizedSecret(value: JsonValue): boolean {
+export function containsRecognizedSecret(value: unknown): boolean {
   return RECOGNIZED_SECRET.test(JSON.stringify(value));
 }
 

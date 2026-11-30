@@ -1,3 +1,4 @@
+import * as z from "zod/v4";
 import { DecisionError } from "./errors.js";
 import { isProbability } from "./probability.js";
 import type {
@@ -14,6 +15,8 @@ export class InvalidDecisionResponseError extends DecisionError {
     this.name = "InvalidDecisionResponseError";
   }
 }
+
+const usageSchema = z.json();
 
 function asObject(value: JsonValue | undefined, message: string): Record<string, JsonValue> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -142,6 +145,6 @@ export function validateDecisionResponse(
     provider,
     model: resolvedModel,
     answers: validated,
-    usage: object.usage,
+    usage: usageSchema.safeParse(object.usage).data,
   };
 }

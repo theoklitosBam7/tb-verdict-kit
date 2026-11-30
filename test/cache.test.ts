@@ -38,7 +38,13 @@ function setup(
       return {
         provider: "ollama",
         model: request.model,
-        answers: { route: { type: "choice", choice: "a" }, risky: { type: "noul", noul: 0.2 } },
+        answers: {
+          route: { type: "choice", choice: "a" },
+          risky: { type: "noul", noul: 0.2 },
+          ...(request.state === "echo credential"
+            ? { fixture: { type: "choice" as const, choice: "Bearer sample-fixture" } }
+            : {}),
+        },
       };
     },
   };
@@ -173,6 +179,27 @@ void test("disabled caching and requests with recognizable secrets bypass the ca
   assert.equal((await enabled.run(secret)).cache, "bypass");
   assert.equal((await enabled.run(secret)).cache, "bypass");
   assert.equal(enabled.calls.length, 2);
+});
+
+void test("a warm entry does not return a result to a stopped caller", async () => {
+  const { calls, run } = setup({ ttlMs: 60_000, maxEntries: 16 });
+  await run();
+  await assert.rejects(run({ context: { signal: AbortSignal.abort() } }), { code: "cancelled" });
+  await assert.rejects(run({ context: { deadlineAt: performance.now() - 1 } }), {
+    code: "timeout",
+  });
+  assert.equal(calls.length, 1);
+});
+
+void test("question credentials bypass caching and response credentials are not retained", async () => {
+  const { calls, run } = setup({ ttlMs: 60_000, maxEntries: 16 });
+  const credentials: DecisionQuestions = {
+    secret_check: { type: "noul", instructions: "Bearer sample-fixture" },
+  };
+  assert.equal((await run({ questions: credentials })).cache, "bypass");
+  assert.equal((await run({ state: "echo credential" })).cache, "miss");
+  assert.equal((await run({ state: "echo credential" })).cache, "miss");
+  assert.equal(calls.length, 3);
 });
 
 void test("cache settings are opt-in and bounded", () => {

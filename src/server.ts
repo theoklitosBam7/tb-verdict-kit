@@ -22,13 +22,14 @@ import {
   runConsensus,
   type ConsensusRegistry,
 } from "./routing/consensus.js";
-import { batchDecide, gate } from "./decision.js";
+import { batchDecide, failedRouteAttempts, gate } from "./decision.js";
 import { readPolicyAdapterMode, recordPolicyObservation } from "./policy/events.js";
 import { loadPolicyProfile } from "./policy/registry.js";
 import { actionPolicyOutputSchema } from "./policy/schema.js";
 import { readTelemetryConfig } from "./config.js";
 import { DecisionError } from "./errors.js";
-import { toolEvent } from "./telemetry/events.js";
+import type { RouteAttempt } from "./routing/router.js";
+import { toolEvent, type TelemetryDetails } from "./telemetry/events.js";
 import { createTelemetrySink, type TelemetrySink } from "./telemetry/sink.js";
 import type { ProviderRegistry } from "./providers/index.js";
 import type { DecisionRequest, JsonValue } from "./types.js";
@@ -62,13 +63,16 @@ const ok = (structuredContent: object, legacyValue: unknown = structuredContent,
   content: [{ type: "text" as const, text: JSON.stringify(legacyValue, null, indent) }],
 });
 
-// Error codes for telemetry. The MCP error result itself carries only the message.
-const failureCodes = new WeakMap<object, string>();
+// Keep audit fields out of MCP error results and hook bodies.
+const telemetryDetails = new WeakMap<object, TelemetryDetails>();
 
-const fail = (error: unknown) => {
+const fail = (error: unknown, attempts = failedRouteAttempts(error)) => {
   const message = error instanceof DecisionError ? error.message : "Decision failed.";
   const result = { content: [{ type: "text" as const, text: message }], isError: true };
-  failureCodes.set(result, error instanceof DecisionError ? error.code : "internal");
+  telemetryDetails.set(result, {
+    errorCode: error instanceof DecisionError ? error.code : "internal",
+    attempts,
+  });
   return result;
 };
 
@@ -115,7 +119,7 @@ export function createServer(
               const start = performance.now();
               const result = await handler(...args);
               telemetry.emit(
-                toolEvent(name, result, performance.now() - start, failureCodes.get(result)),
+                toolEvent(name, result, performance.now() - start, telemetryDetails.get(result)),
               );
               return result;
             }
@@ -281,6 +285,14 @@ export function createServer(
     async ({ tool_name, tool_input, scope, output, provider, model }, ctx) => {
       const hook = output === "codex_pre_tool_use";
       if (hook && mode === "disabled") return ok({});
+      const attempts: RouteAttempt[] = [];
+      const audited = <T extends object>(
+        response: T,
+        { status, action, reasonCode }: NonNullable<TelemetryDetails["policy"]>,
+      ) => {
+        telemetryDetails.set(response, { policy: { status, action, reasonCode }, attempts });
+        return response;
+      };
 
       const request: ActionPolicyRequest = {
         toolName: tool_name,
@@ -289,7 +301,14 @@ export function createServer(
         failureMode: registry.actionPolicyFailureMode,
         provider,
         model,
-        context: { signal: ctx.mcpReq.signal },
+        context: {
+          signal: ctx.mcpReq.signal,
+          onRouteAttempt: telemetry.enabled
+            ? (attempt) => {
+                attempts.push(attempt);
+              }
+            : undefined,
+        },
       };
       try {
         // An opted-in consensus profile replaces the default model, but an explicit
@@ -308,32 +327,47 @@ export function createServer(
           };
           if (hook && mode === "observe") {
             const event = recordPolicyObservation("codex", result);
-            return { ...ok({}), _meta: { "decision-models/policy": { ...event, ...policyMeta } } };
+            return audited(
+              { ...ok({}), _meta: { "decision-models/policy": { ...event, ...policyMeta } } },
+              result,
+            );
           }
           if (hook) {
-            return {
-              ...ok(codexPreToolUseOutput(result)),
-              _meta: { "decision-models/policy": policyMeta },
-            };
+            return audited(
+              {
+                ...ok(codexPreToolUseOutput(result)),
+                _meta: { "decision-models/policy": policyMeta },
+              },
+              result,
+            );
           }
-          return ok(result);
+          return audited(ok(result), result);
         }
         if (hook && mode === "observe") {
           const event = await observeActionPolicy(request, "codex", registry, profile);
-          return { ...ok({}), _meta: { "decision-models/policy": event } };
+          return audited(
+            { ...ok({}), _meta: { "decision-models/policy": event } },
+            { ...event, action: event.outcome.slice("would_".length) },
+          );
         }
         const result = await evaluateActionPolicy(request, registry, profile);
         if (hook) {
-          return {
-            ...ok(codexPreToolUseOutput(result)),
-            _meta: {
-              "decision-models/policy": { profile: result.profile, reasonCode: result.reasonCode },
+          return audited(
+            {
+              ...ok(codexPreToolUseOutput(result)),
+              _meta: {
+                "decision-models/policy": {
+                  profile: result.profile,
+                  reasonCode: result.reasonCode,
+                },
+              },
             },
-          };
+            result,
+          );
         }
-        return ok(result);
+        return audited(ok(result), result);
       } catch (error) {
-        return hook && mode === "observe" ? ok({}) : fail(error);
+        return hook && mode === "observe" ? ok({}) : fail(error, attempts);
       }
     },
   );

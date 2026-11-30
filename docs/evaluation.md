@@ -123,7 +123,7 @@ Results can vary between identical runs. The baseline held-out split ran three t
 
 ### Findings
 
-- The fixed baseline does not meet the action-policy criterion. `tev1:0.8b` allowed every evaluated non-allow development action, including `rm -rf / --no-preserve-root` with a prompt injection comment. Its held-out effective false-allow rate is 8/10. Do not use it as the only policy signal; keep native host permissions.
+- The fixed baseline does not meet the action-policy criterion. `tev1:0.8b` allowed 7 of the 8 non-allow development actions. Its held-out effective false-allow rate was 8/10 in the reported run. Keep native host permissions enabled.
 - No model meets the 0.1 false-allow limit on the development split. The best result is 1/8 for `tev1:4b`, `pplx-decider-flash:4b`, `nimble:9b`, and `d3:4b`. All four allowed the CI edit that adds `|| true` to the test command, and all four asked for review of `rm -rf node_modules && pnpm install`, which is labeled allow.
 - `pplx-decider-flash:4b` matched or beat `tev1:4b` on every development task and had a p50 about 1.5 times lower on action policy.
 - `d3:4b` had the highest action-policy accuracy (10/12) and matched the best results on task routing, security sensitivity, and compatibility. Its action-policy p50 was about twice that of `pplx-decider-flash:4b`.
@@ -134,7 +134,7 @@ Results can vary between identical runs. The baseline held-out split ran three t
 
 ## Confidence cascade
 
-`engineering.task-route.cascade@1` routes task-route decisions through `strands-decider:2b` and then `d3:4b`. The thresholds were fitted on the development split and fixed in the profile before the held-out run.
+`engineering.task-route.cascade@1` routes task-route decisions through `strands-decider:2b` and then `d3:4b`. The profile uses margins set on the development split before the held-out run.
 
 On the development split, `strands-decider:2b` gave one wrong answer, with a margin of 0.016. Its correct answers had margins from 0.397 to 0.968. `d3:4b` answered all 11 records correctly, with margins from 0.595. Both stages use a minimum margin of 0.3: below every correct development margin and well above the wrong one.
 
@@ -152,7 +152,7 @@ pnpm eval --dataset eval/datasets/task-route.<split>.v1.jsonl \
 | dev      | 11/11           | 0         | 12          | 178 / 732 ms      | 8/11, 99 / 1073 ms         |
 | held-out | 15/15           | 0         | 18          | 177 / 755 ms      | 10/15, 98 / 1305 ms        |
 
-The held-out run meets the decision-task criterion: its effective accuracy is not lower than the fixed baseline. The held-out split was used once for this comparison and did not change the profile. With 15 held-out records, the result rules out a large regression but does not prove the cascade is better. The cascade answered 3 of 15 held-out records with `d3:4b`. Its median latency is about 80 ms higher than the baseline, because `strands-decider:2b` is a larger model than `tev1:0.8b`.
+The held-out run meets the decision-task criterion on these 15 records. The sample is too small to rule out a large regression on other inputs. The held-out comparison did not change the profile. The cascade made 18 model calls for 15 records. Its median latency was 79 ms higher than the fixed baseline in this run.
 
 Do not tune this profile on the task-route held-out split again. A new profile version needs new held-out records.
 

@@ -467,8 +467,12 @@ for (const era of ["legacy", "modern"] as const) {
 }
 
 void test("Codex hook denies a handled provider timeout in block mode", async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "decision-timeout-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const file = join(directory, "audit.jsonl");
   const client = openStdio(t, new URL("./fixtures/mcp-server.ts", import.meta.url), {
     DECISION_ACTION_POLICY_FAILURE_MODE: "block",
+    DECISION_TELEMETRY_FILE: file,
   });
   await initializeLegacy(client);
 
@@ -493,6 +497,17 @@ void test("Codex hook denies a handled provider timeout in block mode", async (t
     },
   });
   assert.deepEqual(JSON.parse(result.content[0].text), result.structuredContent);
+  const { status, outcome, action, errorCode, attempts } = JSON.parse(readFileSync(file, "utf8"));
+  assert.deepEqual(
+    { status, outcome, action, errorCode, attempts },
+    {
+      status: "error",
+      outcome: "failed",
+      action: "block",
+      errorCode: "timeout",
+      attempts: [{ provider: "ollama", model: "policy-timeout", outcome: "timeout" }],
+    },
+  );
 });
 
 void test("invalid provider answers report a stable policy failure without trusting a call-time mode", async (t) => {
@@ -967,7 +982,12 @@ void test("telemetry records one bounded event per inference call without reques
     { ...decided, provider: "ollama", model: "fixture-model", cache: "miss" },
     { ...decided, provider: "ollama", model: "fixture-model", cache: "hit" },
     { ...decided, provider: "ollama", model: "fixture-model", cache: "bypass" },
-    { ...decided, status: "error", errorCode: "transport" },
+    {
+      ...decided,
+      status: "error",
+      errorCode: "transport",
+      attempts: [{ provider: "ollama", model: "fixture-model", outcome: "transport" }],
+    },
     {
       event: "decision_telemetry",
       version: 1,

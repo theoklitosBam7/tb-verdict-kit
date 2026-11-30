@@ -151,7 +151,7 @@ export async function evaluateActionPolicy(
         provider: request.provider,
         model: target.model,
         context: {
-          signal: request.context?.signal,
+          ...request.context,
           deadlineAt: Math.min(deadlineAt, request.context?.deadlineAt ?? Infinity),
         },
         state,

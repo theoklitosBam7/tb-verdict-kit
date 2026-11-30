@@ -61,6 +61,11 @@ export type RouteDependencies = {
 };
 
 const routeDependencies: RouteDependencies = { sleep, random: Math.random };
+const failedRoutes = new WeakMap<Error, RouteAttempt[]>();
+
+export function failedRouteAttempts(error: unknown) {
+  return error instanceof Error ? failedRoutes.get(error) : undefined;
+}
 
 export async function routeDecision(
   request: DecisionRequest,
@@ -76,52 +81,61 @@ export async function routeDecision(
   );
   const { retryAttempts, retryBilled } = registry.routing;
   const attempts: RouteAttempt[] = [];
+  const record = (attempt: RouteAttempt) => {
+    attempts.push(attempt);
+    request.context?.onRouteAttempt?.(attempt);
+  };
   let lastError: unknown;
 
-  for (const [index, target] of targets.entries()) {
-    const provider = getProvider(target.provider, registry);
-    if (index > 0) {
-      const stopped = decisionStopError({ signal, deadlineAt });
-      if (stopped) throw stopped;
-      const available = await canServe(provider, target.model, signal, deadlineAt);
-      const stoppedAfterProbe = decisionStopError({ signal, deadlineAt });
-      if (stoppedAfterProbe) throw stoppedAfterProbe;
-      if (!available) continue;
-    }
-    // A retry to a hosted or unverified target can be billed again, so it needs an opt-in.
-    const retries =
-      retryBilled || registry.locality(target.provider, target.model) === "local"
-        ? retryAttempts
-        : 0;
-    for (let retry = 0; ; retry++) {
-      const context = {
-        signal,
-        deadlineAt: Math.min(deadlineAt, performance.now() + (provider.timeoutMs ?? 30_000)),
-      };
-      try {
-        const result = await runProvider(
-          provider,
-          { ...request, provider: target.provider, model: target.model },
-          context,
-          (response) => response,
-        );
-        attempts.push({ ...target, outcome: "ok" });
-        return { result, attempts };
-      } catch (error) {
-        attempts.push({
-          ...target,
-          outcome: error instanceof DecisionError ? error.code : "internal",
-        });
-        lastError = error;
-        if (!isTransient(error)) throw error;
-        if (retry >= retries) break;
-        const delay = retryDelayMs(retry, error, deps.random);
-        if (delay === undefined || performance.now() + delay >= deadlineAt) break;
-        await deps.sleep(delay, signal);
+  try {
+    for (const [index, target] of targets.entries()) {
+      const provider = getProvider(target.provider, registry);
+      if (index > 0) {
+        const stopped = decisionStopError({ signal, deadlineAt });
+        if (stopped) throw stopped;
+        const available = await canServe(provider, target.model, signal, deadlineAt);
+        const stoppedAfterProbe = decisionStopError({ signal, deadlineAt });
+        if (stoppedAfterProbe) throw stoppedAfterProbe;
+        if (!available) continue;
+      }
+      // A retry to a hosted or unverified target can be billed again, so it needs an opt-in.
+      const retries =
+        retryBilled || registry.locality(target.provider, target.model) === "local"
+          ? retryAttempts
+          : 0;
+      for (let retry = 0; ; retry++) {
+        const context = {
+          signal,
+          deadlineAt: Math.min(deadlineAt, performance.now() + (provider.timeoutMs ?? 30_000)),
+        };
+        try {
+          const result = await runProvider(
+            provider,
+            { ...request, provider: target.provider, model: target.model },
+            context,
+            (response) => response,
+          );
+          record({ ...target, outcome: "ok" });
+          return { result, attempts };
+        } catch (error) {
+          record({
+            ...target,
+            outcome: error instanceof DecisionError ? error.code : "internal",
+          });
+          lastError = error;
+          if (!isTransient(error)) throw error;
+          if (retry >= retries) break;
+          const delay = retryDelayMs(retry, error, deps.random);
+          if (delay === undefined || performance.now() + delay >= deadlineAt) break;
+          await deps.sleep(delay, signal);
+        }
       }
     }
+    throw lastError;
+  } catch (error) {
+    if (error instanceof Error && attempts.length > 0) failedRoutes.set(error, attempts);
+    throw error;
   }
-  throw lastError;
 }
 
 export async function decide(

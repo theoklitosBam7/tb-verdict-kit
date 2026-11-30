@@ -30,7 +30,7 @@ void test("events keep bounded identifiers and drop free text, secrets and long 
       },
     },
     12.6,
-    "Some arbitrary message",
+    { errorCode: "Some arbitrary message" },
   );
   assert.equal(event.provider, "ollama");
   assert.equal(event.model, undefined);

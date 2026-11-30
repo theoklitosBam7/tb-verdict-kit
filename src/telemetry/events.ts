@@ -1,6 +1,12 @@
 import { randomUUID } from "node:crypto";
+import type { RouteAttempt } from "../routing/router.js";
 
 export type TelemetryEvent = Record<string, unknown>;
+export type TelemetryDetails = {
+  errorCode?: string;
+  policy?: { status: string; action: string; reasonCode: string };
+  attempts?: RouteAttempt[];
+};
 
 // Every field comes from a fixed vocabulary or a bounded identifier. Request state,
 // tool input, answers, reasons and error messages are never copied into an event.
@@ -46,8 +52,7 @@ function identity(value: unknown) {
     : undefined;
 }
 
-function attempts(value: unknown) {
-  const list = record(value)?.attempts;
+function attempts(list: unknown) {
   if (!Array.isArray(list)) return undefined;
   return list.slice(0, MAX_ATTEMPTS).flatMap((attempt) => {
     const entry = record(attempt);
@@ -64,11 +69,15 @@ export function toolEvent(
   tool: string,
   result: { structuredContent?: unknown; _meta?: unknown },
   latencyMs: number,
-  errorCode?: string,
+  details?: TelemetryDetails,
 ): TelemetryEvent {
   const content = record(result.structuredContent);
   const meta = record(result._meta);
   const policy = record(meta?.["decision-models/policy"]);
+  const outcome = details?.policy?.status ?? content?.status ?? policy?.status;
+  const reasonCode = details?.policy?.reasonCode ?? content?.reasonCode ?? policy?.reasonCode;
+  const errorCode =
+    details?.errorCode ?? (outcome === "failed" ? (reasonCode ?? "internal") : undefined);
   const fields: TelemetryEvent = {
     event: "decision_telemetry",
     version: 1,
@@ -84,12 +93,16 @@ export function toolEvent(
     profile: identity(content?.profile ?? policy?.profile),
     cascade: identity(content?.cascade),
     consensus: identity(content?.consensus ?? policy?.consensus),
-    outcome: member(content?.status ?? policy?.status, OUTCOMES),
-    action: member(content?.action, ACTIONS),
-    reasonCode: pick(content?.reasonCode ?? policy?.reasonCode, CODE),
+    outcome: member(outcome, OUTCOMES),
+    action: member(details?.policy?.action ?? content?.action, ACTIONS),
+    reasonCode: pick(reasonCode, CODE),
     items: Array.isArray(content?.results) ? content.results.length : undefined,
     cache: member(record(meta?.["decision-models/cache"])?.status, CACHE),
-    attempts: attempts(meta?.["decision-models/routing"]),
+    attempts: attempts(
+      details?.attempts?.length
+        ? details.attempts
+        : record(meta?.["decision-models/routing"])?.attempts,
+    ),
   };
   return Object.fromEntries(Object.entries(fields).filter(([, value]) => value !== undefined));
 }

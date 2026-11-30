@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { validateDecisionResponse } from "../src/response.js";
+import { decisionOutputSchema } from "../src/schemas.js";
 import type { DecisionQuestion, DecisionRequest, JsonValue } from "../src/types.js";
 import { ollamaResponse } from "./fixtures/providers/ollama.js";
 import { typeSafeResponse } from "./fixtures/providers/typesafe.js";
@@ -76,6 +77,20 @@ for (const [provider, fixture] of Object.entries({
     });
   });
 }
+
+void test("non-finite provider usage is omitted and the decision fits the output schema", () => {
+  const result = validateDecisionResponse(
+    "ollama",
+    choiceRequest,
+    {
+      answers: { route: { type: "choice", choice: "billing" } },
+      usage: { input_tokens: Infinity },
+    },
+    "approved",
+  );
+  assert.equal(result.usage, undefined);
+  assert.equal(decisionOutputSchema.safeParse(result).success, true);
+});
 
 void test("accepts boundary values and absent optional metadata", () => {
   const request = {

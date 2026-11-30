@@ -443,7 +443,7 @@ export async function evaluateConsensusActionPolicy(
           model: target.model,
           state,
           questions: profile.questions,
-          context: { signal: request.context?.signal, deadlineAt },
+          context: { ...request.context, deadlineAt },
         },
         registry,
       );

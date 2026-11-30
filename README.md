@@ -110,7 +110,7 @@ Caching is off by default. Set `DECISION_CACHE_TTL_MS` to a value from 1 to 3000
 - A request matches an entry only when it has the same planned targets (including any fallback), template version, state, and questions. The order of keys in state objects does not matter. The order of questions, criteria, and arrays does.
 - Concurrent identical requests share one inference. When one caller cancels, the inference continues for the others. It stops when all callers cancel.
 - The cache stores only successful, validated results. Errors are not cached. The cache stores a SHA-256 key, not the raw request.
-- Requests whose state contains a recognizable secret bypass the cache. `decision_action_policy`, `decision_batch`, and evaluation runs do not use it.
+- Requests with recognizable secrets in state or questions bypass the cache. Responses with recognizable secrets are not stored. `decision_action_policy`, `decision_batch`, and evaluation runs do not use the cache.
 - Each server connection has its own cache, held in memory only. Entries expire after the TTL. The server does not yet know model revisions, so the TTL is limited to five minutes. After you replace a model with the same name, restart the connection.
 
 When caching is enabled, results include `{"status":"hit" | "miss" | "shared" | "bypass"}` in MCP metadata under `decision-models/cache`. The structured result and JSON text are unchanged.
@@ -188,6 +188,8 @@ Each event has `event`, `version`, a random `id`, `time`, `tool`, `status` (`ok`
 
 Events never contain request state, tool input, answers, reasons, or error messages. Model names have passed the model allowlist, and the IDs of templates and profiles come from the installed registries.
 
+The Codex hook records the policy outcome even when its response body only contains a permission decision. A handled timeout records `status: "error"` and `outcome: "failed"`. Routing attempts can appear in the event even when the tool returns an error.
+
 - The server creates the file with owner-only permissions (`0600`). It does not change the permissions of an existing file.
 - When the next line would make the file larger than `DECISION_TELEMETRY_MAX_BYTES` (default 10 MiB), the server renames it to `<file>.1` and shifts older files up. It keeps `DECISION_TELEMETRY_MAX_FILES` old files (default 3) and deletes older ones. This limits retention by size, not by age.
 - Lines are written synchronously, so lines from concurrent calls do not interleave.
@@ -215,12 +217,16 @@ Discovery does not run inference or contact denied providers. Those providers re
 
 ## Versioned decision templates
 
-The two reusable engineering templates accept an optional `context` string. The server also exposes `engineering.action-risk@1`, which supplies the questions for action policy profiles.
+The task-route, test-depth, compatibility, PR-risk, and security-sensitivity templates accept an optional `context` string.
 
-| Template                   | Required state field | Decision                                                     |
-| -------------------------- | -------------------- | ------------------------------------------------------------ |
-| `engineering.task-route@1` | `task`               | Choose the first work step for an engineering task.          |
-| `engineering.test-depth@1` | `change`             | Choose the minimum verification depth for a proposed change. |
+| Template                             | Required state field | Decision                                                     |
+| ------------------------------------ | -------------------- | ------------------------------------------------------------ |
+| `engineering.task-route@1`           | `task`               | Choose the first work step for an engineering task.          |
+| `engineering.test-depth@1`           | `change`             | Choose the minimum verification depth for a proposed change. |
+| `engineering.compatibility@1`        | `change`             | Classify the effect of a change on existing interface users. |
+| `engineering.pr-risk@1`              | `change`             | Score the review risk of a proposed pull request.            |
+| `engineering.security-sensitivity@1` | `change`             | Decide if a change needs security review.                    |
+| `engineering.action-risk@1`          | None                 | Assess the risk of a tool call for action policy.            |
 
 Call `decision_templates` to find an exact version and its URI. Use MCP `resources/read` with that URI to get the full JSON definition. To call `decision_run`, pass an explicit ID and version, plus state:
 
@@ -244,7 +250,7 @@ Each JSONL row has an `id`, `dataset_version`, `tags`, `state`, and `expected`. 
 - Use inline `questions` or a versioned `template` for a decision. Set `expected` to an object with `type` (`choice`, `noul`, or `score`), a named `question`, and a `value` (label, boolean, or score).
 - Use a versioned `profile` for an action-policy case. Set `state` to `{"tool_name":"Bash","tool_input":{"command":"git status"}}` or the corresponding call. Set `expected` to an object with `type: "action"` and an `allow`, `review`, or `block` value. The runner uses the profile scope, provider restrictions, and data rules.
 
-Accuracy uses evaluated rows, with exact scores and a 0.5 cutoff for `noul`. Macro F1 and the sparse confusion matrix use classification rows, with classes grouped by answer type. Policy error rates show evaluated and labeled denominators. Failed and abstained rows are counted separately. Brier scores use returned probabilities, and top-label calibration uses ten confidence bins. Latency p50 and p95 use nearest ranks over evaluated rows. Metrics with no applicable observations are `null`. The report records predictions and error codes without saving raw state or upstream error messages.
+Accuracy uses evaluated rows, with exact scores and a 0.5 cutoff for `noul`. Macro F1 and the sparse confusion matrix use classification rows, with classes grouped by answer type. The report also includes effective accuracy, effective false allows, and PR-risk mean absolute error. These metrics penalize failures and abstentions. See [Evaluation datasets and baselines](docs/evaluation.md#decision-tasks) for the rules. Brier scores use returned probabilities, and top-label calibration uses ten confidence bins. Latency p50 and p95 use nearest ranks over evaluated rows. Metrics with no applicable observations are `null`. The report records predictions and error codes without saving raw state or upstream error messages.
 
 CI runs deterministic [evaluation fixtures](eval/fixtures). Run live benchmarks separately with an installed model and approved data.
 
@@ -295,7 +301,7 @@ You can override the model in each model-facing MCP call. To allow provider over
 
 ## Official TypeSafe AI setup
 
-Create an API key in the TypeSafe console and set `TYPESAFE_API_KEY` in your MCP host or local `.env`. The adapter sends that key only to `https://api.typesafe.ai/v1/systemone`. [TypeSafe console](https://console.typesafe.ai/) · [TypeSafe API reference](https://api.typesafe.ai/redoc)
+Create an API key in the TypeSafe console and set `TYPESAFE_API_KEY` in your MCP host or local `.env`. The adapter sends the key to `https://api.typesafe.ai/v1/systemone` for inference and `https://api.typesafe.ai/v1/models` for discovery. [TypeSafe console](https://console.typesafe.ai/) · [TypeSafe API reference](https://api.typesafe.ai/redoc)
 
 To keep Ollama as the default, set `DECISION_ALLOWED_PROVIDERS=ollama,typesafe` and pass `"provider": "typesafe"` when you want a hosted decision. A per-call `model` takes precedence over `TYPESAFE_DECISION_MODEL`, which defaults to `jev-latest`. Set `TYPESAFE_TIMEOUT_MS` to change the default 30-second timeout.
 

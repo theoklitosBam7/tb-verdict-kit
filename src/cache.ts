@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { addAbortListener } from "node:events";
+import { decisionStopError } from "./concurrency.js";
 import type { CacheConfig } from "./config.js";
 import { routeDecision } from "./decision.js";
 import { DecisionError } from "./errors.js";
@@ -75,6 +76,7 @@ export function createDecisionCache(config: CacheConfig, now: () => number = Dat
   }
 
   function store(key: string, result: DecisionResponse) {
+    if (containsRecognizedSecret(result)) return;
     const bytes = Buffer.byteLength(JSON.stringify(result));
     if (bytes > config.maxBytes) return;
     remove(key);
@@ -87,7 +89,12 @@ export function createDecisionCache(config: CacheConfig, now: () => number = Dat
   }
 
   function cacheKey(request: DecisionRequest, registry: ProviderRegistry, scope?: string) {
-    if (config.ttlMs === 0 || containsRecognizedSecret(request.state)) return undefined;
+    if (
+      config.ttlMs === 0 ||
+      containsRecognizedSecret(request.state) ||
+      containsRecognizedSecret(request.questions)
+    )
+      return undefined;
     try {
       const targets = planTargets(registry, request.provider, request.model);
       const { provider, model } = targets[0];
@@ -108,6 +115,8 @@ export function createDecisionCache(config: CacheConfig, now: () => number = Dat
       registry: ProviderRegistry,
       scope?: string,
     ): Promise<CachedDecision> {
+      const stopped = decisionStopError(request.context ?? {});
+      if (stopped) throw stopped;
       const target = cacheKey(request, registry, scope);
       if (target === undefined) {
         return { ...(await routeDecision(request, registry)), cache: "bypass" };

@@ -33,6 +33,7 @@ export type DecisionContext = Readonly<{
   signal?: AbortSignal;
   // Absolute time on the performance.now() clock.
   deadlineAt?: number;
+  onRouteAttempt?: (attempt: import("./routing/router.js").RouteAttempt) => void;
 }>;
 
 export interface DecisionRequest {
