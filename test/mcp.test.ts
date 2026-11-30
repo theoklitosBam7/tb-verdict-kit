@@ -583,6 +583,31 @@ for (const mode of ["native", "review"] as const) {
   });
 }
 
+void test("MCP rejects reserved JSON keys and excessive nesting without a stack overflow", async (t) => {
+  const client = openStdio(t, new URL("./fixtures/mcp-server.ts", import.meta.url));
+  await initializeLegacy(client);
+  const flag = { type: "noul", instructions: "Apply the flag?" };
+  const questions = { flag };
+  const badInputs = [
+    { state: JSON.parse('{"nested":[{"__proto__":1}]}'), questions, message: /__proto__/ },
+    { state: "fixture", questions: { flag, ["__proto__"]: flag }, message: /__proto__/ },
+    {
+      state: JSON.parse(`${"[".repeat(2000)}0${"]".repeat(2000)}`),
+      questions,
+      message: /nesting depth/,
+    },
+  ];
+  for (const { message, ...args } of badInputs) {
+    const error = errorSchema.parse(
+      await client.request("tools/call", {
+        name: "decision_decide",
+        arguments: args,
+      }),
+    );
+    assert.match(error.content[0].text, message);
+  }
+});
+
 void test("native policy failures and recursive skips make no Codex permission decision", async (t) => {
   const client = openStdio(t, new URL("./fixtures/mcp-server.ts", import.meta.url));
   await initializeLegacy(client);

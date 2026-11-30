@@ -8,26 +8,49 @@ const MAX_NAME_LENGTH = 128;
 const MAX_RECORD_KEYS = 100;
 const MAX_QUESTIONS = 50;
 const MAX_PAYLOAD_BYTES = 1_048_576;
+const MAX_JSON_DEPTH = 64;
 
 export const withinPayloadLimit = (value: unknown) => {
-  const serialized = JSON.stringify(value);
-  return serialized !== undefined && Buffer.byteLength(serialized) <= MAX_PAYLOAD_BYTES;
+  try {
+    const serialized = JSON.stringify(value);
+    return serialized !== undefined && Buffer.byteLength(serialized) <= MAX_PAYLOAD_BYTES;
+  } catch {
+    return false;
+  }
 };
 
-export const jsonValueSchema: z.ZodType<unknown> = z.lazy(() =>
+function jsonStructureError(value: unknown, depth = 0): string | undefined {
+  if (typeof value !== "object" || value === null) return;
+  if (depth >= MAX_JSON_DEPTH) return `JSON nesting depth must not exceed ${MAX_JSON_DEPTH}.`;
+  if (Object.hasOwn(value, "__proto__")) return "JSON objects must not contain a __proto__ key.";
+  for (const child of Object.values(value)) {
+    const error = jsonStructureError(child, depth + 1);
+    if (error) return error;
+  }
+}
+
+const jsonStructureSchema = z.unknown().superRefine((value, ctx) => {
+  const error = jsonStructureError(value);
+  if (error) ctx.addIssue({ code: "custom", message: error });
+});
+
+const boundedJsonSchema: z.ZodType<unknown> = z.lazy(() =>
   z.union([
     z.string().max(MAX_TEXT_LENGTH),
     z.number().finite(),
     z.boolean(),
     z.null(),
-    z.array(jsonValueSchema).max(1_000),
+    z.array(boundedJsonSchema).max(1_000),
     z
-      .record(z.string().min(1).max(MAX_NAME_LENGTH), jsonValueSchema)
+      .record(z.string().min(1).max(MAX_NAME_LENGTH), boundedJsonSchema)
       .refine((value) => Object.keys(value).length <= MAX_RECORD_KEYS, {
         message: `JSON objects may contain at most ${MAX_RECORD_KEYS} keys.`,
       }),
   ]),
 );
+
+export const jsonValueSchema = jsonStructureSchema.pipe(boundedJsonSchema);
+export const finiteJsonSchema = jsonStructureSchema.pipe(z.json());
 
 export const providerFields = {
   provider: z
@@ -87,7 +110,7 @@ export const questionSchema = z.discriminatedUnion("type", [
   scoreQuestionSchema,
 ]);
 
-export const questionsSchema = z
+const namedQuestionsSchema = z
   .record(z.string().min(1).max(MAX_NAME_LENGTH), questionSchema)
   .refine((questions) => Object.keys(questions).length > 0, {
     message: "At least one question is required.",
@@ -95,6 +118,8 @@ export const questionsSchema = z
   .refine((questions) => Object.keys(questions).length <= MAX_QUESTIONS, {
     message: `At most ${MAX_QUESTIONS} questions are allowed.`,
   });
+
+export const questionsSchema = jsonStructureSchema.pipe(namedQuestionsSchema);
 
 export const decideInputSchema = z
   .object({
@@ -239,11 +264,13 @@ export const decisionAnswersSchema = z.record(
   z.discriminatedUnion("type", [
     z
       .object({ type: z.literal("choice"), choice: z.string(), ...answerMetadata })
-      .catchall(z.json()),
+      .catchall(finiteJsonSchema),
     z
       .object({ type: z.literal("noul"), noul: gateProbabilitySchema, ...answerMetadata })
-      .catchall(z.json()),
-    z.object({ type: z.literal("score"), score: z.number(), ...answerMetadata }).catchall(z.json()),
+      .catchall(finiteJsonSchema),
+    z
+      .object({ type: z.literal("score"), score: z.number(), ...answerMetadata })
+      .catchall(finiteJsonSchema),
   ]),
 );
 

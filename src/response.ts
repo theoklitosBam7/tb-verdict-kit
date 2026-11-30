@@ -1,7 +1,6 @@
-import * as z from "zod/v4";
 import { DecisionError } from "./errors.js";
 import { isProbability } from "./probability.js";
-import { answerLegendSchema } from "./schemas.js";
+import { answerLegendSchema, finiteJsonSchema } from "./schemas.js";
 import type {
   DecisionAnswer,
   DecisionQuestion,
@@ -16,8 +15,6 @@ export class InvalidDecisionResponseError extends DecisionError {
     this.name = "InvalidDecisionResponseError";
   }
 }
-
-const providerJsonSchema = z.json();
 
 function asObject(value: JsonValue | undefined, message: string): Record<string, JsonValue> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
@@ -86,7 +83,7 @@ function validateAnswer(
   }
 
   if (
-    !providerJsonSchema.safeParse(answer).success ||
+    !finiteJsonSchema.safeParse(answer).success ||
     (answer.legend !== undefined && !answerLegendSchema.safeParse(answer.legend).success)
   ) {
     throw new InvalidDecisionResponseError(`Provider answer '${name}' contains invalid metadata.`);
@@ -153,6 +150,6 @@ export function validateDecisionResponse(
     provider,
     model: resolvedModel,
     answers: validated,
-    usage: providerJsonSchema.safeParse(object.usage).data,
+    usage: finiteJsonSchema.safeParse(object.usage).data,
   };
 }

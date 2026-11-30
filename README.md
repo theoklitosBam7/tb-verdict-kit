@@ -97,6 +97,8 @@ An observation reports `would_allow`, `would_review`, or `would_block` with an `
 
 ## Batch limits and partial results
 
+Structured decision state and question definitions reject `__proto__` keys and allow up to 64 nested object or array levels.
+
 `decision_batch` accepts 1–20 states and a concurrency of 1–8. The default concurrency is 4. Each server process shares eight active inference slots and 32 waiting slots per provider across decision tools. A full queue returns `overload`. Queue time counts toward the provider timeout, and all items in a batch share the same deadline.
 
 The default `failure_mode: "fail_fast"` preserves the existing result array and returns a tool error on the first failure. Set `failure_mode: "partial"` to get one result per input in order. Each result has a zero-based `index` and either `status: "ok"` with a `result` or `status: "error"` with a stable `code`. For example, an item that could not enter a full queue returns `{"index":2,"status":"error","code":"overload"}`.
