@@ -26,6 +26,16 @@ void test("consequential scope skips routine shell reads", () => {
   assert.equal(shouldEvaluateAction("Bash", { command: "git status" }), false);
 });
 
+void test("native mode requires review when the target cannot be resolved", async () => {
+  const registry = createProviderRegistry({});
+  const result = await evaluateActionPolicy(
+    { toolName: "write", toolInput: { path: ".env" }, provider: "typesafe", failureMode: "native" },
+    registry,
+  );
+  assert.equal(result.status, "failed");
+  assert.equal(result.action, "review");
+});
+
 void test("consequential scope evaluates destructive shell commands", () => {
   assert.equal(shouldEvaluateAction("Bash", { command: "git reset --hard HEAD~1" }), true);
 });

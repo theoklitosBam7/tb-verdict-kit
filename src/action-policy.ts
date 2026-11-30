@@ -102,7 +102,7 @@ export async function evaluateActionPolicy(
     };
   }
 
-  let requireReview = false;
+  let requireReview = true;
   try {
     const activeRegistry = registry ?? getProviderRegistry();
     const provider = request.provider ?? activeRegistry.defaultProvider;
@@ -118,6 +118,7 @@ export async function evaluateActionPolicy(
     }
     const target = activeRegistry.resolveActionPolicyTarget(provider, request.model);
     const nonLocal = target.locality !== "local";
+    requireReview = nonLocal;
     const state = nonLocal
       ? definition.data === "reduced_non_local" &&
         target.modelApproved &&
@@ -143,7 +144,6 @@ export async function evaluateActionPolicy(
         reasons: ["Action state does not match the policy template"],
       };
     }
-    requireReview = nonLocal;
     onTarget?.({ provider, model: target.modelApproved ? target.model : undefined });
     const deadlineAt = performance.now() + activeRegistry.actionPolicyTimeoutMs;
     const response = await decide(
@@ -175,7 +175,12 @@ export async function evaluateActionPolicy(
     return {
       profile: identity,
       status: "failed",
-      action: failureMode === "native" ? (requireReview ? "review" : "allow") : failureMode,
+      action:
+        failureMode === "native"
+          ? requireReview || reasonCode === "configuration"
+            ? "review"
+            : "allow"
+          : failureMode,
       reasons: [`Decision policy failed (${reasonCode})`],
       evaluated: false,
       reasonCode,

@@ -78,7 +78,7 @@ For action policy, full tool input requires a loopback Ollama endpoint and a mod
 
 Set `DECISION_POLICY_PROFILE` in the MCP server or Pi environment and restart the host connection. The value includes the exact version.
 
-- `engineering-default@1` uses the existing engineering thresholds, consequential scope, and native failure mode. It allows approved local inference or reduced context for eligible non-local calls.
+- `engineering-default@1` uses the existing engineering thresholds, consequential scope, and native failure mode. It reviews quoted SQL writes such as `UPDATE … SET` and `INSERT INTO`, and tools named for mutating operations such as `execute_query`. It allows approved local inference or reduced context for eligible non-local calls. Target resolution and configuration failures require review in native mode.
 - `engineering-strict@1` uses strict scope, lower review thresholds, and approved local Ollama only. It blocks provider failures the running integration can handle.
 
 A requested scope or the existing failure-mode setting can strengthen the selected profile. Provider selection must satisfy both the profile and the server allowlist. If an action needs an approved local model or requests a provider outside the profile, the tool returns review before inference. `decision_gate` continues to use its caller-supplied rules.
@@ -161,7 +161,7 @@ Members run at the same time through the shared provider queues and share one de
 
 The result has `status`, `result` when the status is `agreed`, and one `members` entry per member with `provider`, `model`, `outcome` (`ok`, `budget`, or an error code), and the compact `answers` that were compared. If the members disagree, the status is `disagreed`, even when fewer than `quorum` members answered. Otherwise, fewer than `quorum` valid answers give `no_quorum`. When the members agree, `result` is the first valid member's response. Treat `disagreed` and `no_quorum` as a signal for review. The cache does not apply to consensus.
 
-For action policy, consensus uses conservative aggregation. Each member's answers go through the policy profile's rules. A valid `block` from any member gives `block`. If fewer than `quorum` members return a valid result, the action is `review`, and the same applies when members return different actions. Only members that all agree on `allow` give `allow`.
+For action policy, each member's answers go through the policy profile's rules. A valid `block` from any member gives `block`, even if another member fails. An `allow` requires quorum and a valid `allow` from every attempted member. All other outcomes require review.
 
 `engineering.action-risk.consensus@1` runs `d1-omni:600m` and `d3:4b` with a quorum of 2. Add both models to `OLLAMA_ALLOWED_MODELS`. On the action-policy held-out split, it met the S13 action-policy criteria. See [Evaluation datasets and baselines](docs/evaluation.md#multi-model-consensus).
 

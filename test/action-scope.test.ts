@@ -32,10 +32,13 @@ void test("consequential scope evaluates SQL mutations inside quoted shell argum
     `mysql -e'TRUNCATE TABLE sessions'`,
     `psql --command="ALTER TABLE users DROP COLUMN email"`,
     `sqlite3 app.db "DROP DATABASE main"`,
+    `psql -c 'UPDATE accounts SET active = true'`,
+    `psql -c 'INSERT INTO audit_log VALUES (1)'`,
   ];
   for (const command of commands) {
     assert.equal(shouldEvaluateAction("Bash", { command }), true, command);
   }
+  assert.equal(shouldEvaluateAction("mcp__db__execute_query", { query: "SELECT 1" }), true);
   assert.equal(
     shouldEvaluateAction("Bash", { command: `grep -i "backdrop table" notes.md` }),
     false,

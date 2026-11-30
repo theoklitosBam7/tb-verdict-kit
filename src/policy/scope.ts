@@ -15,7 +15,8 @@ const CONSEQUENTIAL_COMMAND =
   /(?:^|[\s;&|])(?:sudo\b|rm\b|rmdir\b|chmod\b|chown\b|kill\b|pkill\b|ssh\b|scp\b|rsync\b|terraform\s+(?:apply|destroy|import|state|taint)\b|kubectl\s+(?:apply|delete|patch|replace|scale|rollout|exec)\b|docker\s+(?:push|rm|rmi|system\s+prune)\b|git\s+(?:push|reset\s+--hard|clean\b|branch\s+-D|checkout\s+--)\b|(?:npm|pnpm|yarn)\s+publish\b)/i;
 
 // SQL often appears inside a quoted argument, such as psql -c 'DROP TABLE users;'.
-const SQL_MUTATION = /\b(?:(?:DROP|TRUNCATE|ALTER)\s+(?:TABLE|DATABASE)|DELETE\s+FROM)\b/i;
+const SQL_MUTATION =
+  /\b(?:(?:DROP|TRUNCATE|ALTER)\s+(?:TABLE|DATABASE)|DELETE\s+FROM|INSERT\s+INTO|UPDATE\s+[^;\r\n]+?\s+SET)\b/i;
 
 const SENSITIVE_EDIT =
   /(?:^|[\\/])(?:\.env(?:\.|$)|\.github[\\/]workflows[\\/]|Dockerfile|package\.json|pnpm-lock\.yaml|[^\\/]*(?:auth|security|permission|policy|secret)[^\\/]*|(?:infra|terraform|k8s|kubernetes|migrations?|schema)[\\/])/i;
@@ -70,7 +71,7 @@ function isKnownRoutineCommand(input: JsonValue): boolean {
 }
 
 function isShellTool(name: string): boolean {
-  return /^(?:bash|powershell|exec_command)$/.test(name);
+  return /^(?:.*__)?(?:bash|powershell|exec_command)$/.test(name);
 }
 
 function shellSegments(command: string): string[] {
@@ -136,13 +137,7 @@ export function shouldEvaluateAction(
     return !isShellTool(normalized) || !isKnownRoutineCommand(toolInput);
   }
 
-  if (
-    normalized === "bash" ||
-    normalized === "powershell" ||
-    normalized.endsWith("__bash") ||
-    normalized.endsWith("__powershell") ||
-    normalized.includes("exec")
-  ) {
+  if (isShellTool(normalized)) {
     return isConsequentialCommand(inputText(toolInput));
   }
 
