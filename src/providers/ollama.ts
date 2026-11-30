@@ -1,16 +1,19 @@
+import { classifyOllamaLocality, resolveModel, type OllamaConfig } from "../config.js";
 import { postJson } from "../http.js";
 import { validateDecisionResponse } from "../response.js";
 import type { DecisionProvider, DecisionRequest, DecisionResponse } from "../types.js";
 
-const DEFAULT_BASE_URL = "http://127.0.0.1:11434";
-const DEFAULT_MODEL = "nimble";
-
 export class OllamaProvider implements DecisionProvider {
   readonly id = "ollama";
-  readonly description = "Local Ollama /v1/systemone decision models";
+  readonly description = "Ollama /v1/systemone decision models";
+
+  constructor(private readonly config: OllamaConfig) {}
 
   async available() {
-    const baseUrl = (process.env.OLLAMA_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/$/, "");
+    const { baseUrl, loopback, localOnly } = this.config;
+    if (localOnly && !loopback) {
+      return { ok: false, detail: "Local-only mode requires a loopback Ollama endpoint." };
+    }
     try {
       const response = await fetch(`${baseUrl}/api/version`, {
         signal: AbortSignal.timeout(2_000),
@@ -28,10 +31,13 @@ export class OllamaProvider implements DecisionProvider {
   }
 
   async decide(request: DecisionRequest): Promise<DecisionResponse> {
-    const baseUrl = (process.env.OLLAMA_BASE_URL ?? DEFAULT_BASE_URL).replace(/\/$/, "");
-    const model = request.model ?? process.env.OLLAMA_DECISION_MODEL ?? DEFAULT_MODEL;
-    const timeoutMs = Number(process.env.OLLAMA_TIMEOUT_MS ?? "120000");
-    const keepAlive = process.env.OLLAMA_KEEP_ALIVE;
+    const { baseUrl, keepAlive, localOnly, timeoutMs } = this.config;
+    const model = resolveModel(this.config, request.model, "OLLAMA_ALLOWED_MODELS");
+    if (localOnly && classifyOllamaLocality(this.config, model) !== "local") {
+      throw new Error(
+        "Local-only mode requires a loopback endpoint and an approved local Ollama model.",
+      );
+    }
 
     const payload: Record<string, unknown> = {
       model,
@@ -41,7 +47,7 @@ export class OllamaProvider implements DecisionProvider {
     if (keepAlive) payload.keep_alive = keepAlive;
 
     const raw = await postJson(this.id, `${baseUrl}/v1/systemone`, payload, {
-      timeoutMs: Number.isFinite(timeoutMs) ? timeoutMs : 120_000,
+      timeoutMs,
     });
 
     return validateDecisionResponse(this.id, request, raw, model);

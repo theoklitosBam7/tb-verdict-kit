@@ -1,10 +1,13 @@
 import { isProbability } from "./probability.js";
-import { getProvider } from "./providers/index.js";
+import { getProvider, getProviderRegistry } from "./providers/index.js";
 import { gatePolicySchema, type GatePolicy } from "./schemas.js";
 import type { DecisionRequest, DecisionResponse, JsonValue } from "./types.js";
 
-export async function decide(request: DecisionRequest): Promise<DecisionResponse> {
-  return getProvider(request.provider).decide(request);
+export async function decide(
+  request: DecisionRequest,
+  registry = getProviderRegistry(),
+): Promise<DecisionResponse> {
+  return getProvider(request.provider, registry).decide(request);
 }
 
 export async function batchDecide(

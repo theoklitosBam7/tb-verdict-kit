@@ -57,6 +57,8 @@ The optional `inspect` script needs a newer Node.js release than the supported r
 
 The server reads environment variables from its process. It does not load `.env` itself. Set variables in your shell, MCP host, or process manager. In an MCP host config, you can also ask Node.js to load a local `.env` file with `--env-file`. See `.env.example` for the supported settings.
 
+The server validates provider configuration at startup. Restart the MCP connection after changing settings. Include the default provider in `DECISION_ALLOWED_PROVIDERS` when you set that list. Set `OLLAMA_ALLOWED_MODELS` or `TYPESAFE_ALLOWED_MODELS` to a comma-separated list of approved model names. Each list applies to both the provider's default model and per-call overrides.
+
 ## Local Ollama setup
 
 ```bash
@@ -79,6 +81,10 @@ pnpm run dev
 The provider availability check confirms that Ollama responds. It does not check whether the selected model is installed.
 
 The default model is `nimble`. The adapter has passed live text checks with `tev1:0.8b`, `tev1:4b` and `d1-omni:600m`. Select any model your Ollama server supports through `/v1/systemone`.
+
+An Ollama endpoint outside loopback requires HTTPS. For an existing trusted HTTP endpoint, set `OLLAMA_ALLOW_INSECURE_HTTP=true` explicitly or migrate the endpoint to HTTPS.
+
+For local-only use, set `DECISION_LOCAL_ONLY=true`, use a loopback Ollama endpoint, and list approved local models in `OLLAMA_ALLOWED_MODELS`. The MCP server blocks TypeSafe, non-loopback Ollama endpoints and known cloud model names such as `clef:cloud`. Disable cloud features on the Ollama server itself to prevent forwarding through custom aliases. [Ollama cloud settings](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
 
 You can override the model in each model-facing MCP call. To allow provider overrides, list each permitted provider first, for example `export DECISION_ALLOWED_PROVIDERS=ollama,typesafe`:
 

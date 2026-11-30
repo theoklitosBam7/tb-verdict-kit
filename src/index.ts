@@ -2,7 +2,7 @@ import { McpServer } from "@modelcontextprotocol/server";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { codexPreToolUseOutput, evaluateActionPolicy } from "./action-policy.js";
 import { batchDecide, decide, gate } from "./decision.js";
-import { listProviders } from "./providers/index.js";
+import { getProviderRegistry, listProviders } from "./providers/index.js";
 import type { JsonValue } from "./types.js";
 import {
   actionPolicyInputSchema,
@@ -185,12 +185,18 @@ function createServer(): McpServer {
           ...(await provider.available()),
         })),
       );
-      return ok({ default: process.env.DECISION_PROVIDER ?? "ollama", providers: entries });
+      return ok({ default: getProviderRegistry().defaultProvider, providers: entries });
     },
   );
 
   return server;
 }
 
-void serveStdio(createServer);
-console.error("Decision Models MCP server running on stdio");
+try {
+  getProviderRegistry();
+  void serveStdio(createServer);
+  console.error("Decision Models MCP server running on stdio");
+} catch (error) {
+  console.error(error instanceof Error ? error.message : "Invalid provider configuration.");
+  process.exitCode = 1;
+}

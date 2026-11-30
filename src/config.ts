@@ -1,0 +1,173 @@
+import { isIP } from "node:net";
+
+const providerIds = ["ollama", "typesafe"] as const;
+const MAX_TIMEOUT_MS = 2_147_483_647;
+
+export type ProviderId = (typeof providerIds)[number];
+
+type ModelConfig = Readonly<{
+  defaultModel: string;
+  allowedModels?: readonly string[];
+}>;
+
+export type OllamaConfig = ModelConfig &
+  Readonly<{
+    baseUrl: string;
+    loopback: boolean;
+    localOnly: boolean;
+    timeoutMs: number;
+    keepAlive?: string;
+  }>;
+
+export type TypeSafeConfig =
+  | Readonly<{ status: "inactive" | "invalid"; detail: string }>
+  | (ModelConfig & Readonly<{ status: "configured"; apiKey: string; timeoutMs: number }>);
+
+export type ProviderConfig = Readonly<{
+  defaultProvider: ProviderId;
+  allowedProviders: readonly ProviderId[];
+  ollama: OllamaConfig;
+  typesafe: TypeSafeConfig;
+}>;
+
+function parseProviderId(value: string, setting: string): ProviderId {
+  const provider = providerIds.find((id) => id === value);
+  if (!provider) throw new Error(`${setting} must name a supported provider.`);
+  return provider;
+}
+
+function parseList(value: string): readonly string[] {
+  return Object.freeze(
+    value
+      .split(",")
+      .map((entry) => entry.trim())
+      .filter(Boolean),
+  );
+}
+
+function parseBoolean(value: string | undefined, name: string): boolean {
+  if (value === undefined || value === "false") return false;
+  if (value === "true") return true;
+  throw new Error(`${name} must be true or false.`);
+}
+
+function parseTimeout(value: string | undefined, fallback: number, name: string): number {
+  const timeout = Number(value ?? fallback);
+  if (!Number.isInteger(timeout) || timeout < 1 || timeout > MAX_TIMEOUT_MS) {
+    throw new Error(`${name} must be an integer between 1 and ${MAX_TIMEOUT_MS}.`);
+  }
+  return timeout;
+}
+
+function readOllama(env: NodeJS.ProcessEnv, localOnly: boolean): OllamaConfig {
+  let url: URL;
+  try {
+    url = new URL(env.OLLAMA_BASE_URL ?? "http://127.0.0.1:11434");
+  } catch {
+    throw new Error("OLLAMA_BASE_URL must be an absolute HTTP or HTTPS URL.");
+  }
+  if (url.protocol !== "http:" && url.protocol !== "https:") {
+    throw new Error("OLLAMA_BASE_URL must be an absolute HTTP or HTTPS URL.");
+  }
+  if (url.username || url.password || /[?#]/.test(url.href)) {
+    throw new Error("OLLAMA_BASE_URL must omit credentials, queries and fragments.");
+  }
+  const host = url.hostname;
+  const loopback =
+    host === "localhost" || host === "[::1]" || (isIP(host) === 4 && host.startsWith("127."));
+  const insecureHttp = parseBoolean(env.OLLAMA_ALLOW_INSECURE_HTTP, "OLLAMA_ALLOW_INSECURE_HTTP");
+  if (url.protocol === "http:" && !loopback && !insecureHttp) {
+    throw new Error(
+      "Non-loopback Ollama endpoints require HTTPS or OLLAMA_ALLOW_INSECURE_HTTP=true.",
+    );
+  }
+  return Object.freeze({
+    baseUrl: url.href.replace(/\/+$/, ""),
+    loopback,
+    localOnly,
+    defaultModel: env.OLLAMA_DECISION_MODEL ?? "nimble",
+    allowedModels:
+      env.OLLAMA_ALLOWED_MODELS === undefined ? undefined : parseList(env.OLLAMA_ALLOWED_MODELS),
+    timeoutMs: parseTimeout(env.OLLAMA_TIMEOUT_MS, 120_000, "OLLAMA_TIMEOUT_MS"),
+    keepAlive: env.OLLAMA_KEEP_ALIVE,
+  });
+}
+
+function readTypeSafe(env: NodeJS.ProcessEnv, allowed: boolean): TypeSafeConfig {
+  const apiKey = env.TYPESAFE_API_KEY?.trim();
+  if (!apiKey) {
+    return Object.freeze({ status: "inactive", detail: "TYPESAFE_API_KEY is not configured." });
+  }
+  try {
+    if (!/^[!-~]+$/.test(apiKey)) {
+      throw new Error("TYPESAFE_API_KEY must be a single ASCII token.");
+    }
+    return Object.freeze({
+      status: "configured",
+      apiKey,
+      timeoutMs: parseTimeout(env.TYPESAFE_TIMEOUT_MS, 30_000, "TYPESAFE_TIMEOUT_MS"),
+      defaultModel: env.TYPESAFE_DECISION_MODEL?.trim() || "jev-latest",
+      allowedModels:
+        env.TYPESAFE_ALLOWED_MODELS === undefined
+          ? undefined
+          : parseList(env.TYPESAFE_ALLOWED_MODELS),
+    });
+  } catch (error) {
+    if (allowed) throw error;
+    return Object.freeze({
+      status: "invalid",
+      detail: "TypeSafe configuration is invalid.",
+    });
+  }
+}
+
+export function readProviderConfig(env: NodeJS.ProcessEnv): ProviderConfig {
+  const defaultProvider = parseProviderId(env.DECISION_PROVIDER ?? "ollama", "DECISION_PROVIDER");
+  const configured = env.DECISION_ALLOWED_PROVIDERS;
+  const allowedProviders = Object.freeze(
+    configured
+      ? parseList(configured).map((id) => parseProviderId(id, "DECISION_ALLOWED_PROVIDERS"))
+      : [defaultProvider],
+  );
+  if (!allowedProviders.includes(defaultProvider)) {
+    throw new Error("DECISION_ALLOWED_PROVIDERS must include DECISION_PROVIDER.");
+  }
+  const localOnly = parseBoolean(env.DECISION_LOCAL_ONLY, "DECISION_LOCAL_ONLY");
+  if (localOnly && defaultProvider === "typesafe") {
+    throw new Error("Local-only mode requires Ollama as the default provider.");
+  }
+  const typesafe: TypeSafeConfig = localOnly
+    ? Object.freeze({
+        status: "inactive",
+        detail: "Local-only mode does not allow the hosted TypeSafe provider.",
+      })
+    : readTypeSafe(env, allowedProviders.includes("typesafe"));
+  if (defaultProvider === "typesafe" && typesafe.status !== "configured") {
+    throw new Error(typesafe.detail);
+  }
+  return Object.freeze({
+    defaultProvider,
+    allowedProviders,
+    ollama: readOllama(env, localOnly),
+    typesafe,
+  });
+}
+
+export function resolveModel(
+  config: ModelConfig,
+  requested: string | undefined,
+  allowlistSetting: string,
+): string {
+  const model = requested ?? config.defaultModel;
+  if (config.allowedModels && !config.allowedModels.includes(model)) {
+    throw new Error(`The model is not allowed. Check ${allowlistSetting}.`);
+  }
+  return model;
+}
+
+export function classifyOllamaLocality(config: OllamaConfig, model: string) {
+  const modelName = model.split("/").at(-1) ?? model;
+  if (!config.loopback || /[:-]cloud(?:$|[-:@])/i.test(modelName)) return "non-local";
+  if (config.allowedModels?.includes(model)) return "local";
+  return "unknown";
+}
