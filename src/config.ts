@@ -4,6 +4,8 @@ import { DecisionError } from "./errors.js";
 const providerIds = ["ollama", "typesafe"] as const;
 const MAX_TIMEOUT_MS = 2_147_483_647;
 
+export type ActionPolicyFailureMode = "native" | "review" | "block";
+
 export type ProviderId = (typeof providerIds)[number];
 
 type ModelConfig = Readonly<{
@@ -26,6 +28,7 @@ export type TypeSafeConfig =
 
 export type ProviderConfig = Readonly<{
   actionPolicyTimeoutMs: number;
+  actionPolicyFailureMode: ActionPolicyFailureMode;
   defaultProvider: ProviderId;
   allowedProviders: readonly ProviderId[];
   ollama: OllamaConfig;
@@ -137,6 +140,15 @@ function readTypeSafe(env: NodeJS.ProcessEnv, allowed: boolean): TypeSafeConfig 
   }
 }
 
+export function readActionPolicyFailureMode(env: NodeJS.ProcessEnv): ActionPolicyFailureMode {
+  const mode = env.DECISION_ACTION_POLICY_FAILURE_MODE ?? "native";
+  if (mode === "native" || mode === "review" || mode === "block") return mode;
+  throw new DecisionError(
+    "configuration",
+    "DECISION_ACTION_POLICY_FAILURE_MODE must be native, review, or block.",
+  );
+}
+
 export function readProviderConfig(env: NodeJS.ProcessEnv): ProviderConfig {
   const defaultProvider = parseProviderId(env.DECISION_PROVIDER ?? "ollama", "DECISION_PROVIDER");
   const configured = env.DECISION_ALLOWED_PROVIDERS;
@@ -170,6 +182,7 @@ export function readProviderConfig(env: NodeJS.ProcessEnv): ProviderConfig {
   return Object.freeze({
     defaultProvider,
     allowedProviders,
+    actionPolicyFailureMode: readActionPolicyFailureMode(env),
     actionPolicyTimeoutMs: parseTimeout(
       env.DECISION_ACTION_POLICY_TIMEOUT_MS,
       25_000,

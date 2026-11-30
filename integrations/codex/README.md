@@ -1,6 +1,6 @@
 # Codex CLI integration
 
-Compatibility target: Codex CLI 0.160.1, the latest stable release on October 5, 2026.
+Policy failure behavior verified with Codex CLI 0.172.0.
 
 This integration uses the current Codex MCP and lifecycle-hook interfaces.
 
@@ -41,7 +41,17 @@ The matcher covers Codex shell and file-edit paths (`Bash`, `apply_patch`, and t
 - `review`: the hook adds model-visible context telling Codex that review is required. Current Codex does not support `permissionDecision: "ask"` for `PreToolUse`, so this result cannot force an approval dialog.
 - `block`: the hook returns `permissionDecision: "deny"`, which prevents the supported tool call.
 
-Codex hooks are a useful guardrail, not a complete authorization boundary. Keep native Codex permissions enabled for consequential actions.
+### Policy failures
+
+Set `DECISION_ACTION_POLICY_FAILURE_MODE` in the MCP server environment and reconnect Codex. A running policy tool applies this setting to provider failures, including inference deadlines and invalid responses.
+
+| Setting            | Result when the policy tool handles a failure                                             |
+| ------------------ | ----------------------------------------------------------------------------------------- |
+| `native` (default) | Returns no hook decision. Codex applies its normal permissions.                           |
+| `review`           | Adds model-visible context with the failure reason. Codex applies its normal permissions. |
+| `block`            | Returns a denial for the matched tool call.                                               |
+
+The setting applies only if the MCP tool can return a result. Codex CLI 0.172.0 ran a harmless Bash command when the hook's server was absent, when its server failed to start, and when the hook timed out before the server could respond. The same CLI blocked the command when the server hit its own inference deadline first and returned a denial in `block` mode. Keep native Codex permissions enabled for consequential actions. See the [Codex MCP hook documentation](https://learn.chatgpt.com/docs/hooks#mcp-tool-hooks).
 
 ## Optional workflow skill
 

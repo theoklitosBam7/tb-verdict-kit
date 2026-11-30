@@ -114,6 +114,7 @@ void test("Pi extension fails open when the policy module cannot load", async ()
   const notifications: Array<{ message: string; level?: string }> = [];
   const toolCallHandler = captureToolCallHandler((pi) => {
     decisionPolicy(pi, {
+      env: {},
       loadPolicy: async () => {
         throw new Error("policy module missing");
       },
@@ -138,7 +139,7 @@ void test("Pi extension fails open when the policy module cannot load", async ()
 
   assert.equal(result, undefined);
   assert.equal(notifications.length, 1);
-  assert.match(notifications[0]?.message ?? "", /policy module missing/i);
+  assert.match(notifications[0]?.message ?? "", /module_unavailable/);
   assert.equal(notifications[0]?.level, "warning");
 });
 
@@ -209,4 +210,70 @@ void test("Pi extension dynamically imports a policy module from DECISION_ACTION
     reason: "Decision model policy blocked this tool call: fixture blocked bash",
   });
   assert.equal(notifications.length, 0);
+});
+
+void test("Pi blocks a missing policy module in block mode and skips its own decision tools", async () => {
+  let attempts = 0;
+  const handler = captureToolCallHandler((pi) => {
+    decisionPolicy(pi, {
+      env: { DECISION_ACTION_POLICY_FAILURE_MODE: "block" },
+      loadPolicy: async () => {
+        attempts++;
+        throw new Error("sensitive internal details");
+      },
+    });
+  });
+  const ctx = {
+    hasUI: false,
+    ui: {
+      notify: () => assert.fail("No notification in a headless session"),
+      confirm: async () => assert.fail("Block mode should not prompt"),
+    },
+  };
+
+  assert.equal(
+    await handler({ toolName: "mcp__decision_models__decision_decide", input: {} }, ctx),
+    undefined,
+  );
+  assert.equal(attempts, 0);
+  assert.deepEqual(await handler({ toolName: "bash", input: { command: "git status" } }, ctx), {
+    block: true,
+    reason:
+      "Decision model policy blocked this tool call: Decision policy failed (module_unavailable)",
+  });
+  assert.equal(attempts, 1);
+});
+
+void test("Pi review of a policy failure requires a successful interactive confirmation", async () => {
+  const handler = captureToolCallHandler((pi) => {
+    decisionPolicy(pi, {
+      env: { DECISION_ACTION_POLICY_FAILURE_MODE: "review" },
+      loadPolicy: async () => {
+        throw new Error("missing module");
+      },
+    });
+  });
+  const event = { toolName: "bash", input: { command: "git status" } };
+  for (const outcome of ["approved", "rejected", "headless", "ui_error"] as const) {
+    const prompts: string[] = [];
+    const result = await handler(event, {
+      hasUI: outcome !== "headless",
+      ui: {
+        notify: () => assert.fail("Review mode uses confirmation"),
+        async confirm(_title, message) {
+          prompts.push(message);
+          if (outcome === "ui_error") throw new Error("UI disconnected");
+          return outcome === "approved";
+        },
+      },
+    });
+    assert.equal(prompts.length, outcome === "headless" ? 0 : 1);
+    if (prompts.length > 0) assert.match(prompts[0], /module_unavailable/);
+    if (outcome === "approved") {
+      assert.equal(result, undefined);
+    } else {
+      assert.ok(result && typeof result === "object" && "block" in result);
+      assert.equal(result.block, true);
+    }
+  }
 });

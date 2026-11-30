@@ -178,3 +178,17 @@ void test("a short action-policy timeout is validated when the server starts", (
     /DECISION_ACTION_POLICY_TIMEOUT_MS/,
   );
 });
+
+void test("action-policy failure mode is validated as a trusted startup setting", () => {
+  assert.equal(createProviderRegistry({}).actionPolicyFailureMode, "native");
+  for (const mode of ["native", "review", "block"]) {
+    assert.equal(
+      createProviderRegistry({ DECISION_ACTION_POLICY_FAILURE_MODE: mode }).actionPolicyFailureMode,
+      mode,
+    );
+  }
+  assert.throws(() => createProviderRegistry({ DECISION_ACTION_POLICY_FAILURE_MODE: "allow" }), {
+    code: "configuration",
+    message: /DECISION_ACTION_POLICY_FAILURE_MODE/,
+  });
+});

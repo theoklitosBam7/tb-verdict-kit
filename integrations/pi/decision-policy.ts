@@ -8,16 +8,19 @@ import type {
   ToolCallEventResult,
 } from "@earendil-works/pi-coding-agent";
 
+type FailureMode = "native" | "review" | "block";
+
 type ActionPolicyResult = {
+  status?: "evaluated" | "skipped" | "failed";
   action: "allow" | "review" | "block";
   reasons: string[];
-  evaluated: boolean;
 };
 
 type ActionPolicyModule = {
   evaluateActionPolicy(request: {
     toolName: string;
     toolInput: unknown;
+    failureMode: FailureMode;
   }): Promise<ActionPolicyResult>;
   isDecisionModelTool(toolName: string): boolean;
 };
@@ -53,30 +56,49 @@ async function importActionPolicyModule(
 }
 
 export function decisionPolicy(pi: ExtensionAPI, options: DecisionPolicyExtensionOptions = {}) {
+  // This extension can be copied, and must handle failures before the policy module loads.
+  const failureMode = (options.env ?? process.env).DECISION_ACTION_POLICY_FAILURE_MODE ?? "native";
   const loadPolicy = options.loadPolicy ?? (() => importActionPolicyModule(options));
 
   pi.on("tool_call", async (event: ToolCallEvent, ctx: ExtensionContext) => {
+    const toolName = event.toolName.toLowerCase();
+    if (toolName.includes("decision-models") || toolName.includes("decision_models")) return;
+
+    if (failureMode !== "native" && failureMode !== "review" && failureMode !== "block") {
+      return {
+        block: true,
+        reason: "DECISION_ACTION_POLICY_FAILURE_MODE must be native, review, or block.",
+      } satisfies ToolCallEventResult;
+    }
+
     let result: ActionPolicyResult;
+    let failureCode = "module_unavailable";
     try {
       const policy = await loadPolicy();
+      failureCode = "internal";
       if (policy.isDecisionModelTool(event.toolName)) return;
-
       result = await policy.evaluateActionPolicy({
         toolName: event.toolName,
         toolInput: event.input,
+        failureMode,
       });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : String(error);
-      if (ctx.hasUI) {
+    } catch {
+      result = {
+        status: "failed",
+        action: failureMode === "native" ? "allow" : failureMode,
+        reasons: [`Decision policy failed (${failureCode})`],
+      };
+    }
+
+    if (result.action === "allow") {
+      if (result.status === "failed" && ctx.hasUI) {
         ctx.ui.notify(
-          `Decision policy unavailable; using Pi's normal permissions: ${message}`,
+          `Decision policy unavailable. Using Pi's normal permissions. ${result.reasons.join(" ")}`,
           "warning",
         );
       }
       return;
     }
-
-    if (!result.evaluated || result.action === "allow") return;
 
     const reason = result.reasons.join("; ") || "Decision policy requires review.";
     if (result.action === "block") {
@@ -93,10 +115,18 @@ export function decisionPolicy(pi: ExtensionAPI, options: DecisionPolicyExtensio
       } satisfies ToolCallEventResult;
     }
 
-    const approved = await ctx.ui.confirm(
-      "Decision model review",
-      `${event.toolName}\n\n${reason}\n\nAllow this tool call?`,
-    );
+    let approved: boolean;
+    try {
+      approved = await ctx.ui.confirm(
+        "Decision model review",
+        `${event.toolName}\n\n${reason}\n\nAllow this tool call?`,
+      );
+    } catch {
+      return {
+        block: true,
+        reason: `Pi could not obtain approval for this tool call: ${reason}`,
+      } satisfies ToolCallEventResult;
+    }
 
     if (!approved) {
       return {

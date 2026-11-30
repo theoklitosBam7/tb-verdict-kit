@@ -1,11 +1,14 @@
-export type DecisionErrorCode =
-  | "cancelled"
-  | "timeout"
-  | "transport"
-  | "http"
-  | "invalid_request"
-  | "invalid_response"
-  | "configuration";
+export const decisionErrorCodes = [
+  "cancelled",
+  "timeout",
+  "transport",
+  "http",
+  "invalid_request",
+  "invalid_response",
+  "configuration",
+] as const;
+
+export type DecisionErrorCode = (typeof decisionErrorCodes)[number];
 
 export class DecisionError extends Error {
   constructor(

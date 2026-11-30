@@ -1,5 +1,7 @@
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
+import { readActionPolicyFailureMode } from "../../src/config.js";
 import { DecisionError } from "../../src/errors.js";
+import { validateDecisionResponse } from "../../src/response.js";
 import { createServer } from "../../src/server.js";
 import type { DecisionAnswer, DecisionProvider, DecisionQuestion } from "../../src/types.js";
 
@@ -25,9 +27,16 @@ function provider(id: string): DecisionProvider {
     async available() {
       return { ok: true };
     },
-    async decide({ state, model = "fixture-model", questions, context }) {
+    async decide(request) {
+      const { state, model = "fixture-model", questions, context } = request;
       if (state === "provider error") {
         throw new DecisionError("transport", "Fixture provider unavailable.");
+      }
+      if (model === "policy-timeout") {
+        throw new DecisionError("timeout", "Fixture deadline exceeded.");
+      }
+      if (model === "policy-invalid") {
+        return validateDecisionResponse(id, request, { answers: { risk: { noul: 2 } } }, model);
       }
       if (!context?.signal) throw new Error("MCP did not pass the per-request signal");
       return {
@@ -52,6 +61,7 @@ void serveStdio(() =>
   createServer({
     defaultProvider: "ollama",
     actionPolicyTimeoutMs: 25_000,
+    actionPolicyFailureMode: readActionPolicyFailureMode(process.env),
     getProvider: (id) => (id === "typesafe" ? typesafe : ollama),
     listProviders: () => [ollama, typesafe],
   }),

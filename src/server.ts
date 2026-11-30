@@ -200,6 +200,7 @@ export function createServer(registry: ProviderRegistry): McpServer {
             toolName: tool_name,
             toolInput: tool_input as JsonValue,
             scope,
+            failureMode: registry.actionPolicyFailureMode,
             provider,
             model,
             context: { signal: ctx.mcpReq.signal },

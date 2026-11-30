@@ -14,6 +14,7 @@ export function createProviderRegistry(env: NodeJS.ProcessEnv) {
 
   return {
     actionPolicyTimeoutMs: config.actionPolicyTimeoutMs,
+    actionPolicyFailureMode: config.actionPolicyFailureMode,
     defaultProvider: config.defaultProvider,
     getProvider(id: string = config.defaultProvider): DecisionProvider {
       const provider = providers.get(id);

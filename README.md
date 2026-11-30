@@ -61,7 +61,9 @@ The server reads environment variables from its process. It does not load `.env`
 
 The server validates provider configuration at startup. Restart the MCP connection after changing settings. Include the default provider in `DECISION_ALLOWED_PROVIDERS` when you set that list. Set `OLLAMA_ALLOWED_MODELS` or `TYPESAFE_ALLOWED_MODELS` to a comma-separated list of approved model names. Each list applies to both the provider's default model and per-call overrides.
 
-Action policy has a 25-second inference budget by default. Set `DECISION_ACTION_POLICY_TIMEOUT_MS` to adjust it. For a host hook, set this budget below the host's timeout.
+Action policy has a 25-second inference budget by default. Set `DECISION_ACTION_POLICY_TIMEOUT_MS` to adjust it. For a host hook, set this budget below the host's timeout. Set `DECISION_ACTION_POLICY_FAILURE_MODE` in the host or MCP server environment to choose `native` (the default), `review`, or `block` for failures the running integration can handle. See the [Codex guide](integrations/codex/README.md) and [Pi guide](integrations/pi/README.md) for host behavior.
+
+The normal `decision_action_policy` result reports `status` as `evaluated`, `skipped`, or `failed`. Skips and failures include a stable `reasonCode`. In `native` mode a failure has `action: "allow"` and `status: "failed"`. This tells the integration to defer to host permissions.
 
 ## Local Ollama setup
 

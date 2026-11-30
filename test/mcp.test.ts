@@ -225,6 +225,8 @@ for (const era of ["legacy", "modern"] as const) {
     const action = { tool_name: "Bash", tool_input: { command: "git status" } };
     await success("decision_action_policy", action, {
       action: "allow",
+      status: "skipped",
+      reasonCode: "out_of_scope",
       reasons: ["Action did not match the configured decision-review scope."],
       evaluated: false,
     });
@@ -235,6 +237,7 @@ for (const era of ["legacy", "modern"] as const) {
         action: "allow",
         reasons: [],
         evaluated: true,
+        status: "evaluated",
         provider: "ollama",
         model: "fixture-model",
         answers: {
@@ -279,3 +282,102 @@ for (const era of ["legacy", "modern"] as const) {
     assert.equal(providerError.content[0].text, "Fixture provider unavailable.");
   });
 }
+
+void test("Codex hook denies a handled provider timeout in block mode", async (t) => {
+  const client = openStdio(t, new URL("./fixtures/mcp-server.ts", import.meta.url), {
+    DECISION_ACTION_POLICY_FAILURE_MODE: "block",
+  });
+  await initializeLegacy(client);
+
+  const result = successSchema.parse(
+    await client.request("tools/call", {
+      name: "decision_action_policy",
+      arguments: {
+        tool_name: "Bash",
+        tool_input: { command: "git status" },
+        scope: "all",
+        output: "codex_pre_tool_use",
+        model: "policy-timeout",
+      },
+    }),
+  );
+  assert.deepEqual(result.structuredContent, {
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "deny",
+      permissionDecisionReason:
+        "Decision model policy blocked this action: Decision policy failed (timeout)",
+    },
+  });
+  assert.deepEqual(JSON.parse(result.content[0].text), result.structuredContent);
+});
+
+void test("invalid provider answers report a stable policy failure without trusting a call-time mode", async (t) => {
+  const client = openStdio(t, new URL("./fixtures/mcp-server.ts", import.meta.url), {
+    DECISION_ACTION_POLICY_FAILURE_MODE: "review",
+  });
+  await initializeLegacy(client);
+
+  const call = (output: string, extra: object = {}) =>
+    client.request("tools/call", {
+      name: "decision_action_policy",
+      arguments: {
+        tool_name: "Bash",
+        tool_input: { command: "git status" },
+        scope: "all",
+        output,
+        model: "policy-invalid",
+        ...extra,
+      },
+    });
+
+  const result = successSchema.parse(await call("result", { failureMode: "native" }));
+  assert.deepEqual(result.structuredContent, {
+    status: "failed",
+    action: "review",
+    evaluated: false,
+    reasonCode: "invalid_response",
+    reasons: ["Decision policy failed (invalid_response)"],
+  });
+  assert.deepEqual(JSON.parse(result.content[0].text), result.structuredContent);
+
+  const hook = successSchema.parse(await call("codex_pre_tool_use"));
+  const { hookSpecificOutput } = z
+    .object({
+      hookSpecificOutput: z.strictObject({
+        hookEventName: z.literal("PreToolUse"),
+        additionalContext: z.string(),
+      }),
+    })
+    .parse(hook.structuredContent);
+  assert.match(hookSpecificOutput.additionalContext, /invalid_response/);
+});
+
+void test("native policy failures and recursive skips make no Codex permission decision", async (t) => {
+  const client = openStdio(t, new URL("./fixtures/mcp-server.ts", import.meta.url));
+  await initializeLegacy(client);
+  const call = (tool_name: string, output: string) =>
+    client.request("tools/call", {
+      name: "decision_action_policy",
+      arguments: {
+        tool_name,
+        tool_input: { command: "git status" },
+        scope: "all",
+        output,
+        model: "policy-timeout",
+      },
+    });
+
+  const native = successSchema.parse(await call("Bash", "codex_pre_tool_use"));
+  assert.deepEqual(native.structuredContent, {});
+  const skipped = successSchema.parse(
+    await call("mcp__decision_models__decision_decide", "result"),
+  );
+  assert.deepEqual(skipped.structuredContent, {
+    action: "allow",
+    status: "skipped",
+    evaluated: false,
+    reasonCode: "recursive_tool",
+    reasons: ["Action did not match the configured decision-review scope."],
+  });
+});

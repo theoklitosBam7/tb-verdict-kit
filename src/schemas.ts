@@ -1,4 +1,5 @@
 import * as z from "zod/v4";
+import { decisionErrorCodes } from "./errors.js";
 
 const MAX_TEXT_LENGTH = 32_768;
 const MAX_DESCRIPTION_LENGTH = 4_096;
@@ -248,12 +249,26 @@ export const batchOutputSchema = z.object({
   results: z.array(decisionOutputSchema),
 });
 
-const actionPolicyResultSchema = gateOutputSchema.extend({
-  evaluated: z.boolean(),
-  provider: z.string().optional(),
-  model: z.string().optional(),
-  answers: decisionAnswersSchema.optional(),
-});
+const actionPolicyResultSchema = z.discriminatedUnion("status", [
+  gateOutputSchema.extend({
+    status: z.literal("evaluated"),
+    evaluated: z.literal(true),
+    provider: z.string(),
+    model: z.string().optional(),
+    answers: decisionAnswersSchema,
+  }),
+  gateOutputSchema.extend({
+    status: z.literal("skipped"),
+    action: z.literal("allow"),
+    evaluated: z.literal(false),
+    reasonCode: z.enum(["out_of_scope", "recursive_tool"]),
+  }),
+  gateOutputSchema.extend({
+    status: z.literal("failed"),
+    evaluated: z.literal(false),
+    reasonCode: z.enum([...decisionErrorCodes, "internal"]),
+  }),
+]);
 
 const codexHookResultSchema = z.strictObject({
   hookSpecificOutput: z.union([

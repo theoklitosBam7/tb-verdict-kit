@@ -1,4 +1,6 @@
+import type { ActionPolicyFailureMode } from "./config.js";
 import { decide, gate } from "./decision.js";
+import { DecisionError, type DecisionErrorCode } from "./errors.js";
 import { getProviderRegistry } from "./providers/index.js";
 import type { DecisionContext, DecisionRequest, DecisionResponse, JsonValue } from "./types.js";
 
@@ -10,17 +12,32 @@ export type ActionPolicyRequest = {
   provider?: string;
   model?: string;
   scope?: ActionPolicyScope;
+  failureMode?: ActionPolicyFailureMode;
   context?: DecisionContext;
 };
 
-export type ActionPolicyResult = {
-  action: "allow" | "review" | "block";
-  reasons: string[];
-  evaluated: boolean;
-  provider?: string;
-  model?: string;
-  answers?: Record<string, JsonValue>;
-};
+export type ActionPolicyResult = { reasons: string[] } & (
+  | {
+      status: "evaluated";
+      action: "allow" | "review" | "block";
+      evaluated: true;
+      provider: string;
+      model?: string;
+      answers: DecisionResponse["answers"];
+    }
+  | {
+      status: "skipped";
+      action: "allow";
+      evaluated: false;
+      reasonCode: "out_of_scope" | "recursive_tool";
+    }
+  | {
+      status: "failed";
+      action: "allow" | "review" | "block";
+      evaluated: false;
+      reasonCode: DecisionErrorCode | "internal";
+    }
+);
 
 type DecideFn = (request: DecisionRequest) => Promise<DecisionResponse>;
 
@@ -187,39 +204,55 @@ export async function evaluateActionPolicy(
   const scope = request.scope ?? "consequential";
   if (!shouldEvaluateAction(request.toolName, request.toolInput, scope)) {
     return {
+      status: "skipped",
+      reasonCode: isDecisionModelTool(request.toolName) ? "recursive_tool" : "out_of_scope",
       action: "allow",
       reasons: ["Action did not match the configured decision-review scope."],
       evaluated: false,
     };
   }
 
-  const deadlineAt = performance.now() + (timeoutMs ?? getProviderRegistry().actionPolicyTimeoutMs);
-  const response = await decideFn({
-    provider: request.provider,
-    model: request.model,
-    context: {
-      signal: request.context?.signal,
-      deadlineAt: Math.min(deadlineAt, request.context?.deadlineAt ?? Infinity),
-    },
-    state: {
-      tool_name: request.toolName,
-      tool_input: request.toolInput,
-    },
-    questions: actionPolicyQuestions,
-  });
+  try {
+    const deadlineAt =
+      performance.now() + (timeoutMs ?? getProviderRegistry().actionPolicyTimeoutMs);
+    const response = await decideFn({
+      provider: request.provider,
+      model: request.model,
+      context: {
+        signal: request.context?.signal,
+        deadlineAt: Math.min(deadlineAt, request.context?.deadlineAt ?? Infinity),
+      },
+      state: {
+        tool_name: request.toolName,
+        tool_input: request.toolInput,
+      },
+      questions: actionPolicyQuestions,
+    });
 
-  const gated = gate(response.answers, actionGatePolicy);
-  return {
-    ...gated,
-    evaluated: true,
-    provider: response.provider,
-    model: response.model,
-    answers: response.answers,
-  };
+    const gated = gate(response.answers, actionGatePolicy);
+    return {
+      ...gated,
+      status: "evaluated",
+      evaluated: true,
+      provider: response.provider,
+      model: response.model,
+      answers: response.answers,
+    };
+  } catch (error) {
+    const reasonCode = error instanceof DecisionError ? error.code : "internal";
+    const failureMode = request.failureMode ?? "native";
+    return {
+      status: "failed",
+      action: failureMode === "native" ? "allow" : failureMode,
+      reasons: [`Decision policy failed (${reasonCode})`],
+      evaluated: false,
+      reasonCode,
+    };
+  }
 }
 
 export function codexPreToolUseOutput(result: ActionPolicyResult): Record<string, JsonValue> {
-  if (!result.evaluated || result.action === "allow") return {};
+  if (result.action === "allow") return {};
 
   const reason = result.reasons.join("; ") || "Decision policy requires review.";
   if (result.action === "block") {
