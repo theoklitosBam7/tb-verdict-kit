@@ -313,10 +313,9 @@ export type ConsensusPolicyResult = {
   members: ConsensusPolicyMember[];
 };
 
-function checkPolicyConsensus(
+export function checkPolicyConsensusProfile(
   profile: ResolvedPolicyProfile,
   consensus: ResolvedConsensus,
-  registry: ProviderRegistry,
 ) {
   const policy = profile.definition;
   const definition = consensus.definition;
@@ -336,6 +335,16 @@ function checkPolicyConsensus(
       "The consensus profile must use the policy profile's template.",
     );
   }
+}
+
+function checkPolicyConsensus(
+  profile: ResolvedPolicyProfile,
+  consensus: ResolvedConsensus,
+  registry: ProviderRegistry,
+) {
+  checkPolicyConsensusProfile(profile, consensus);
+  const policy = profile.definition;
+  const definition = consensus.definition;
   checkMembers(definition, registry);
   if (definition.members.some(({ provider }) => !policy.providers.some((id) => id === provider))) {
     throw new DecisionError(

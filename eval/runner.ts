@@ -7,6 +7,7 @@ import { isProbability } from "../src/probability.js";
 import type { ProviderRegistry } from "../src/providers/index.js";
 import { runCascade, type ResolvedCascade } from "../src/routing/cascade.js";
 import {
+  checkPolicyConsensusProfile,
   evaluateConsensusActionPolicy,
   runConsensus,
   type ResolvedConsensus,
@@ -48,6 +49,7 @@ async function prepare(dataset: ReturnType<typeof parseDataset>, options: Evalua
   for (const { record, line } of dataset.records) {
     try {
       if ("profile" in record) {
+        if (options.cascade) throw new Error("Cascades do not support action records.");
         const { id, version } = record.profile;
         const key = `${id}@${version}`;
         let profile = profiles.get(key);
@@ -55,6 +57,7 @@ async function prepare(dataset: ReturnType<typeof parseDataset>, options: Evalua
           profile = loadPolicyProfile(key, templates);
           profiles.set(key, profile);
         }
+        if (options.consensus) checkPolicyConsensusProfile(profile, options.consensus);
         prepared.push({ kind: "action", record, profile });
         continue;
       }

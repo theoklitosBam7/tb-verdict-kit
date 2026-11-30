@@ -252,6 +252,8 @@ Each JSONL row has an `id`, `dataset_version`, `tags`, `state`, and `expected`. 
 
 Accuracy uses evaluated rows, with exact scores and a 0.5 cutoff for `noul`. Macro F1 and the sparse confusion matrix use classification rows, with classes grouped by answer type. The report also includes effective accuracy, effective false allows, and PR-risk mean absolute error. These metrics penalize failures and abstentions. See [Evaluation datasets and baselines](docs/evaluation.md#decision-tasks) for the rules. Brier scores use returned probabilities, and top-label calibration uses ten confidence bins. Latency p50 and p95 use nearest ranks over evaluated rows. Metrics with no applicable observations are `null`. The report records predictions and error codes without saving raw state or upstream error messages.
 
+Cascade benchmarks reject action records. Consensus action records must match the consensus template and any required policy profile. The runner checks every row before sampling.
+
 CI runs deterministic [evaluation fixtures](eval/fixtures). Run live benchmarks separately with an installed model and approved data.
 
 The [engineering datasets](eval/datasets) cover task routing, test depth, PR risk, security sensitivity, compatibility, and action policy. Each task has a development split and a held-out split. CI checks their integrity and split membership. See [Evaluation datasets and baselines](docs/evaluation.md) for the review rules, the acceptance criteria, and the recorded baseline results.

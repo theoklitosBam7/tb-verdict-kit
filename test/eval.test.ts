@@ -370,6 +370,26 @@ void test("a cascade benchmark counts abstentions and model calls", async () => 
     { seed: 1, cascade: cascades.get({ id: "fixture.cascade", version: 1 }) },
     registry,
   );
+  const action = JSON.stringify({
+    id: "unsupported-action",
+    dataset_version: "cascade@1",
+    tags: [],
+    state: { tool_name: "Bash", tool_input: { command: "git push" } },
+    profile: { id: "engineering-default", version: 1 },
+    expected: { type: "action", value: "review" },
+  });
+  await assert.rejects(
+    runEvaluation(
+      `${dataset}\n${action}`,
+      {
+        seed: 1,
+        limit: 1,
+        cascade: cascades.get({ id: "fixture.cascade", version: 1 }),
+      },
+      { ...registry, getProvider: () => assert.fail("Invalid dataset reached inference") },
+    ),
+    /dataset line 3/,
+  );
   assert.equal(report.provider, null);
   assert.deepEqual(report.model, { id: null, revision: null });
   assert.deepEqual(report.cascade, {
@@ -452,6 +472,7 @@ void test("a consensus benchmark applies conservative action aggregation", async
         id: "fixture.consensus",
         version: 1,
         template: { id: "engineering.action-risk", version: 1 },
+        policy_profile: { id: "engineering-default", version: 1 },
         members: [
           { provider: "ollama", model: "a" },
           { provider: "ollama", model: "b" },
@@ -470,6 +491,18 @@ void test("a consensus benchmark applies conservative action aggregation", async
     dataset,
     { seed: 1, consensus: consensuses.get({ id: "fixture.consensus", version: 1 }) },
     registry,
+  );
+  await assert.rejects(
+    runEvaluation(
+      dataset.replace('"engineering-default"', '"engineering-strict"'),
+      {
+        seed: 1,
+        limit: 1,
+        consensus: consensuses.get({ id: "fixture.consensus", version: 1 }),
+      },
+      { ...registry, getProvider: () => assert.fail("Invalid dataset reached inference") },
+    ),
+    /dataset line 1/,
   );
   assert.equal(report.provider, null);
   assert.deepEqual(report.model, { id: null, revision: null });
