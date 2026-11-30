@@ -1,3 +1,4 @@
+import { providerIds } from "../config.js";
 import { randomUUID } from "node:crypto";
 import type { RouteAttempt } from "../routing/router.js";
 
@@ -14,7 +15,7 @@ export type TelemetryDetails = {
 // consensus IDs come from trusted registries, so they carry no caller data.
 const CODE = /^[a-z][a-z_]{0,39}$/;
 const NAME = /^[A-Za-z0-9][A-Za-z0-9._:/-]{0,127}$/;
-const PROVIDERS = new Set(["ollama", "typesafe"]);
+const PROVIDERS = new Set<string>(providerIds);
 const ACTIONS = new Set(["allow", "review", "block"]);
 const OUTCOMES = new Set([
   "evaluated",

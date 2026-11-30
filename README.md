@@ -8,6 +8,7 @@ The server exposes the same MCP tools across providers. Set a default with `DECI
 
 - **Ollama** (`ollama`) uses System One decision models through `POST /v1/systemone`.
 - **TypeSafe AI** (`typesafe`) uses the official hosted Jev API at `https://api.typesafe.ai/v1/systemone`.
+- **OpenCode Go** (`opencode-go`) uses the hosted decision models of an OpenCode Go subscription, such as Jev, at `https://opencode.ai/inference/go/systemone/v1/systemone`. See [OpenCode Go setup](#opencode-go-setup).
 
 To add a provider, implement `DecisionProvider` in `src/providers/` and register it in `src/providers/index.ts`.
 
@@ -312,6 +313,17 @@ To keep Ollama as the default, set `DECISION_ALLOWED_PROVIDERS=ollama,typesafe` 
 For TypeSafe, `decision_providers` calls `GET https://api.typesafe.ai/v1/models` with the same key and origin as inference. The call lists models and runs no inference. It reports a rejected key as `unauthenticated`. Before this change, `ok` was `true` for any configured key. It is now `false` when the key is rejected or the API cannot be reached.
 
 If you used the former community provider, replace `jev` with `typesafe` in provider settings and tool calls. Remove the old `JEV_*` settings and use a key issued by TypeSafe AI.
+
+## OpenCode Go setup
+
+[OpenCode Go](https://opencode.ai/docs/console/go) serves hosted decision models in the same System One format as TypeSafe. Create an API key in the [OpenCode Console](https://opencode.ai/console) with a Go subscription, and set `OPENCODE_GO_API_KEY` in the MCP server environment. To load it from a file, start the server with `node --env-file=/path/to/file dist/index.js`.
+
+- Add `opencode-go` to `DECISION_ALLOWED_PROVIDERS`. A call then selects it with `"provider": "opencode-go"`, or you set `DECISION_PROVIDER=opencode-go`.
+- `OPENCODE_GO_DECISION_MODEL` defaults to `jev-1.14`. `OPENCODE_GO_ALLOWED_MODELS` limits the models. The decision models are `jev-1.14`, `gemini-decision-1`, and `gpt-6-luna-decision`. Only `jev-1.14` has zero data retention.
+- `OPENCODE_GO_TIMEOUT_MS` changes the 30-second timeout.
+- The server sends the key only to the inference URL. `decision_providers` reads the public model list at `https://opencode.ai/inference/go/v1/models` without the key and reports only models of type `decision`.
+- Every OpenCode Go model is non-local. Local-only mode rejects the provider. The bundled policy profiles do not list `opencode-go`, so action policy returns review before any request.
+- Decision models use the Go allowance at list price. A 401 means the key was rejected. A 403 means the key has no Go subscription.
 
 ## Generic decision request
 

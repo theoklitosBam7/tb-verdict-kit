@@ -59,7 +59,7 @@ export const providerFields = {
     .max(MAX_NAME_LENGTH)
     .optional()
     .describe(
-      "Decision provider, for example 'ollama' or 'typesafe'. Uses DECISION_PROVIDER when omitted.",
+      "Decision provider, for example 'ollama', 'typesafe' or 'opencode-go'. Uses DECISION_PROVIDER when omitted.",
     ),
   model: z
     .string()

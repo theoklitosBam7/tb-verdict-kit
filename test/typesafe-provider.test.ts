@@ -32,7 +32,7 @@ void test("the removed community provider cannot be discovered or selected", asy
   );
   assert.deepEqual(
     registry.listProviders().map(({ id }) => id),
-    ["ollama", "typesafe"],
+    ["ollama", "typesafe", "opencode-go"],
   );
   assert.equal(send.mock.callCount(), 0);
 });

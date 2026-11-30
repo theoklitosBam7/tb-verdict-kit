@@ -1,4 +1,5 @@
 import * as z from "zod/v4";
+import { providerIds } from "../config.js";
 import { decisionErrorCodes } from "../errors.js";
 import {
   choiceGateRuleSchema,
@@ -22,10 +23,7 @@ export const policyProfileSchema = templateIdentitySchema
     required_answers: z.array(answerName).min(1).max(50),
     scope: z.enum(["consequential", "strict", "all"]),
     failure_mode: z.enum(["native", "review", "block"]),
-    providers: z
-      .array(z.enum(["ollama", "typesafe"]))
-      .min(1)
-      .max(2),
+    providers: z.array(z.enum(providerIds)).min(1).max(2),
     data: z.enum(["reduced_non_local", "local_only"]),
     rules: rulesSchema,
   })

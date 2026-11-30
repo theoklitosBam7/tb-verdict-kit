@@ -102,3 +102,10 @@ void test("telemetry rejects devices and refuses a symlink created after configu
     assert.throws(() => readTelemetryConfig({ DECISION_TELEMETRY_FILE: path }), /regular file/);
   }
 });
+
+void test("events keep every supported provider ID", () => {
+  for (const provider of ["ollama", "typesafe", "opencode-go"]) {
+    const event = toolEvent("decision_decide", { structuredContent: { provider } }, 1);
+    assert.equal(event.provider, provider);
+  }
+});

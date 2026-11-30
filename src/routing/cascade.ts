@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import * as z from "zod/v4";
+import { providerIds } from "../config.js";
 import { decisionStopError } from "../concurrency.js";
 import { routeDecision } from "../decision.js";
 import { DecisionError, type DecisionErrorCode } from "../errors.js";
@@ -19,7 +20,7 @@ import type {
 } from "../types.js";
 
 const stageSchema = z.strictObject({
-  provider: z.enum(["ollama", "typesafe"]),
+  provider: z.enum(providerIds),
   model: z.string().min(1).max(256),
   // The evaluated model revision, at least the 12-character Ollama ID prefix of its digest.
   revision: z.string().regex(/^[0-9a-f]{12,64}$/),

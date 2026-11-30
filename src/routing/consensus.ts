@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import * as z from "zod/v4";
+import { providerIds } from "../config.js";
 import { effectiveScope, type ActionPolicyRequest } from "../action-policy.js";
 import { decisionStopError } from "../concurrency.js";
 import { routeDecision } from "../decision.js";
@@ -16,7 +17,7 @@ import { templateIdentitySchema, type TemplateIdentity } from "../templates/sche
 import type { DecisionContext, DecisionQuestions, DecisionResponse, JsonValue } from "../types.js";
 
 const memberSchema = z.strictObject({
-  provider: z.enum(["ollama", "typesafe"]),
+  provider: z.enum(providerIds),
   model: z.string().min(1).max(256),
   revision: z
     .string()

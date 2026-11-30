@@ -1,15 +1,22 @@
-import { classifyOllamaLocality, readProviderConfig, resolveModel } from "../config.js";
+import {
+  allowlistSetting,
+  classifyOllamaLocality,
+  readProviderConfig,
+  resolveModel,
+} from "../config.js";
 import { DecisionError } from "../errors.js";
 import type { DecisionProvider } from "../types.js";
 import { notConfigured } from "./discovery.js";
 import { OllamaProvider } from "./ollama.js";
-import { TypeSafeProvider } from "./typesafe.js";
+import { createOpenCodeGoProvider } from "./opencode-go.js";
+import { createTypeSafeProvider } from "./typesafe.js";
 
 export function createProviderRegistry(env: NodeJS.ProcessEnv) {
   const config = readProviderConfig(env);
   const providers = new Map<string, DecisionProvider>([
     ["ollama", new OllamaProvider(config.ollama)],
-    ["typesafe", new TypeSafeProvider(config.typesafe)],
+    ["typesafe", createTypeSafeProvider(config.typesafe)],
+    ["opencode-go", createOpenCodeGoProvider(config.opencodeGo)],
   ]);
   const allowedProviders = new Set<string>(config.allowedProviders);
 
@@ -32,7 +39,8 @@ export function createProviderRegistry(env: NodeJS.ProcessEnv) {
 
   function configuredSettings(id: string) {
     getProvider(id);
-    const settings = id === "ollama" ? config.ollama : config.typesafe;
+    const settings =
+      id === "ollama" ? config.ollama : id === "typesafe" ? config.typesafe : config.opencodeGo;
     if ("status" in settings && settings.status !== "configured") {
       throw new DecisionError("configuration", settings.detail);
     }
@@ -40,11 +48,7 @@ export function createProviderRegistry(env: NodeJS.ProcessEnv) {
   }
 
   function effectiveModel(id: string = config.defaultProvider, requestedModel?: string) {
-    return resolveModel(
-      configuredSettings(id),
-      requestedModel,
-      id === "ollama" ? "OLLAMA_ALLOWED_MODELS" : "TYPESAFE_ALLOWED_MODELS",
-    );
+    return resolveModel(configuredSettings(id), requestedModel, allowlistSetting(id));
   }
 
   function locality(id: string, model: string) {

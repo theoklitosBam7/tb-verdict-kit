@@ -3,7 +3,7 @@ import { isIP } from "node:net";
 import { isAbsolute } from "node:path";
 import { DecisionError } from "./errors.js";
 
-const providerIds = ["ollama", "typesafe"] as const;
+export const providerIds = ["ollama", "typesafe", "opencode-go"] as const;
 const MAX_TIMEOUT_MS = 2_147_483_647;
 
 export type ActionPolicyFailureMode = "native" | "review" | "block";
@@ -24,7 +24,8 @@ export type OllamaConfig = ModelConfig &
     keepAlive?: string;
   }>;
 
-export type TypeSafeConfig =
+// Settings for a hosted System One provider, such as TypeSafe or OpenCode Go.
+export type HostedConfig =
   | Readonly<{ status: "inactive" | "invalid"; detail: string }>
   | (ModelConfig & Readonly<{ status: "configured"; apiKey: string; timeoutMs: number }>);
 
@@ -50,7 +51,8 @@ export type ProviderConfig = Readonly<{
   defaultProvider: ProviderId;
   allowedProviders: readonly ProviderId[];
   ollama: OllamaConfig;
-  typesafe: TypeSafeConfig;
+  typesafe: HostedConfig;
+  opencodeGo: HostedConfig;
 }>;
 
 function parseProviderId(value: string, setting: string): ProviderId {
@@ -140,34 +142,43 @@ function readOllama(env: NodeJS.ProcessEnv, localOnly: boolean): OllamaConfig {
   });
 }
 
-function readTypeSafe(env: NodeJS.ProcessEnv, allowed: boolean): TypeSafeConfig {
-  const apiKey = env.TYPESAFE_API_KEY?.trim();
+type HostedSpec = Readonly<{ id: ProviderId; prefix: string; label: string; defaultModel: string }>;
+
+const hostedSpecs = [
+  { id: "typesafe", prefix: "TYPESAFE", label: "TypeSafe", defaultModel: "jev-latest" },
+  { id: "opencode-go", prefix: "OPENCODE_GO", label: "OpenCode Go", defaultModel: "jev-1.14" },
+] as const satisfies readonly HostedSpec[];
+
+// The allowlist setting that names the approved models of each provider.
+export function allowlistSetting(provider: string): string {
+  const spec = hostedSpecs.find(({ id }) => id === provider);
+  return spec ? `${spec.prefix}_ALLOWED_MODELS` : "OLLAMA_ALLOWED_MODELS";
+}
+
+function readHosted(env: NodeJS.ProcessEnv, spec: HostedSpec, allowed: boolean): HostedConfig {
+  const { prefix, label } = spec;
+  const apiKey = env[`${prefix}_API_KEY`]?.trim();
   if (!apiKey) {
-    return Object.freeze({ status: "inactive", detail: "TYPESAFE_API_KEY is not configured." });
+    return Object.freeze({ status: "inactive", detail: `${prefix}_API_KEY is not configured.` });
   }
   try {
     if (!/^[!-~]+$/.test(apiKey)) {
-      throw new DecisionError("configuration", "TYPESAFE_API_KEY must be a single ASCII token.");
+      throw new DecisionError("configuration", `${prefix}_API_KEY must be a single ASCII token.`);
     }
+    const allowedModels = env[`${prefix}_ALLOWED_MODELS`];
     return Object.freeze({
       status: "configured",
       apiKey,
-      timeoutMs: parseTimeout(env.TYPESAFE_TIMEOUT_MS, 30_000, "TYPESAFE_TIMEOUT_MS"),
+      timeoutMs: parseTimeout(env[`${prefix}_TIMEOUT_MS`], 30_000, `${prefix}_TIMEOUT_MS`),
       defaultModel: validateModelName(
-        env.TYPESAFE_DECISION_MODEL ?? "jev-latest",
-        "TYPESAFE_DECISION_MODEL",
+        env[`${prefix}_DECISION_MODEL`] ?? spec.defaultModel,
+        `${prefix}_DECISION_MODEL`,
       ),
-      allowedModels:
-        env.TYPESAFE_ALLOWED_MODELS === undefined
-          ? undefined
-          : parseList(env.TYPESAFE_ALLOWED_MODELS),
+      allowedModels: allowedModels === undefined ? undefined : parseList(allowedModels),
     });
   } catch (error) {
     if (allowed) throw error;
-    return Object.freeze({
-      status: "invalid",
-      detail: "TypeSafe configuration is invalid.",
-    });
+    return Object.freeze({ status: "invalid", detail: `${label} configuration is invalid.` });
   }
 }
 
@@ -249,7 +260,7 @@ function readRouting(
   env: NodeJS.ProcessEnv,
   allowedProviders: readonly ProviderId[],
   ollama: OllamaConfig,
-  typesafe: TypeSafeConfig,
+  hosted: Readonly<Record<Exclude<ProviderId, "ollama">, HostedConfig>>,
 ): RoutingConfig {
   const allowRemote = parseBoolean(
     env.DECISION_FALLBACK_ALLOW_REMOTE,
@@ -278,9 +289,10 @@ function readRouting(
       resolveModel(ollama, model, "OLLAMA_ALLOWED_MODELS");
       locality = classifyOllamaLocality(ollama, model);
     } else {
-      if (typesafe.status !== "configured")
-        throw new DecisionError("configuration", typesafe.detail);
-      resolveModel(typesafe, model, "TYPESAFE_ALLOWED_MODELS");
+      const settings = hosted[provider];
+      if (settings.status !== "configured")
+        throw new DecisionError("configuration", settings.detail);
+      resolveModel(settings, model, allowlistSetting(provider));
     }
     if (locality !== "local" && (ollama.localOnly || !allowRemote)) {
       throw new DecisionError(
@@ -342,25 +354,28 @@ export function readProviderConfig(env: NodeJS.ProcessEnv): ProviderConfig {
     );
   }
   const localOnly = parseBoolean(env.DECISION_LOCAL_ONLY, "DECISION_LOCAL_ONLY");
-  if (localOnly && defaultProvider === "typesafe") {
+  if (localOnly && defaultProvider !== "ollama") {
     throw new DecisionError(
       "configuration",
       "Local-only mode requires Ollama as the default provider.",
     );
   }
-  const typesafe: TypeSafeConfig = localOnly
-    ? Object.freeze({
-        status: "inactive",
-        detail: "Local-only mode does not allow the hosted TypeSafe provider.",
-      })
-    : readTypeSafe(env, allowedProviders.includes("typesafe"));
-  if (defaultProvider === "typesafe" && typesafe.status !== "configured") {
-    throw new DecisionError("configuration", typesafe.detail);
-  }
+  const [typesafe, opencodeGo] = hostedSpecs.map((spec): HostedConfig => {
+    const settings: HostedConfig = localOnly
+      ? Object.freeze({
+          status: "inactive",
+          detail: `Local-only mode does not allow the hosted ${spec.label} provider.`,
+        })
+      : readHosted(env, spec, allowedProviders.includes(spec.id));
+    if (defaultProvider === spec.id && settings.status !== "configured") {
+      throw new DecisionError("configuration", settings.detail);
+    }
+    return settings;
+  });
   const ollama = readOllama(env, localOnly);
   return Object.freeze({
     cache: readCacheConfig(env),
-    routing: readRouting(env, allowedProviders, ollama, typesafe),
+    routing: readRouting(env, allowedProviders, ollama, { typesafe, "opencode-go": opencodeGo }),
     defaultProvider,
     allowedProviders,
     actionPolicyFailureMode: readActionPolicyFailureMode(env),
@@ -372,6 +387,7 @@ export function readProviderConfig(env: NodeJS.ProcessEnv): ProviderConfig {
     ),
     ollama,
     typesafe,
+    opencodeGo,
   });
 }
 
