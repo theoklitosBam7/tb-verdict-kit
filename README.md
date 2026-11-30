@@ -10,7 +10,7 @@ The server exposes the same MCP tools across providers. Set a default with `DECI
 - **TypeSafe AI** (`typesafe`) uses the official hosted Jev API at `https://api.typesafe.ai/v1/systemone`.
 - **OpenCode Go** (`opencode-go`) uses the hosted decision models of an OpenCode Go subscription, such as Jev, at `https://opencode.ai/inference/go/systemone/v1/systemone`. See [OpenCode Go setup](#opencode-go-setup).
 
-To add a provider, implement `DecisionProvider` in `src/providers/` and register it in `src/providers/index.ts`.
+To add a provider, see [Add another provider](#add-another-provider).
 
 ## MCP tools
 
@@ -51,6 +51,7 @@ Policy outputs are advisory, not an authorization boundary. Keep your MCP host's
 - [pnpm](https://pnpm.io) (pinned in `packageManager` in `package.json`)
 - For Ollama: Ollama and a decision model
 - For official TypeSafe AI: a `TYPESAFE_API_KEY`
+- For OpenCode Go: an `OPENCODE_GO_API_KEY` from an account with a Go subscription
 
 ## Install
 
@@ -65,7 +66,7 @@ The optional `inspect` script needs a newer Node.js release than the supported r
 
 The server reads environment variables from its process. It does not load `.env` itself. Set variables in your shell, MCP host, or process manager. In an MCP host config, you can also ask Node.js to load a local `.env` file with `--env-file`. See `.env.example` for the supported settings.
 
-The server validates provider configuration at startup. Restart the MCP connection after changing settings. Include the default provider in `DECISION_ALLOWED_PROVIDERS` when you set that list. Set `OLLAMA_ALLOWED_MODELS` or `TYPESAFE_ALLOWED_MODELS` to a comma-separated list of approved model names. Each list applies to both the provider's default model and per-call overrides. Model names must be nonblank, at most 256 characters, and free of surrounding whitespace and control characters. Omit the model setting to use the built-in default.
+The server validates provider configuration at startup. Restart the MCP connection after changing settings. Include the default provider in `DECISION_ALLOWED_PROVIDERS` when you set that list. Set `OLLAMA_ALLOWED_MODELS`, `TYPESAFE_ALLOWED_MODELS`, or `OPENCODE_GO_ALLOWED_MODELS` to a comma-separated list of approved model names. Each list applies to both the provider's default model and per-call overrides. Model names must be nonblank, at most 256 characters, and free of surrounding whitespace and control characters. Omit the model setting to use the built-in default.
 
 Action policy has a 25-second inference budget by default. Set `DECISION_ACTION_POLICY_TIMEOUT_MS` to adjust it. For a host hook, set this budget below the host's timeout. Set `DECISION_ACTION_POLICY_FAILURE_MODE` in the host or MCP server environment to choose `native` (the default), `review`, or `block` for failures the running integration can handle. See the [Codex guide](integrations/codex/README.md) and [Pi guide](integrations/pi/README.md) for host behavior.
 
@@ -140,7 +141,7 @@ When retries or fallback are enabled, results from the cached decision tools inc
 
 - Each stage has a provider, a model, the evaluated model revision, and a minimum margin. The margin is the gap between the two most likely answers. For a `noul` answer, it is the distance of the probability from 0.5, doubled. With several questions, the least certain answer decides.
 - A stage accepts an answer only when the margin is at least its minimum. It does not accept an incomplete distribution or a choice below the top class.
-- A stage runs only when discovery reports the model as `ready` at the evaluated revision. Otherwise, it reports `uncalibrated` and does not call the model. TypeSafe does not report revisions, so its stages never run.
+- A stage runs only when discovery reports the model as `ready` at the evaluated revision. Otherwise, it reports `uncalibrated` and does not call the model. TypeSafe and OpenCode Go do not report revisions, so their stages never run.
 - `max_attempts` limits stages that run. `max_non_local_attempts` limits stages that run on non-local targets. A stage and its retries use one attempt. Evaluation reports count each actual provider call, including retries, for both cascade and consensus.
 - Before the first call, every stage must pass the provider allowlist, the model allowlist, and local-only mode. All stages share one deadline.
 
@@ -166,7 +167,7 @@ The result has `status`, `result` when the status is `agreed`, and one `members`
 
 For action policy, each member's answers go through the policy profile's rules. A valid `block` from any member gives `block`, even if another member fails. An `allow` requires quorum and a valid `allow` from every attempted member. All other outcomes require review.
 
-`engineering.action-risk.consensus@1` runs `d1-omni:600m` and `d3:4b` with a quorum of 2. Add both models to `OLLAMA_ALLOWED_MODELS`. On the action-policy held-out split, it met the S13 action-policy criteria. See [Evaluation datasets and baselines](docs/evaluation.md#multi-model-consensus).
+`engineering.action-risk.consensus@1` runs `d1-omni:600m` and `d3:4b` with a quorum of 2. Add both models to `OLLAMA_ALLOWED_MODELS`. On the action-policy held-out split, it met the action-policy acceptance criteria. See [Evaluation datasets and baselines](docs/evaluation.md#multi-model-consensus).
 
 ### Consensus for live action policy
 
@@ -177,7 +178,7 @@ By default, `decision_action_policy` and the Codex hook use one model. To use a 
 - The result has `status`, `action`, `reasonCode` (such as `consensus_allow` or `consensus_disagreement`), `profile`, `consensus`, and one `members` entry per member. Codex hook results carry `profile`, `consensus`, and `reasonCode` in `decision-models/policy` metadata. Observation mode records the consensus result.
 - When fewer than `quorum` members return a valid result, for example because Ollama is not running, the action is `review`. `DECISION_ACTION_POLICY_FAILURE_MODE` does not apply.
 - A block from one member is a block, even when the other member asks for review. The three false blocks in the evaluation were all of this kind: `d1-omni:600m` blocked and `d3:4b` asked for review.
-- Each action takes about 2 seconds longer than with `tev1:0.8b`, which is well within the 25-second budget.
+- The members run at the same time, so an action takes about as long as with `d3:4b` alone. That is about 2 seconds more than the `tev1:0.8b` baseline and well within the 25-second budget.
 
 The setting is opt-in, and it is not the default, because the evidence is small. The held-out run had 1 false allow in 10 risky actions, exactly at the 0.1 limit, and one more false allow would fail. Re-run the comparison with a larger held-out split before you consider consensus as the default.
 
@@ -216,7 +217,7 @@ The server has no OpenTelemetry exporter. An exporter would add dependencies tha
 | `model_unsupported` | Ollama lists the default model without the `decision` capability.                           |
 | `unknown`           | The checks could not prove readiness, for example when the model list has no capabilities.  |
 
-When the provider can list its models, the result includes `questionTypes` and a `models` list. The list contains only the models that the server accepts: the entries of `OLLAMA_ALLOWED_MODELS` or `TYPESAFE_ALLOWED_MODELS`, or the default model when no allowlist is set. Each model has a `status` (`ready`, `missing`, `unsupported`, or `unknown`), a `locality` (`local`, `non-local`, or `unknown`), and a `default` flag. Ollama models also include their digest as `revision`. TypeSafe does not report revisions.
+When the provider can list its models, the result includes `questionTypes` and a `models` list. The list contains only the models that the server accepts: the entries of `OLLAMA_ALLOWED_MODELS`, `TYPESAFE_ALLOWED_MODELS`, or `OPENCODE_GO_ALLOWED_MODELS`, or the default model when no allowlist is set. Each model has a `status` (`ready`, `missing`, `unsupported`, or `unknown`), a `locality` (`local`, `non-local`, or `unknown`), and a `default` flag. Ollama models also include their digest as `revision`. TypeSafe and OpenCode Go do not report revisions.
 
 Discovery does not run inference or contact denied providers. Those providers remain in the list as inactive. In local-only mode, discovery omits non-local models. Ollama uses `GET /api/tags`. A model name without a tag matches the `latest` tag. Each server process reuses a discovery result for 10 seconds.
 
@@ -267,10 +268,9 @@ The [engineering datasets](eval/datasets) cover task routing, test depth, PR ris
 
 ```bash
 ollama pull d3:4b
-# or
-ollama pull tev1
-# or the smaller model
-ollama pull tev1:0.8b
+# Also needed for the bundled cascade and consensus profiles
+ollama pull strands-decider:2b
+ollama pull d1-omni:600m
 ```
 
 Set:
@@ -284,13 +284,13 @@ pnpm run dev
 
 `decision_providers` reads the installed models from Ollama and reports whether each approved model is installed and supports decisions. See [Provider readiness](#provider-readiness).
 
-The default model is `d3:4b`. It had the best overall development results in the [evaluation](docs/evaluation.md), with a lower latency than `nimble:9b`. The adapter has passed live text checks with `tev1:0.8b`, `tev1:4b` and `d1-omni:600m`. Select any model your Ollama server supports through `/v1/systemone`.
+The default model is `d3:4b`. Of the seven local models in the [evaluation](docs/evaluation.md), it had the best overall development results, and it was faster than `nimble:9b`. You can select any model that your Ollama server supports through `/v1/systemone`. When you set `OLLAMA_ALLOWED_MODELS`, add the model to that list.
 
 An Ollama endpoint outside loopback requires HTTPS. For an existing trusted HTTP endpoint, set `OLLAMA_ALLOW_INSECURE_HTTP=true` explicitly or migrate the endpoint to HTTPS.
 
-For local-only use, set `DECISION_LOCAL_ONLY=true`, use a loopback Ollama endpoint, and list approved local models in `OLLAMA_ALLOWED_MODELS`. The MCP server blocks TypeSafe, non-loopback Ollama endpoints and known cloud model names such as `clef:cloud`. Disable cloud features on the Ollama server itself to prevent forwarding through custom aliases. [Ollama cloud settings](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
+For local-only use, set `DECISION_LOCAL_ONLY=true`, use a loopback Ollama endpoint, and list approved local models in `OLLAMA_ALLOWED_MODELS`. The MCP server blocks TypeSafe, OpenCode Go, non-loopback Ollama endpoints and known cloud model names such as `clef:cloud`. Disable cloud features on the Ollama server itself to prevent forwarding through custom aliases. [Ollama cloud settings](https://docs.ollama.com/faq#how-do-i-disable-ollamas-cloud-features)
 
-You can override the model in each model-facing MCP call. To allow provider overrides, list each permitted provider first, for example `export DECISION_ALLOWED_PROVIDERS=ollama,typesafe`:
+You can override the model in each model-facing MCP call. To allow provider overrides, list each permitted provider first, for example `export DECISION_ALLOWED_PROVIDERS=ollama,typesafe`. This `decision_classify` call selects another local model:
 
 ```json
 {
@@ -312,7 +312,7 @@ Create an API key in the TypeSafe console and set `TYPESAFE_API_KEY` in your MCP
 
 To keep Ollama as the default, set `DECISION_ALLOWED_PROVIDERS=ollama,typesafe` and pass `"provider": "typesafe"` when you want a hosted decision. A per-call `model` takes precedence over `TYPESAFE_DECISION_MODEL`, which defaults to `jev-latest`. Set `TYPESAFE_TIMEOUT_MS` to change the default 30-second timeout.
 
-For TypeSafe, `decision_providers` calls `GET https://api.typesafe.ai/v1/models` with the same key and origin as inference. The call lists models and runs no inference. It reports a rejected key as `unauthenticated`. Before this change, `ok` was `true` for any configured key. It is now `false` when the key is rejected or the API cannot be reached.
+For TypeSafe, `decision_providers` calls `GET https://api.typesafe.ai/v1/models` with the same key and origin as inference. The call lists models and runs no inference. It reports a rejected key as `unauthenticated`, and `ok` is `false` when the key is rejected or the API cannot be reached.
 
 If you used the former community provider, replace `jev` with `typesafe` in provider settings and tool calls. Remove the old `JEV_*` settings and use a key issued by TypeSafe AI.
 
@@ -324,7 +324,7 @@ If you used the former community provider, replace `jev` with `typesafe` in prov
 - `OPENCODE_GO_DECISION_MODEL` defaults to `jev-1.14`. `OPENCODE_GO_ALLOWED_MODELS` limits the models. The decision models are `jev-1.14`, `gemini-decision-1`, and `gpt-6-luna-decision`. Only `jev-1.14` has zero data retention.
 - `OPENCODE_GO_TIMEOUT_MS` changes the 30-second timeout.
 - The server sends the key only to the inference URL. `decision_providers` reads the public model list at `https://opencode.ai/inference/go/v1/models` without the key and reports only models of type `decision`.
-- Every OpenCode Go model is non-local. Local-only mode rejects the provider. The bundled policy profiles do not list `opencode-go`, so action policy returns review before any request.
+- Every OpenCode Go model is non-local. Local-only mode rejects the provider. The bundled policy profiles do not list `opencode-go`, so action policy returns review before any request. For development results of `jev-1.14`, see [OpenCode Go Jev](docs/evaluation.md#opencode-go-jev).
 - Decision models use the Go allowance at list price. A 401 means the key was rejected. A 403 means the key has no Go subscription.
 
 ## Generic decision request
@@ -419,36 +419,57 @@ The action policy is deliberately advisory. Keep the host's native permission an
 
 ## Architecture
 
-```text
-Pi / Codex / Claude Code / other MCP host
-                    |
-                    v
-         Decision Models MCP Server
-                    |
-            provider registry
-               /          \
-           Ollama       TypeSafe
-      /v1/systemone   /v1/systemone
+```mermaid
+flowchart TD
+  hosts["MCP hosts<br/>Codex hook, Pi extension, Claude Code, others"] -->|stdio| tools["MCP tools<br/>src/index.ts"]
+
+  tools --> localTools
+  tools --> modelTools
+
+  subgraph localTools["Local tools, no model call"]
+    gate["decision_gate<br/>allow, review, or block rules"]
+    tpl["decision_templates, decision_validate<br/>template registry"]
+  end
+
+  subgraph modelTools["Model-backed tools"]
+    decide["decision_decide, classify, boolean,<br/>score, batch, run"]
+    policy["decision_action_policy<br/>scope, profile, data rules,<br/>allow, review, or block"]
+    routed["decision_cascade, decision_consensus<br/>trusted routing profiles"]
+  end
+
+  modelTools --> core["Decision core<br/>cache, retries, fallback, provider queues"]
+  modelTools -.-> telemetry["Telemetry<br/>optional JSONL file"]
+  core --> registry["Provider registry<br/>allowlists, local-only mode, discovery"]
+  registry --> ollama["Ollama<br/>/v1/systemone"]
+  registry --> typesafe["TypeSafe<br/>api.typesafe.ai"]
+  registry --> go["OpenCode Go<br/>opencode.ai"]
 ```
 
-The provider registry selects an adapter. Each adapter sends requests to its own API endpoint.
+- `src/index.ts` defines the MCP tools and validates their input with the schemas in `src/schemas.ts`.
+- `src/decision.ts` is the decision core. It applies the optional cache, the retry and fallback plan from `src/routing/router.ts`, and the per-provider queues. The cache serves only the single-decision tools and `decision_run`.
+- `src/routing/cascade.ts` and `src/routing/consensus.ts` run the trusted profiles in `config/routing`. Live action policy uses consensus only when `DECISION_ACTION_POLICY_CONSENSUS` selects a profile.
+- `src/action-policy.ts` checks the scope in `src/policy/scope.ts`, applies the profile in `policies/`, and sends a hosted provider only the reduced view from `src/policy/payload.ts`. It then evaluates the answers locally.
+- `src/providers/index.ts` selects the adapter and applies the provider and model allowlists. Each adapter sends requests to its own endpoint. TypeSafe and OpenCode Go share `src/providers/system-one.ts`.
+- `src/telemetry/` appends one event per inference call when `DECISION_TELEMETRY_FILE` is set.
 
 ## Add another provider
 
-Implement:
+Implement `DecisionProvider` from `src/types.ts`:
 
 ```ts
 interface DecisionProvider {
   readonly id: string;
   readonly description: string;
+  readonly timeoutMs?: number;
   decide(request: DecisionRequest): Promise<DecisionResponse>;
-  available(): Promise<{ ok: boolean; detail?: string }>;
+  available(signal?: AbortSignal, deadlineAt?: number): Promise<ProviderStatus>;
 }
 ```
 
-Then register the provider in `src/providers/index.ts`.
+1. Add the provider ID to `providerIds` in `src/config.ts`, and read its settings there. A hosted provider that uses the System One format can add an entry to `hostedSpecs` and build on the shared `SystemOneProvider` class, as `src/providers/opencode-go.ts` does.
+2. Register the provider in `src/providers/index.ts`.
 
-Implement `decide()` to translate the common `state` and `questions` request into the provider API and normalize its response to `DecisionResponse`. Implement `available()` to report provider availability. Return a `readiness` value and the approved models when the provider API can list them. The server reports `unknown` readiness for a provider that omits it.
+`decide()` translates the common `state` and `questions` request into the provider API and normalizes the response to `DecisionResponse`. `available()` reports whether the endpoint answered. When the provider API can list models, it also returns a `readiness` value and the approved models. The server reports `unknown` readiness for a provider that omits it. Every provider other than Ollama counts as non-local, so local-only mode and action policy treat it as hosted.
 
 ## Development
 
@@ -457,5 +478,6 @@ pnpm run lint:check
 pnpm run fmt:check
 pnpm run typecheck
 pnpm run build
+pnpm test
 pnpm run inspect
 ```
