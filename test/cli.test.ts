@@ -70,6 +70,12 @@ void test("CLI commands read JSON from stdin or a file and write JSON to stdout"
   assert.equal(JSON.parse(providers.stdout).default, "ollama");
 });
 
+void test("the CLI help names the verdict command", () => {
+  const help = cli(["--help"]);
+  assert.equal(help.status, 0, help.stderr);
+  assert.match(help.stdout, /^Usage: verdict <command>/);
+});
+
 void test("validate exits 0 for valid state and 5 for invalid state with the same JSON shape", () => {
   const valid = cli(["validate"], JSON.stringify({ template, state: { task: "x" } }));
   assert.equal(valid.status, 0, valid.stderr);

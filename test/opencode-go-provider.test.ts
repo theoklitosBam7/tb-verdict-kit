@@ -35,6 +35,7 @@ void test("OpenCode Go sends the System One request with the default Jev model",
     assert.equal(outbound.url, SYSTEM_ONE_URL);
     assert.equal(outbound.method, "POST");
     assert.equal(outbound.headers.get("authorization"), `Bearer ${key}`);
+    assert.equal(outbound.headers.get("user-agent"), "tb-verdict-kit/0.1.0");
     assert.equal(outbound.redirect, "error");
     assert.deepEqual(await outbound.json(), { ...request, model: "jev-1.14" });
     return Response.json(answer);

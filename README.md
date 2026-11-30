@@ -1,6 +1,8 @@
-# Decision models MCP server
+# Verdict Kit
 
-A provider-neutral MCP server for classifier and decision models.
+An MCP server, SDK, and CLI for classifier and decision models. The package is `tb-verdict-kit`, and the CLI command is `verdict`. MCP hosts see the server as `decision-models`.
+
+All three interfaces share one provider-neutral decision engine. See [Choose MCP, SDK, or CLI](#choose-mcp-sdk-or-cli).
 
 The server exposes the same MCP tools across providers. Set a default with `DECISION_PROVIDER`. Per-call provider overrides are accepted only for providers listed in `DECISION_ALLOWED_PROVIDERS`; when that variable is omitted, only the default provider is allowed. An explicitly empty list prevents startup.
 
@@ -392,7 +394,7 @@ Example shape:
   "mcpServers": {
     "decision-models": {
       "command": "node",
-      "args": ["/absolute/path/to/decision-mcp-server/dist/index.js"],
+      "args": ["/absolute/path/to/tb-verdict-kit/dist/index.js"],
       "env": {
         "DECISION_PROVIDER": "ollama",
         "OLLAMA_BASE_URL": "http://127.0.0.1:11434",
@@ -411,8 +413,8 @@ To load a local `.env` file instead of listing settings under `env`, copy `.env.
     "decision-models": {
       "command": "node",
       "args": [
-        "--env-file=/absolute/path/to/decision-mcp-server/.env",
-        "/absolute/path/to/decision-mcp-server/dist/index.js"
+        "--env-file=/absolute/path/to/tb-verdict-kit/.env",
+        "/absolute/path/to/tb-verdict-kit/dist/index.js"
       ]
     }
   }
@@ -432,7 +434,7 @@ The same decision engine runs without an MCP host.
 Import `dist/public.js`. Importing it starts no server and writes nothing.
 
 ```ts
-import { createDecisionEngine } from "/absolute/path/to/decision-mcp-server/dist/public.js";
+import { createDecisionEngine } from "/absolute/path/to/tb-verdict-kit/dist/public.js";
 
 const engine = createDecisionEngine({ env: process.env });
 const { result } = await engine.run({
@@ -451,7 +453,7 @@ echo '{"template":{"id":"engineering.task-route","version":1},"state":{"task":"x
   | node dist/cli.js validate
 ```
 
-The commands are `serve` (the MCP server on stdio), `decide`, `run`, `validate`, `providers`, and `templates`. `decide`, `run`, and `validate` read a JSON request from `--input <file>` or stdin, in the same shape as the MCP tool input. The CLI writes the result as JSON to stdout and diagnostics to stderr. It reads the same environment variables as the MCP server. `package.json` also declares the command as `decision-models`.
+The commands are `serve` (the MCP server on stdio), `decide`, `run`, `validate`, `providers`, and `templates`. `decide`, `run`, and `validate` read a JSON request from `--input <file>` or stdin, in the same shape as the MCP tool input. The CLI writes the result as JSON to stdout and diagnostics to stderr. It reads the same environment variables as the MCP server. `package.json` also declares the command as `verdict`.
 
 | Exit code | Meaning                                                                                              |
 | --------- | ---------------------------------------------------------------------------------------------------- |

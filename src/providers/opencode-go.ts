@@ -22,7 +22,7 @@ export function createOpenCodeGoProvider(config: HostedConfig) {
     description: "OpenCode Go System One API for hosted decision models such as Jev",
     url: "https://opencode.ai/inference/go/systemone/v1/systemone",
     // OpenCode Go asks clients to identify themselves instead of sending a library name.
-    headers: { "User-Agent": "decision-mcp-server/0.1.0" },
+    headers: { "User-Agent": "tb-verdict-kit/0.1.0" },
     async discover({ defaultModel }, names) {
       let raw: unknown;
       try {

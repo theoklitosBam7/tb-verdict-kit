@@ -5,7 +5,7 @@ import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { createDecisionEngine, type DecisionEngine } from "./engine.js";
 import { DecisionError, type DecisionErrorCode } from "./errors.js";
 
-const usage = `Usage: decision-models <command> [--input <file>]
+const usage = `Usage: verdict <command> [--input <file>]
 
 Commands:
   serve       Start the MCP server on stdio.
