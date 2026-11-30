@@ -1,54 +1,111 @@
-import type { DecisionQuestion, DecisionRequest, DecisionResponse, JsonValue } from "./types.js";
+import type {
+  DecisionAnswer,
+  DecisionQuestion,
+  DecisionRequest,
+  DecisionResponse,
+  JsonValue,
+} from "./types.js";
+
+export class InvalidDecisionResponseError extends Error {
+  readonly code = "invalid_response";
+
+  constructor(message: string) {
+    super(message);
+    this.name = "InvalidDecisionResponseError";
+  }
+}
 
 function asObject(value: JsonValue | undefined, message: string): Record<string, JsonValue> {
   if (typeof value !== "object" || value === null || Array.isArray(value)) {
-    throw new Error(message);
+    throw new InvalidDecisionResponseError(message);
   }
   return value;
 }
 
-function assertProbability(value: JsonValue, label: string) {
+function assertProbability(value: JsonValue | undefined, label: string): asserts value is number {
   if (typeof value !== "number" || !Number.isFinite(value) || value < 0 || value > 1) {
-    throw new Error(`${label} must be a number between 0 and 1.`);
+    throw new InvalidDecisionResponseError(`${label} must be a number between 0 and 1.`);
   }
 }
 
-function validateAnswer(name: string, question: DecisionQuestion, value: JsonValue) {
+function validateProbabilities(name: string, question: DecisionQuestion, value: JsonValue) {
+  const label = `${name}.probabilities`;
+  const probabilities = asObject(value, `${label} must be an object.`);
+  let expectedKeys: string[] | undefined;
+  if (question.type === "choice") {
+    expectedKeys = Object.keys(question.criteria);
+  } else if (question.type === "score") {
+    expectedKeys = question.criteria.map((_, index) => String(index));
+  }
+
+  const values = Object.values(probabilities);
+  if (
+    expectedKeys &&
+    (values.length !== expectedKeys.length ||
+      expectedKeys.some((key) => !Object.hasOwn(probabilities, key)))
+  ) {
+    throw new InvalidDecisionResponseError(`${label} must match the requested criteria.`);
+  }
+
+  let total = 0;
+  for (const probability of values) {
+    assertProbability(probability, label);
+    total += probability;
+  }
+
+  // Four decimal places can introduce half a unit of rounding per criterion.
+  const tolerance = values.length * 0.00005 + 1e-9;
+  if (expectedKeys && Math.abs(total - 1) > tolerance) {
+    throw new InvalidDecisionResponseError(`${label} must sum to 1 within rounding tolerance.`);
+  }
+}
+
+function validateAnswer(
+  name: string,
+  question: DecisionQuestion,
+  value: JsonValue,
+): DecisionAnswer {
   const answer = asObject(value, `Provider answer '${name}' must be an object.`);
+
+  if (answer.type !== question.type) {
+    throw new InvalidDecisionResponseError(
+      `Provider answer '${name}' must have type '${question.type}'.`,
+    );
+  }
 
   if (answer.confidence !== undefined) {
     assertProbability(answer.confidence, `${name}.confidence`);
   }
 
-  if (answer.noul !== undefined) {
-    assertProbability(answer.noul, `${name}.noul`);
-  }
-
   if (answer.probabilities !== undefined) {
-    const probabilities = asObject(
-      answer.probabilities,
-      `${name}.probabilities must be an object.`,
-    );
-    const allowed =
-      question.type === "choice" ? new Set(Object.keys(question.criteria)) : undefined;
-    for (const [key, probability] of Object.entries(probabilities)) {
-      if (allowed && !allowed.has(key)) {
-        throw new Error(`${name}.probabilities contains unexpected criterion '${key}'.`);
+    validateProbabilities(name, question, answer.probabilities);
+  }
+
+  switch (question.type) {
+    case "choice":
+      if (typeof answer.choice !== "string") {
+        throw new InvalidDecisionResponseError(`${name}.choice must be a string.`);
       }
-      assertProbability(probability, `${name}.probabilities.${key}`);
+      if (!Object.hasOwn(question.criteria, answer.choice)) {
+        throw new InvalidDecisionResponseError(
+          `${name}.choice is not one of the requested criteria.`,
+        );
+      }
+      return { ...answer, type: question.type, choice: answer.choice };
+    case "noul":
+      assertProbability(answer.noul, `${name}.noul`);
+      return { ...answer, type: question.type, noul: answer.noul };
+    case "score": {
+      const score = answer.score;
+      const highest = question.criteria.length - 1;
+      if (typeof score !== "number" || !Number.isFinite(score) || score < 0 || score > highest) {
+        throw new InvalidDecisionResponseError(
+          `${name}.score must be a number between 0 and ${highest}.`,
+        );
+      }
+      return { ...answer, type: question.type, score };
     }
   }
-
-  if (question.type === "choice" && answer.choice !== undefined) {
-    if (typeof answer.choice !== "string") {
-      throw new Error(`${name}.choice must be a string.`);
-    }
-    if (!Object.hasOwn(question.criteria, answer.choice)) {
-      throw new Error(`${name}.choice '${answer.choice}' is not one of the requested criteria.`);
-    }
-  }
-
-  return answer;
 }
 
 export function validateDecisionResponse(
@@ -69,13 +126,17 @@ export function validateDecisionResponse(
     expectedKeys.length !== actualKeys.length ||
     expectedKeys.some((key, index) => key !== actualKeys[index])
   ) {
-    throw new Error(`${provider} response answer keys do not match the requested questions.`);
+    throw new InvalidDecisionResponseError(
+      `${provider} response answer keys do not match the requested questions.`,
+    );
   }
 
-  const validated: Record<string, JsonValue> = {};
-  for (const [name, question] of Object.entries(request.questions)) {
-    validated[name] = validateAnswer(name, question, answers[name]);
-  }
+  const validated = Object.fromEntries(
+    Object.entries(request.questions).map(([name, question]) => [
+      name,
+      validateAnswer(name, question, answers[name]),
+    ]),
+  );
 
   return {
     provider,

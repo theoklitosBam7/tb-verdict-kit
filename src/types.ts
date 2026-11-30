@@ -34,10 +34,17 @@ export interface DecisionRequest {
   model?: string;
 }
 
+export type DecisionAnswer = Record<string, JsonValue> &
+  (
+    | { type: "choice"; choice: string }
+    | { type: "noul"; noul: number }
+    | { type: "score"; score: number }
+  );
+
 export interface DecisionResponse {
   provider: string;
   model?: string;
-  answers: Record<string, JsonValue>;
+  answers: Record<string, DecisionAnswer>;
   usage?: JsonValue;
 }
 

@@ -138,6 +138,8 @@ To leave Ollama as the default and request Jev for one call, set `DECISION_ALLOW
 }
 ```
 
+Each provider answer must match the requested question type and include its decision value. A score can be fractional and ranges from zero to the number of rubric levels minus one. Confidence and probability maps are optional. When a choice or score probability map is present, it must cover all requested options or levels. The server returns an error for incomplete or invalid answers.
+
 ## MCP host configuration
 
 After building, point your host at `dist/index.js` and provide environment variables.

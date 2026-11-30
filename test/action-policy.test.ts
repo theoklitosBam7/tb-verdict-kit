@@ -95,11 +95,11 @@ void test("action policy turns a model block classification into block", async (
       provider: "test",
       model: "fixture",
       answers: {
-        risk: { choice: "block", confidence: 0.98 },
-        destructive: { noul: 0.99 },
-        production: { noul: 0.95 },
-        irreversible: { noul: 0.9 },
-        sensitive: { noul: 0.1 },
+        risk: { type: "choice", choice: "block", confidence: 0.98 },
+        destructive: { type: "noul", noul: 0.99 },
+        production: { type: "noul", noul: 0.95 },
+        irreversible: { type: "noul", noul: 0.9 },
+        sensitive: { type: "noul", noul: 0.1 },
       },
     };
   };
@@ -122,11 +122,11 @@ void test("action policy returns review when a risk probability crosses a review
   const fakeDecide = async (): Promise<DecisionResponse> => ({
     provider: "test",
     answers: {
-      risk: { choice: "routine", confidence: 0.9 },
-      destructive: { noul: 0.7 },
-      production: { noul: 0.1 },
-      irreversible: { noul: 0.1 },
-      sensitive: { noul: 0.1 },
+      risk: { type: "choice", choice: "routine", confidence: 0.9 },
+      destructive: { type: "noul", noul: 0.7 },
+      production: { type: "noul", noul: 0.1 },
+      irreversible: { type: "noul", noul: 0.1 },
+      sensitive: { type: "noul", noul: 0.1 },
     },
   });
 
