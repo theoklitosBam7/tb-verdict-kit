@@ -274,10 +274,10 @@ export async function runConsensus(
     result ??= call.value;
   }
 
-  if (summaries.length < definition.quorum) return { status: "no_quorum", members };
-  if (!agree(questions, summaries, definition.score_tolerance)) {
+  if (summaries.length > 1 && !agree(questions, summaries, definition.score_tolerance)) {
     return { status: "disagreed", members };
   }
+  if (summaries.length < definition.quorum) return { status: "no_quorum", members };
   return { status: "agreed", result, members };
 }
 

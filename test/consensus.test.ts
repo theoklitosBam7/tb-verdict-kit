@@ -117,7 +117,9 @@ void test("identical answers reach quorum and return the first member's result",
 });
 
 void test("disagreement and missing quorum return no result", async (t) => {
-  const split = setup(t, { one: route("implement"), two: route("design"), three: busy() });
+  const split = setup(t, { one: route("implement"), two: route("design"), three: busy() }, {}, [
+    { ...routeProfile, quorum: 3 },
+  ]);
   const disagreed = await split.route();
   assert.equal(disagreed.status, "disagreed");
   assert.equal(disagreed.result, undefined);
