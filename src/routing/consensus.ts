@@ -171,11 +171,14 @@ function isFatal(error: unknown) {
 async function callMembers<T>(
   definition: ConsensusProfile,
   run: (member: Target) => Promise<T>,
+  propagateFatal = true,
 ): Promise<Array<{ target: Target; value: T } | { target: Target; outcome: MemberFailure }>> {
   const active = definition.members.slice(0, definition.max_calls);
   const settled = await Promise.allSettled(active.map((member) => run(member)));
-  for (const entry of settled) {
-    if (entry.status === "rejected" && isFatal(entry.reason)) throw entry.reason;
+  if (propagateFatal) {
+    for (const entry of settled) {
+      if (entry.status === "rejected" && isFatal(entry.reason)) throw entry.reason;
+    }
   }
   return definition.members.map(({ provider, model }, index) => {
     const target = { provider, model };
@@ -423,7 +426,10 @@ export async function evaluateConsensusActionPolicy(
         reasonCode: evaluated.reasonCode,
       };
     },
+    false,
   );
+  const cancelled = decisionStopError({ signal: request.context?.signal });
+  if (cancelled) throw cancelled;
 
   const members: ConsensusPolicyMember[] = calls.map((call) => {
     if ("value" in call) return call.value;
@@ -459,6 +465,13 @@ export async function evaluateConsensusActionPolicy(
   }
   if (new Set(actions).size > 1) {
     return decide("review", "consensus_disagreement", "Consensus members disagreed");
+  }
+  if (members.some((member) => member.status !== "evaluated" && member.status !== "budget")) {
+    return decide(
+      "review",
+      "consensus_review",
+      "An attempted member did not return a policy result",
+    );
   }
   return actions[0] === "allow"
     ? decide("allow", "consensus_allow", "All consensus members allowed the action")

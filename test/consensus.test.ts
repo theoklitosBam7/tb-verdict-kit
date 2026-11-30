@@ -212,7 +212,15 @@ void test("action consensus keeps any valid block and reviews disagreement or mi
       "allow",
       "consensus_allow",
     ],
-    [{ one: risk("routine"), two: risk("block"), three: busy() }, "block", "consensus_block"],
+    [
+      {
+        one: risk("routine"),
+        two: risk("block"),
+        three: new DecisionError("invalid_request", "Too large"),
+      },
+      "block",
+      "consensus_block",
+    ],
     [
       { one: risk("routine"), two: risk("review"), three: risk("routine") },
       "review",
@@ -224,6 +232,7 @@ void test("action consensus keeps any valid block and reviews disagreement or mi
       "consensus_review",
     ],
     [{ one: risk("routine"), two: busy(), three: busy() }, "review", "consensus_no_quorum"],
+    [{ one: risk("routine"), two: risk("routine"), three: busy() }, "review", "consensus_review"],
     [
       { one: risk("routine", 0.9), two: risk("routine"), three: risk("routine") },
       "review",
