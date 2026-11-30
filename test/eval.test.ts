@@ -250,3 +250,97 @@ void test("full choice distributions support multiclass Brier and top-label cali
     accuracy: 0,
   });
 });
+
+void test("a cascade benchmark counts abstentions and model calls", async () => {
+  const { runEvaluation } = await import("../eval/runner.js");
+  const { createProviderRegistry } = await import("../src/providers/index.js");
+  const { createCascadeRegistry } = await import("../src/routing/cascade.js");
+  const { loadTemplateRegistry } = await import("../src/templates/registry.js");
+  const route = (task: string, value: string) =>
+    JSON.stringify({
+      id: task.replaceAll(" ", "-"),
+      dataset_version: "cascade@1",
+      tags: [],
+      state: { task },
+      template: { id: "engineering.task-route", version: 1 },
+      expected: { type: "choice", question: "route", value },
+    });
+  const dataset = [route("sure", "implement"), route("unsure", "explain")].join("\n");
+  const margins: Record<string, number> = { sure: 0.8, unsure: 0.1 };
+  const provider: import("../src/types.js").DecisionProvider = {
+    id: "ollama",
+    description: "fixture",
+    available: async () => ({
+      ok: true,
+      models: ["small", "large"].map((name) => ({
+        name,
+        default: name === "small",
+        status: "ready" as const,
+        locality: "local" as const,
+        revision: name === "small" ? "a".repeat(64) : "b".repeat(64),
+      })),
+    }),
+    async decide({ state, model }) {
+      const margin = margins[(state as { task: string }).task];
+      const top = (1 + margin) / 2;
+      return {
+        provider: "ollama",
+        model,
+        answers: {
+          route: {
+            type: "choice",
+            choice: "implement",
+            probabilities: {
+              implement: top,
+              explain: 1 - top,
+              diagnose: 0,
+              research: 0,
+              design: 0,
+            },
+          },
+        },
+      };
+    },
+  };
+  const registry = {
+    ...createProviderRegistry({
+      OLLAMA_DECISION_MODEL: "small",
+      OLLAMA_ALLOWED_MODELS: "small,large",
+    }),
+    getProvider: () => provider,
+  };
+  const cascades = createCascadeRegistry(
+    [
+      {
+        id: "fixture.cascade",
+        version: 1,
+        template: { id: "engineering.task-route", version: 1 },
+        max_attempts: 2,
+        max_non_local_attempts: 0,
+        stages: [
+          { provider: "ollama", model: "small", revision: "aaaaaaaaaaaa", min_margin: 0.3 },
+          { provider: "ollama", model: "large", revision: "bbbbbbbbbbbb", min_margin: 0.3 },
+        ],
+        calibration: { dataset: "x@1", sha256: "0".repeat(64), recorded: "2026-11-30" },
+      },
+    ],
+    loadTemplateRegistry(),
+  );
+  const report = await runEvaluation(
+    dataset,
+    { seed: 1, cascade: cascades.get({ id: "fixture.cascade", version: 1 }) },
+    registry,
+  );
+  assert.equal(report.provider, null);
+  assert.deepEqual(report.model, { id: null, revision: null });
+  assert.deepEqual(report.cascade, {
+    id: "fixture.cascade",
+    version: 1,
+    modelCalls: 3,
+    accepted: 1,
+    abstained: 1,
+  });
+  assert.deepEqual(report.metrics.counts, { samples: 2, evaluated: 1, failed: 0, abstained: 1 });
+  const unsure = report.items.find((item) => item.id === "unsure");
+  assert.equal(unsure?.status, "abstained");
+});

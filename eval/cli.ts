@@ -2,10 +2,13 @@ import { link, lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/pr
 import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { createProviderRegistry } from "../src/providers/index.js";
+import { loadCascadeRegistry } from "../src/routing/cascade.js";
+import { loadTemplateRegistry } from "../src/templates/registry.js";
 import { runEvaluation } from "./runner.js";
 
 const usage =
   "Usage: pnpm eval --dataset <jsonl> --provider <provider> --model <model> --seed <integer> --out-dir <directory>\n" +
+  "   or: pnpm eval --dataset <jsonl> --cascade <id@version> --seed <integer> --out-dir <directory>\n" +
   "Optional: --limit <count> --revision <model revision or digest> --device <description> --warmth <cold|warm>";
 
 async function main() {
@@ -20,6 +23,7 @@ async function main() {
       revision: { type: "string" },
       device: { type: "string" },
       warmth: { type: "string" },
+      cascade: { type: "string" },
       help: { type: "boolean" },
     },
   });
@@ -29,9 +33,13 @@ async function main() {
   }
   const { dataset, provider, model, seed, warmth, limit, revision, device } = values;
   const directory = values["out-dir"];
-  if (!dataset || !provider || !model || !directory || seed === undefined || !/^\d+$/.test(seed)) {
+  const cascadeName = values.cascade;
+  const target = cascadeName ? !provider && !model : provider && model;
+  if (!dataset || !target || !directory || seed === undefined || !/^\d+$/.test(seed)) {
     throw new Error(usage);
   }
+  const cascadeMatch = cascadeName ? /^(.+)@(\d+)$/.exec(cascadeName) : undefined;
+  if (cascadeName && !cascadeMatch) throw new Error("--cascade must have the form id@version.");
   if (warmth !== undefined && warmth !== "cold" && warmth !== "warm") {
     throw new Error("--warmth must be cold or warm.");
   }
@@ -59,13 +67,21 @@ async function main() {
     {
       provider,
       model,
+      cascade: cascadeMatch
+        ? loadCascadeRegistry(loadTemplateRegistry(process.env.DECISION_TEMPLATE_DIR)).get({
+            id: cascadeMatch[1],
+            version: Number(cascadeMatch[2]),
+          })
+        : undefined,
       seed: Number(seed),
       limit: limit === undefined ? undefined : Number(limit),
       revision,
       device,
       warmth,
     },
-    createProviderRegistry({ ...process.env, DECISION_PROVIDER: provider }),
+    createProviderRegistry(
+      provider ? { ...process.env, DECISION_PROVIDER: provider } : process.env,
+    ),
   );
   try {
     await mkdir(resolve(directory), { recursive: true });

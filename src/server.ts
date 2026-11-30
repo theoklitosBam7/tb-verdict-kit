@@ -6,6 +6,13 @@ import {
   type ActionPolicyRequest,
 } from "./action-policy.js";
 import { createDecisionCache } from "./cache.js";
+import {
+  cascadeInputSchema,
+  cascadeOutputSchema,
+  loadCascadeRegistry,
+  runCascade,
+  type CascadeRegistry,
+} from "./routing/cascade.js";
 import { batchDecide, gate } from "./decision.js";
 import { readPolicyAdapterMode } from "./policy/events.js";
 import { loadPolicyProfile } from "./policy/registry.js";
@@ -53,6 +60,7 @@ export function createServer(
   templates: TemplateRegistry = loadTemplateRegistry(),
   profile = loadPolicyProfile(process.env.DECISION_POLICY_PROFILE, templates),
   mode = readPolicyAdapterMode(process.env.DECISION_ACTION_POLICY_MODE),
+  cascades: CascadeRegistry = loadCascadeRegistry(templates),
 ): McpServer {
   // One cache per server instance keeps cached results inside one client connection.
   const cache = createDecisionCache(registry.cache);
@@ -362,6 +370,32 @@ export function createServer(
           `${template.id}@${template.version}`,
         );
         return { ...ok({ template, result }), ...meta };
+      } catch (error) {
+        return fail(error);
+      }
+    },
+  );
+
+  server.registerTool(
+    "decision_cascade",
+    {
+      description:
+        "Run a trusted cascade profile: a small model answers first, and less certain answers go to a larger model. Returns accepted with a result, or abstained when no stage met its measured confidence threshold.",
+      inputSchema: cascadeInputSchema,
+      outputSchema: cascadeOutputSchema,
+      annotations: inferenceAnnotations,
+    },
+    async ({ cascade, state }, ctx) => {
+      try {
+        const resolved = cascades.get(cascade);
+        const { template } = resolved.definition;
+        if (!(await templates.validateState(template, state))) {
+          throw new DecisionError("invalid_request", invalidState);
+        }
+        const outcome = await runCascade(resolved, state as JsonValue, registry, {
+          signal: ctx.mcpReq.signal,
+        });
+        return ok({ cascade, template, ...outcome });
       } catch (error) {
         return fail(error);
       }

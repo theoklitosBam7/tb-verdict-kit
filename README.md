@@ -24,6 +24,7 @@ To add a provider, implement `DecisionProvider` in `src/providers/` and register
 - `decision_templates` lists installed template versions and their resource URIs.
 - `decision_validate` checks state against a template version locally.
 - `decision_run` evaluates state using the questions from a specific template version.
+- `decision_cascade` runs a trusted cascade profile. A small model answers first, and an uncertain answer goes to a larger model. It returns `accepted` with a result or `abstained`. See [Confidence cascades](#confidence-cascades).
 
 Model-facing tools accept optional `provider` and `model` parameters. Set `DECISION_ALLOWED_PROVIDERS` to a comma-separated allowlist when per-call provider switching is required.
 
@@ -128,6 +129,22 @@ All attempts, delays, and fallbacks share one deadline: the caller's deadline or
 Fallback applies only when the caller names neither `provider` nor `model`. An explicit choice is retried but never replaced. `decision_action_policy` and evaluation runs always name their model, so they never fall back. `decision_batch` stays fixed. The cache does not store an answer from a fallback model under the primary model's key.
 
 When retries or fallback are enabled, results from the cached decision tools include the attempts in MCP metadata under `decision-models/routing`. Each attempt has `provider`, `model`, and `outcome` (`ok` or an error code). The metadata contains no request data.
+
+## Confidence cascades
+
+`decision_cascade` takes `{"cascade": {"id": ..., "version": ...}, "state": ...}`. Profiles are trusted files in [`config/routing`](config/routing). A caller can choose a profile but cannot change its models or thresholds. Each profile names a template, ordered stages, and a budget:
+
+- Each stage has a provider, a model, the evaluated model revision, and a minimum margin. The margin is the gap between the two most likely answers. For a `noul` answer, it is the distance of the probability from 0.5, doubled. With several questions, the least certain answer decides.
+- A stage accepts an answer only when the margin is at least its minimum. An answer without a complete probability distribution is never accepted.
+- A stage runs only when provider readiness reports the evaluated revision. A missing or different revision gives `uncalibrated`, and that stage makes no model call. TypeSafe does not report revisions, so its stages never run.
+- `max_attempts` limits model calls. `max_non_local_attempts` limits calls to non-local targets. Retries from `DECISION_RETRY_ATTEMPTS` count as one attempt.
+- Before the first call, every stage must pass the provider allowlist, the model allowlist, and local-only mode. All stages share one deadline.
+
+The result has `status` (`accepted` or `abstained`), `result` when accepted, and one `stages` entry per stage with `provider`, `model`, `outcome`, and `margin` when known. The outcome is `accepted`, `uncertain`, `uncalibrated`, `budget`, or an error code. Treat `abstained` as "no reliable answer", not as a decision. The cache does not apply to cascades.
+
+`engineering.task-route.cascade@1` runs `strands-decider:2b` and then `d3:4b`, both with a minimum margin of 0.3. Add both models to `OLLAMA_ALLOWED_MODELS`. Action policy does not use cascades, because no evaluated profile meets the action-policy criteria. See [Evaluation datasets and baselines](docs/evaluation.md#confidence-cascade).
+
+To benchmark a cascade, run `pnpm eval --dataset <jsonl> --cascade <id@version> --seed <integer> --out-dir <directory>` without `--provider` or `--model`. The report counts abstentions as abstained items and adds a `cascade` object with the number of model calls.
 
 ## Provider readiness
 

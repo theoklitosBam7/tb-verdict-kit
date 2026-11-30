@@ -1,0 +1,21 @@
+{
+  "id": "engineering.task-route.cascade",
+  "version": 1,
+  "template": { "id": "engineering.task-route", "version": 1 },
+  "max_attempts": 2,
+  "max_non_local_attempts": 0,
+  "stages": [
+    {
+      "provider": "ollama",
+      "model": "strands-decider:2b",
+      "revision": "fd88a2b3ab3f",
+      "min_margin": 0.3
+    },
+    { "provider": "ollama", "model": "d3:4b", "revision": "510b1771140e", "min_margin": 0.3 }
+  ],
+  "calibration": {
+    "dataset": "task-route.dev@1",
+    "sha256": "82bd1937fa7440ba0f8410c25c62778cef18b1cc98de9e3210c95d160891bcd0",
+    "recorded": "2026-11-30"
+  }
+}

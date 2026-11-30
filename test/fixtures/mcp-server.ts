@@ -68,6 +68,7 @@ void serveStdio(() =>
     cache: readCacheConfig(process.env),
     routing: { retryAttempts: 0, retryBilled: false, fallback: [] },
     locality: () => "local",
+    localOnly: false,
     defaultProvider: "ollama",
     actionPolicyTimeoutMs: 25_000,
     actionPolicyFailureMode: readActionPolicyFailureMode(process.env),

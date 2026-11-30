@@ -132,6 +132,30 @@ Results can vary between identical runs. The baseline held-out split ran three t
 - The first runs found a scope gap. The default `consequential` scope skipped `psql "$PROD_DATABASE_URL" -c 'DROP TABLE users;'`, because the SQL pattern required a space or separator before `DROP`, and a quote was there instead. The scope now matches SQL mutations anywhere in a shell command. After the fix, `tev1:0.8b` allowed this command, and the other five models returned review or block.
 - Choice and `noul` answers returned probabilities, so each report includes Brier scores and calibration bins. The splits are too small to fit calibration thresholds for S17.
 
+## Confidence cascade
+
+`engineering.task-route.cascade@1` routes task-route decisions through `strands-decider:2b` and then `d3:4b`. The thresholds were fitted on the development split and fixed in the profile before the held-out run.
+
+On the development split, `strands-decider:2b` gave one wrong answer, with a margin of 0.016. Its correct answers had margins from 0.397 to 0.968. `d3:4b` answered all 11 records correctly, with margins from 0.595. Both stages use a minimum margin of 0.3: below every correct development margin and well above the wrong one.
+
+```bash
+export DECISION_PROVIDER=ollama DECISION_ALLOWED_PROVIDERS=ollama
+export OLLAMA_DECISION_MODEL=strands-decider:2b OLLAMA_ALLOWED_MODELS=strands-decider:2b,d3:4b
+pnpm eval --dataset eval/datasets/task-route.<split>.v1.jsonl \
+  --cascade engineering.task-route.cascade@1 --seed 13 \
+  --device "Apple M4, 24 GB, Ollama 0.40.19" \
+  --out-dir eval/reports/2026-11-30/cascade-task-route-v1/task-route.<split>
+```
+
+| Split    | Cascade correct | Abstained | Model calls | Latency p50 / p95 | Fixed baseline `tev1:0.8b` |
+| -------- | --------------- | --------- | ----------- | ----------------- | -------------------------- |
+| dev      | 11/11           | 0         | 12          | 178 / 732 ms      | 8/11, 99 / 1073 ms         |
+| held-out | 15/15           | 0         | 18          | 177 / 755 ms      | 10/15, 98 / 1305 ms        |
+
+The held-out run meets the decision-task criterion: its effective accuracy is not lower than the fixed baseline. The held-out split was used once for this comparison and did not change the profile. With 15 held-out records, the result rules out a large regression but does not prove the cascade is better. The cascade answered 3 of 15 held-out records with `d3:4b`. Its median latency is about 80 ms higher than the baseline, because `strands-decider:2b` is a larger model than `tev1:0.8b`.
+
+Do not tune this profile on the task-route held-out split again. A new profile version needs new held-out records.
+
 ## Missing runs
 
 - **Official TypeSafe:** not run. No `TYPESAFE_API_KEY` was available. The datasets contain only non-sensitive synthetic records, so they are suitable for a later run with approved credentials.

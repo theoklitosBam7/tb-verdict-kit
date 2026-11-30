@@ -5,6 +5,7 @@ import { DecisionError } from "../src/errors.js";
 import { loadPolicyProfile, type ResolvedPolicyProfile } from "../src/policy/registry.js";
 import { isProbability } from "../src/probability.js";
 import type { ProviderRegistry } from "../src/providers/index.js";
+import { runCascade, type ResolvedCascade } from "../src/routing/cascade.js";
 import { decideInputSchema, providerFields } from "../src/schemas.js";
 import { loadTemplateRegistry } from "../src/templates/registry.js";
 import type { DecisionAnswer, DecisionQuestions } from "../src/types.js";
@@ -12,8 +13,10 @@ import { evaluateMetrics, type MetricRow } from "./metrics.js";
 import { parseDataset, type EvaluationRecord } from "./schema.js";
 
 export type EvaluationOptions = {
-  provider: string;
-  model: string;
+  // A cascade chooses its own providers and models, so it replaces provider and model.
+  provider?: string;
+  model?: string;
+  cascade?: ResolvedCascade;
   seed: number;
   limit?: number;
   revision?: string;
@@ -49,6 +52,17 @@ async function prepare(dataset: ReturnType<typeof parseDataset>, options: Evalua
         continue;
       }
 
+      const cascadeTemplate = options.cascade?.definition.template;
+      if (
+        cascadeTemplate &&
+        !(
+          "template" in record &&
+          record.template.id === cascadeTemplate.id &&
+          record.template.version === cascadeTemplate.version
+        )
+      ) {
+        throw new Error("Cascade benchmarks need records for the cascade template.");
+      }
       if ("template" in record && !(await templates.validateState(record.template, record.state))) {
         throw new Error("Template state mismatch.");
       }
@@ -102,11 +116,14 @@ function choiceProbabilities(answer: DecisionAnswer) {
   return Object.fromEntries(distribution);
 }
 
+type CascadeTally = { modelCalls: number; accepted: number; abstained: number };
+
 async function evaluateItem(
   item: Prepared,
   options: EvaluationOptions,
   registry: ProviderRegistry,
   now: () => number,
+  tally: CascadeTally,
 ): Promise<MetricRow> {
   const kind = item.record.expected.type;
   const expected = String(item.record.expected.value);
@@ -142,15 +159,29 @@ async function evaluateItem(
       };
     }
 
-    const result = await decide(
-      {
-        provider: options.provider,
-        model: options.model,
-        state: item.record.state,
-        questions: item.questions,
-      },
-      registry,
-    );
+    let result;
+    if (options.cascade) {
+      const outcome = await runCascade(options.cascade, item.record.state, registry);
+      tally.modelCalls += outcome.stages.filter(
+        (stage) => stage.outcome !== "uncalibrated" && stage.outcome !== "budget",
+      ).length;
+      if (!outcome.result) {
+        tally.abstained++;
+        return { status: "abstained", kind, expected, code: "cascade_abstained" };
+      }
+      tally.accepted++;
+      result = outcome.result;
+    } else {
+      result = await decide(
+        {
+          provider: options.provider,
+          model: options.model,
+          state: item.record.state,
+          questions: item.questions,
+        },
+        registry,
+      );
+    }
     const name = item.record.expected.question;
     const answer = Object.hasOwn(result.answers, name) ? result.answers[name] : undefined;
     if (!answer || answer.type !== kind)
@@ -197,7 +228,11 @@ export async function runEvaluation(
   if (options.limit !== undefined && (!Number.isSafeInteger(options.limit) || options.limit < 1)) {
     throw new Error("Invalid evaluation limit.");
   }
-  if (
+  if (options.cascade) {
+    if (options.provider !== undefined || options.model !== undefined) {
+      throw new Error("A cascade benchmark takes no provider or model.");
+    }
+  } else if (
     !options.provider ||
     !options.model ||
     !providerFields.provider.safeParse(options.provider).success ||
@@ -214,13 +249,18 @@ export async function runEvaluation(
     .sort((a, b) => a.rank.localeCompare(b.rank));
   const sampled = ranked.slice(0, options.limit ?? ranked.length);
   const rows: MetricRow[] = [];
-  for (const { item } of sampled) rows.push(await evaluateItem(item, options, registry, now));
+  const tally: CascadeTally = { modelCalls: 0, accepted: 0, abstained: 0 };
+  for (const { item } of sampled) {
+    rows.push(await evaluateItem(item, options, registry, now, tally));
+  }
+  const cascade = options.cascade?.definition;
   return {
     reportVersion: 1,
     dataset: { version: dataset.version, sha256: digest(text), records: items.length },
     sampling: { seed: options.seed, limit: options.limit ?? null, sampleCount: rows.length },
-    provider: options.provider,
-    model: { id: options.model, revision: options.revision ?? null },
+    provider: options.provider ?? null,
+    model: { id: options.model ?? null, revision: options.revision ?? null },
+    cascade: cascade ? { id: cascade.id, version: cascade.version, ...tally } : null,
     runtime: { node: process.version, platform: process.platform, architecture: process.arch },
     device: options.device ?? null,
     warmth: options.warmth ?? "unknown",

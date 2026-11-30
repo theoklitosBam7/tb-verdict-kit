@@ -53,6 +53,7 @@ export function createProviderRegistry(env: NodeJS.ProcessEnv) {
   return {
     cache: config.cache,
     routing: config.routing,
+    localOnly: config.ollama.localOnly,
     locality,
     actionPolicyTimeoutMs: config.actionPolicyTimeoutMs,
     actionPolicyFailureMode: config.actionPolicyFailureMode,

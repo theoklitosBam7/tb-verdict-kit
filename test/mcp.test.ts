@@ -134,7 +134,7 @@ for (const era of ["legacy", "modern"] as const) {
       .object({ tools: z.array(advertisedToolSchema) })
       .parse(await request("tools/list", {}));
     const byName = new Map(tools.map((tool) => [tool.name, tool]));
-    assert.equal(byName.size, 11);
+    assert.equal(byName.size, 12);
     assert.deepEqual(byName.get("decision_gate")?.annotations, {
       readOnlyHint: true,
       openWorldHint: false,
@@ -249,6 +249,30 @@ for (const era of ["legacy", "modern"] as const) {
     for (const template of [{ id: taskRoute.id }, { ...taskRoute, version: 2 }]) {
       errorSchema.parse(await call("decision_run", { template, state }));
     }
+
+    // The fixture reports no model revisions, so no cascade stage counts as calibrated.
+    const cascade = { id: "engineering.task-route.cascade", version: 1 };
+    await success(
+      "decision_cascade",
+      { cascade, state },
+      {
+        cascade,
+        template: taskRoute,
+        status: "abstained",
+        stages: ["strands-decider:2b", "d3:4b"].map((model) => ({
+          provider: "ollama",
+          model,
+          outcome: "uncalibrated",
+        })),
+      },
+    );
+    const badState = errorSchema.parse(
+      await call("decision_cascade", { cascade, state: "provider error" }),
+    );
+    assert.equal(badState.content[0].text, "State does not match the template schema.");
+    errorSchema.parse(
+      await call("decision_cascade", { cascade: { ...cascade, version: 2 }, state }),
+    );
 
     const questions = { flag: { type: "noul", instructions: "Apply the flag?" } };
     const response = {
