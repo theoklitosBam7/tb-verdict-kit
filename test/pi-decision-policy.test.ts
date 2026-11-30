@@ -42,7 +42,8 @@ const repoExtensionUrl = pathToFileURL(
   resolve(testDir, "../integrations/pi/decision-policy.ts"),
 ).href;
 
-const builtPolicyPath = resolve(testDir, "../dist/action-policy.js");
+const builtPolicyPath = resolve(testDir, "../dist/public.js");
+const legacyPolicyPath = resolve(testDir, "../dist/action-policy.js");
 const fixturePolicyPath = resolve(testDir, "fixtures/action-policy-stub.js");
 
 void test("Pi passes cancellation to policy inference and confirmation and does not start after abort", async () => {
@@ -95,7 +96,7 @@ void test("Pi passes cancellation to policy inference and confirmation and does 
   }
 });
 
-void test("repo extension path resolves to the built action-policy module", () => {
+void test("repo extension path resolves to the built public SDK module", () => {
   const href = resolveActionPolicyModuleHref({
     env: {},
     extensionModuleUrl: repoExtensionUrl,
@@ -112,22 +113,27 @@ void test("copied extension without override points outside the repository build
     extensionModuleUrl: copiedExtensionUrl,
   });
 
-  assert.equal(
-    href,
-    pathToFileURL(resolve("/tmp/pi-extensions", "../../dist/action-policy.js")).href,
-  );
+  assert.equal(href, pathToFileURL(resolve("/tmp/pi-extensions", "../../dist/public.js")).href);
   assert.notEqual(href, pathToFileURL(builtPolicyPath).href);
 });
 
 void test("DECISION_ACTION_POLICY_MODULE overrides resolution for copied installs", () => {
   const href = resolveActionPolicyModuleHref({
     env: {
-      [ACTION_POLICY_MODULE_ENV]: builtPolicyPath,
+      [ACTION_POLICY_MODULE_ENV]: legacyPolicyPath,
     },
     extensionModuleUrl: pathToFileURL(resolve("/tmp/pi-extensions/decision-policy.ts")).href,
   });
 
-  assert.equal(href, pathToFileURL(builtPolicyPath).href);
+  assert.equal(href, pathToFileURL(legacyPolicyPath).href);
+});
+
+void test("the public SDK module provides the functions the Pi extension loads", async () => {
+  const sdk = await import("../src/public.js");
+  assert.equal(typeof sdk.evaluateActionPolicy, "function");
+  assert.equal(typeof sdk.observeActionPolicy, "function");
+  assert.equal(sdk.isDecisionModelTool("mcp__decision-models__decision_run"), true);
+  assert.equal(sdk.isDecisionModelTool("bash"), false);
 });
 
 void test("Pi extension fails open when a copied install cannot resolve the policy module", async () => {

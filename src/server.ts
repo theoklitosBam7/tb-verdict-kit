@@ -1,4 +1,5 @@
 import { McpServer } from "@modelcontextprotocol/server";
+import type * as z from "zod/v4";
 import {
   codexPreToolUseOutput,
   effectiveFailureMode,
@@ -77,6 +78,48 @@ const fail = (error: unknown, attempts = failedRouteAttempts(error)) => {
   });
   return result;
 };
+
+const invalidState = "State does not match the template schema.";
+
+// The MCP tools and the public engine share these helpers, so both return the same results.
+export async function expandTemplateRun(
+  templates: TemplateRegistry,
+  { template, state, provider, model }: z.infer<typeof templateRunInputSchema>,
+): Promise<DecisionRequest> {
+  if (!(await templates.validateState(template, state))) {
+    throw new DecisionError("invalid_request", invalidState);
+  }
+  const { questions } = templates.get(template);
+  const expanded = decideInputSchema.safeParse({ state, questions, provider, model });
+  if (!expanded.success) {
+    throw new DecisionError(
+      "invalid_request",
+      "Expanded decision request is too large or invalid.",
+    );
+  }
+  return { ...expanded.data, state: expanded.data.state as JsonValue };
+}
+
+export async function validateTemplateState(
+  templates: TemplateRegistry,
+  { template, state }: z.infer<typeof templateValidateInputSchema>,
+) {
+  const valid = await templates.validateState(template, state);
+  return valid ? { template, valid } : { template, valid, message: invalidState };
+}
+
+export async function listProviderStatus(registry: ProviderRegistry, signal?: AbortSignal) {
+  const providers = await Promise.all(
+    registry.listProviders().map(async (provider) => ({
+      id: provider.id,
+      description: provider.description,
+      // Providers that cannot prove model readiness report it as unknown.
+      readiness: "unknown" as const,
+      ...(await provider.available(signal)),
+    })),
+  );
+  return { default: registry.defaultProvider, providers };
+}
 
 export function createServer(
   registry: ProviderRegistry,
@@ -406,16 +449,7 @@ export function createServer(
     },
     async (ctx) => {
       try {
-        const entries = await Promise.all(
-          registry.listProviders().map(async (provider) => ({
-            id: provider.id,
-            description: provider.description,
-            // Providers that cannot prove model readiness report it as unknown.
-            readiness: "unknown" as const,
-            ...(await provider.available(ctx.mcpReq.signal)),
-          })),
-        );
-        return ok({ default: registry.defaultProvider, providers: entries });
+        return ok(await listProviderStatus(registry, ctx.mcpReq.signal));
       } catch (error) {
         return fail(error);
       }
@@ -424,7 +458,6 @@ export function createServer(
 
   const templateResources = templates.list();
   const localAnnotations = { readOnlyHint: true, openWorldHint: false };
-  const invalidState = "State does not match the template schema.";
 
   for (const { id, version, description, uri } of templateResources) {
     server.registerResource(
@@ -462,10 +495,9 @@ export function createServer(
       outputSchema: templateValidateOutputSchema,
       annotations: localAnnotations,
     },
-    async ({ template, state }) => {
+    async (input) => {
       try {
-        const valid = await templates.validateState(template, state);
-        return ok(valid ? { template, valid } : { template, valid, message: invalidState });
+        return ok(await validateTemplateState(templates, input));
       } catch (error) {
         return fail(error);
       }
@@ -481,23 +513,12 @@ export function createServer(
       outputSchema: templateRunOutputSchema,
       annotations: inferenceAnnotations,
     },
-    async ({ template, state, provider, model }, ctx) => {
+    async (input, ctx) => {
       try {
-        if (!(await templates.validateState(template, state))) {
-          throw new DecisionError("invalid_request", invalidState);
-        }
-        const { questions } = templates.get(template);
-        const expanded = decideInputSchema.safeParse({ state, questions, provider, model });
-        if (!expanded.success) {
-          throw new DecisionError(
-            "invalid_request",
-            "Expanded decision request is too large or invalid.",
-          );
-        }
+        const { template } = input;
         const { result, meta } = await runDecision(
           {
-            ...expanded.data,
-            state: expanded.data.state as JsonValue,
+            ...(await expandTemplateRun(templates, input)),
             context: { signal: ctx.mcpReq.signal },
           },
           `${template.id}@${template.version}`,

@@ -67,7 +67,7 @@ export function resolveActionPolicyModuleHref(
 
   const extensionModuleUrl = options.extensionModuleUrl ?? import.meta.url;
   const extensionDir = dirname(fileURLToPath(extensionModuleUrl));
-  return pathToFileURL(resolve(extensionDir, "../../dist/action-policy.js")).href;
+  return pathToFileURL(resolve(extensionDir, "../../dist/public.js")).href;
 }
 
 async function importActionPolicyModule(

@@ -405,6 +405,48 @@ Node.js supports `--env-file`. The project ignores `.env` in Git. Model request 
 
 The bundled Codex hook targets the MCP registration named `decision-models`. If you register the server under a different name, update the hook's `server` field to match.
 
+## SDK and CLI
+
+The same decision engine runs without an MCP host.
+
+### SDK
+
+Import `dist/public.js`. Importing it starts no server and writes nothing.
+
+```ts
+import { createDecisionEngine } from "/absolute/path/to/decision-mcp-server/dist/public.js";
+
+const engine = createDecisionEngine({ env: process.env });
+const { result } = await engine.run({
+  template: { id: "engineering.task-route", version: 1 },
+  state: { task: "Explain the compiler diagnostics." },
+});
+```
+
+`createDecisionEngine` reads its settings from `env` (default `process.env`) and fails with a `configuration` error when a setting is invalid. You can also pass a `registry`, `templates`, or `telemetry` sink. The engine has `decide`, `run`, `validate`, `templates`, `providers`, `actionPolicy`, and `createMcpServer`. Each method accepts the input of the matching MCP tool and returns the same object as the tool's `structuredContent`. Methods that call a model take an optional `{ signal }` for cancellation. Errors are `DecisionError` objects with a stable `code`.
+
+### CLI
+
+```bash
+node dist/cli.js run --input request.json
+echo '{"template":{"id":"engineering.task-route","version":1},"state":{"task":"x"}}' \
+  | node dist/cli.js validate
+```
+
+The commands are `serve` (the MCP server on stdio), `decide`, `run`, `validate`, `providers`, and `templates`. `decide`, `run`, and `validate` read a JSON request from `--input <file>` or stdin, in the same shape as the MCP tool input. The CLI writes the result as JSON to stdout and diagnostics to stderr. It reads the same environment variables as the MCP server. `package.json` also declares the command as `decision-models`.
+
+| Exit code | Meaning                                                                                              |
+| --------- | ---------------------------------------------------------------------------------------------------- |
+| 0         | Success.                                                                                             |
+| 1         | Internal error.                                                                                      |
+| 2         | Usage error, unreadable input, malformed JSON, or an invalid request.                                |
+| 3         | Configuration error.                                                                                 |
+| 4         | Provider or decision failure: timeout, transport, HTTP, invalid response, overload, or output limit. |
+| 5         | `validate` found that the state does not match the template. The JSON reports `valid: false`.        |
+| 130       | Cancelled with SIGINT.                                                                               |
+
+`decide` and `run` exit 0 for every decision, including a `block` answer.
+
 ## Coding-agent integrations
 
 The repository includes integrations for current Codex CLI and Pi releases:
@@ -421,7 +463,7 @@ The action policy is deliberately advisory. Keep the host's native permission an
 
 ```mermaid
 flowchart TD
-  hosts["MCP hosts<br/>Codex hook, Pi extension, Claude Code, others"] -->|stdio| tools["MCP tools<br/>src/index.ts"]
+  hosts["MCP hosts<br/>Codex hook, Pi extension, Claude Code, others"] -->|stdio| tools["MCP tools<br/>src/server.ts"]
 
   tools --> localTools
   tools --> modelTools
@@ -445,7 +487,7 @@ flowchart TD
   registry --> go["OpenCode Go<br/>opencode.ai"]
 ```
 
-- `src/index.ts` defines the MCP tools and validates their input with the schemas in `src/schemas.ts`.
+- `src/server.ts` defines the MCP tools and validates their input with the schemas in `src/schemas.ts`. `src/engine.ts` loads the startup settings once and serves the SDK, the CLI, and the MCP entry point `src/index.ts`.
 - `src/decision.ts` is the decision core. It applies the optional cache, the retry and fallback plan from `src/routing/router.ts`, and the per-provider queues. The cache serves only the single-decision tools and `decision_run`.
 - `src/routing/cascade.ts` and `src/routing/consensus.ts` run the trusted profiles in `config/routing`. Live action policy uses consensus only when `DECISION_ACTION_POLICY_CONSENSUS` selects a profile.
 - `src/action-policy.ts` checks the scope in `src/policy/scope.ts`, applies the profile in `policies/`, and sends a hosted provider only the reduced view from `src/policy/payload.ts`. It then evaluates the answers locally.
