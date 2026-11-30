@@ -169,7 +169,7 @@ For action policy, each member's answers go through the policy profile's rules. 
 
 By default, `decision_action_policy` and the Codex hook use one model. To use a consensus profile instead, set `DECISION_ACTION_POLICY_CONSENSUS=engineering.action-risk.consensus@1` in the MCP server environment and restart the connection. The Pi integration does not read this setting.
 
-- The server checks the profile at startup. The profile must exist, use the policy profile's template, and name only members that pass the provider allowlist, the model allowlist, local-only mode, and the policy profile's providers. Otherwise the server does not start.
+- The server checks the profile at startup. The bundled consensus requires `engineering-default@1`, and its members must pass the provider, model, and locality rules. Before inference, discovery must confirm that each member is ready at its evaluated revision: `1ba59f63e836` for `d1-omni:600m` and `510b1771140e` for `d3:4b`. An unverified member does not run and cannot authorize the action. A verified member's block still wins.
 - Consensus applies only when the caller names no `provider` and no `model`. A call that names either uses one model, as before.
 - The result has `status`, `action`, `reasonCode` (such as `consensus_allow` or `consensus_disagreement`), `profile`, `consensus`, and one `members` entry per member. Codex hook results carry `profile`, `consensus`, and `reasonCode` in `decision-models/policy` metadata. Observation mode records the consensus result.
 - When fewer than `quorum` members return a valid result, for example because Ollama is not running, the action is `review`. `DECISION_ACTION_POLICY_FAILURE_MODE` does not apply.

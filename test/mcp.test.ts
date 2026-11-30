@@ -864,12 +864,36 @@ void test("an opted-in consensus profile decides live action policy unless the c
   );
 });
 
+void test("an unverified member revision cannot authorize a live action", async (t) => {
+  const client = openStdio(t, new URL("./fixtures/mcp-server.ts", import.meta.url), {
+    DECISION_ACTION_POLICY_CONSENSUS: "engineering.action-risk.consensus@1",
+    FIXTURE_CONSENSUS_WRONG_REVISION: "true",
+  });
+  await initializeLegacy(client);
+  const result = successSchema.parse(
+    await client.request("tools/call", {
+      name: "decision_action_policy",
+      arguments: { tool_name: "Bash", tool_input: { command: "git status" }, scope: "all" },
+    }),
+  );
+  assert.equal(z.object({ action: z.string() }).parse(result.structuredContent).action, "review");
+});
+
 void test("an unknown or mismatched action-policy consensus profile stops the server at startup", () => {
   const entry = fileURLToPath(new URL("../src/index.ts", import.meta.url));
   const unknown = /DECISION_ACTION_POLICY_CONSENSUS must name an installed consensus profile/;
   for (const [env, message] of [
     [{ DECISION_ACTION_POLICY_CONSENSUS: "engineering.action-risk.consensus" }, unknown],
     [{ DECISION_ACTION_POLICY_CONSENSUS: "engineering.action-risk.consensus@2" }, unknown],
+    [
+      {
+        DECISION_ACTION_POLICY_CONSENSUS: "engineering.action-risk.consensus@1",
+        DECISION_POLICY_PROFILE: "engineering-strict@1",
+        OLLAMA_ALLOWED_MODELS: "d1-omni:600m,d3:4b",
+        OLLAMA_DECISION_MODEL: "d3:4b",
+      },
+      /evaluated policy profile/,
+    ],
     // A member outside the model allowlist stops startup before any inference.
     [
       {

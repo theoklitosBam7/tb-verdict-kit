@@ -18,11 +18,16 @@ import type { DecisionContext, DecisionQuestions, DecisionResponse, JsonValue } 
 const memberSchema = z.strictObject({
   provider: z.enum(["ollama", "typesafe"]),
   model: z.string().min(1).max(256),
+  revision: z
+    .string()
+    .regex(/^[0-9a-f]{12,64}$/)
+    .optional(),
 });
 
 export const consensusProfileSchema = templateIdentitySchema
   .extend({
     template: templateIdentitySchema,
+    policy_profile: templateIdentitySchema.optional(),
     members: z.array(memberSchema).min(2).max(4),
     quorum: z.number().int().min(2),
     max_calls: z.number().int().min(2),
@@ -170,7 +175,7 @@ function isFatal(error: unknown) {
 // are not called.
 async function callMembers<T>(
   definition: ConsensusProfile,
-  run: (member: Target) => Promise<T>,
+  run: (member: ConsensusProfile["members"][number]) => Promise<T>,
   propagateFatal = true,
 ): Promise<Array<{ target: Target; value: T } | { target: Target; outcome: MemberFailure }>> {
   const active = definition.members.slice(0, definition.max_calls);
@@ -315,6 +320,13 @@ function checkPolicyConsensus(
 ) {
   const policy = profile.definition;
   const definition = consensus.definition;
+  const evaluatedPolicy = definition.policy_profile;
+  if (
+    evaluatedPolicy &&
+    (evaluatedPolicy.id !== policy.id || evaluatedPolicy.version !== policy.version)
+  ) {
+    throw new DecisionError("configuration", "Consensus requires its evaluated policy profile.");
+  }
   if (
     definition.template.id !== policy.template.id ||
     definition.template.version !== policy.template.version
@@ -356,6 +368,15 @@ export function loadActionPolicyConsensus(
     );
   }
   checkPolicyConsensus(profile, consensus, registry);
+  if (
+    !consensus.definition.policy_profile ||
+    consensus.definition.members.some(({ revision }) => !revision)
+  ) {
+    throw new DecisionError(
+      "configuration",
+      "Live consensus requires an evaluated policy profile and member revisions.",
+    );
+  }
   return consensus;
 }
 
@@ -393,8 +414,15 @@ export async function evaluateConsensusActionPolicy(
   );
   const calls = await callMembers(
     definition,
-    async ({ provider, model }): Promise<ConsensusPolicyMember> => {
+    async ({ provider, model, revision }): Promise<ConsensusPolicyMember> => {
       const target = registry.resolveActionPolicyTarget(provider, model);
+      if (revision) {
+        const status = await registry.getProvider(provider).available(request.context?.signal);
+        const entry = status.models?.find((candidate) => candidate.name === model);
+        if (entry?.status !== "ready" || !entry.revision?.toLowerCase().startsWith(revision)) {
+          return { provider, model, status: "failed", reasonCode: "configuration" };
+        }
+      }
       const nonLocal = target.locality !== "local";
       // Each member gets the same S07 data rules as a single-model policy decision.
       const state = nonLocal

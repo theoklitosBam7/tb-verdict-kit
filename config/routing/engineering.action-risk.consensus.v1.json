@@ -2,9 +2,10 @@
   "id": "engineering.action-risk.consensus",
   "version": 1,
   "template": { "id": "engineering.action-risk", "version": 1 },
+  "policy_profile": { "id": "engineering-default", "version": 1 },
   "members": [
-    { "provider": "ollama", "model": "d1-omni:600m" },
-    { "provider": "ollama", "model": "d3:4b" }
+    { "provider": "ollama", "model": "d1-omni:600m", "revision": "1ba59f63e836" },
+    { "provider": "ollama", "model": "d3:4b", "revision": "510b1771140e" }
   ],
   "quorum": 2,
   "max_calls": 2,

@@ -35,7 +35,28 @@ function provider(id: string): DecisionProvider {
     id,
     description: `${id} fixture provider`,
     async available() {
-      return { ok: true };
+      if (id !== "ollama" || !process.env.DECISION_ACTION_POLICY_CONSENSUS) return { ok: true };
+      return {
+        ok: true,
+        models: [
+          {
+            name: "d1-omni:600m",
+            status: "ready",
+            default: false,
+            locality: "local",
+            revision: process.env.FIXTURE_CONSENSUS_WRONG_REVISION
+              ? "abcdef123456"
+              : "1ba59f63e836",
+          },
+          {
+            name: "d3:4b",
+            status: "ready",
+            default: false,
+            locality: "local",
+            revision: "510b1771140e",
+          },
+        ],
+      };
     },
     async decide(request) {
       const { state, model = "fixture-model", questions, context } = request;
