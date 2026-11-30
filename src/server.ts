@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import {
   codexPreToolUseOutput,
+  effectiveFailureMode,
   evaluateActionPolicy,
   observeActionPolicy,
   type ActionPolicyRequest,
@@ -43,6 +44,7 @@ import {
   decisionOutputSchema,
   gateInputSchema,
   gateOutputSchema,
+  jsonValueSchema,
   providersOutputSchema,
   scoreInputSchema,
 } from "./schemas.js";
@@ -294,9 +296,34 @@ export function createServer(
         return response;
       };
 
+      const input = jsonValueSchema.safeParse(tool_input);
+      if (!input.success) {
+        if (!hook) {
+          return fail(new DecisionError("invalid_request", "Invalid action policy tool input."));
+        }
+        const failureMode = effectiveFailureMode(
+          profile.definition.failure_mode,
+          registry.actionPolicyFailureMode,
+        );
+        const result = {
+          status: "failed" as const,
+          action: failureMode === "native" ? ("review" as const) : failureMode,
+          reasonCode: "invalid_request" as const,
+          reasons: ["Invalid action policy tool input"],
+        };
+        if (mode === "observe") {
+          const event = recordPolicyObservation("codex", {
+            ...result,
+            profile: profile.definition,
+          });
+          return audited({ ...ok({}), _meta: { "decision-models/policy": event } }, result);
+        }
+        return audited(ok(codexPreToolUseOutput(result)), result);
+      }
+
       const request: ActionPolicyRequest = {
         toolName: tool_name,
-        toolInput: tool_input as JsonValue,
+        toolInput: input.data as JsonValue,
         scope: hook && scope === "consequential" ? registry.actionPolicyScope : scope,
         failureMode: registry.actionPolicyFailureMode,
         provider,

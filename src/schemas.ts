@@ -160,7 +160,7 @@ export const actionPolicyInputSchema = z
   .object({
     ...providerFields,
     tool_name: z.string().min(1).max(256),
-    tool_input: jsonValueSchema,
+    tool_input: z.unknown(),
     scope: z.enum(["consequential", "strict", "all"]).default("consequential"),
     output: z.enum(["result", "codex_pre_tool_use"]).default("result"),
   })

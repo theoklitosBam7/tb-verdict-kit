@@ -466,6 +466,35 @@ for (const era of ["legacy", "modern"] as const) {
   });
 }
 
+for (const [source, env] of [
+  ["environment", { DECISION_ACTION_POLICY_FAILURE_MODE: "block" }],
+  ["strict profile", { DECISION_POLICY_PROFILE: "engineering-strict@1" }],
+] as const) {
+  void test(`Codex hook denies an oversized patch with block mode from ${source}`, async (t) => {
+    const client = openStdio(t, new URL("./fixtures/mcp-server.ts", import.meta.url), {
+      ...env,
+    });
+    await initializeLegacy(client);
+
+    const result = successSchema.parse(
+      await client.request("tools/call", {
+        name: "decision_action_policy",
+        arguments: {
+          tool_name: "apply_patch",
+          tool_input: "x".repeat(33 * 1024),
+          output: "codex_pre_tool_use",
+        },
+      }),
+    );
+    assert.equal(
+      z
+        .object({ hookSpecificOutput: z.object({ permissionDecision: z.string() }) })
+        .parse(result.structuredContent).hookSpecificOutput.permissionDecision,
+      "deny",
+    );
+  });
+}
+
 void test("Codex hook denies a handled provider timeout in block mode", async (t) => {
   const directory = mkdtempSync(join(tmpdir(), "decision-timeout-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));

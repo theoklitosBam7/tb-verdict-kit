@@ -73,7 +73,7 @@ export function effectiveScope(
   return "consequential";
 }
 
-function effectiveFailureMode(
+export function effectiveFailureMode(
   minimum: ActionPolicyFailureMode,
   requested?: ActionPolicyFailureMode,
 ): ActionPolicyFailureMode {
