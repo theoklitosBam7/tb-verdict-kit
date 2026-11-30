@@ -6,7 +6,7 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "git+https://github.com/theoklitosBam7/decision-model-mcp-server.git"
+    "url": "git+https://github.com/theoklitosBam7/tb-verdict-kit.git"
   },
   "bin": {
     "verdict": "dist/cli.js"
