@@ -59,6 +59,8 @@ The server reads environment variables from its process. It does not load `.env`
 
 The server validates provider configuration at startup. Restart the MCP connection after changing settings. Include the default provider in `DECISION_ALLOWED_PROVIDERS` when you set that list. Set `OLLAMA_ALLOWED_MODELS` or `TYPESAFE_ALLOWED_MODELS` to a comma-separated list of approved model names. Each list applies to both the provider's default model and per-call overrides.
 
+Action policy has a 25-second inference budget by default. Set `DECISION_ACTION_POLICY_TIMEOUT_MS` to adjust it. For a host hook, set this budget below the host's timeout.
+
 ## Local Ollama setup
 
 ```bash

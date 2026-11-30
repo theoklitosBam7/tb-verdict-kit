@@ -1,4 +1,5 @@
 import { isIP } from "node:net";
+import { DecisionError } from "./errors.js";
 
 const providerIds = ["ollama", "typesafe"] as const;
 const MAX_TIMEOUT_MS = 2_147_483_647;
@@ -24,6 +25,7 @@ export type TypeSafeConfig =
   | (ModelConfig & Readonly<{ status: "configured"; apiKey: string; timeoutMs: number }>);
 
 export type ProviderConfig = Readonly<{
+  actionPolicyTimeoutMs: number;
   defaultProvider: ProviderId;
   allowedProviders: readonly ProviderId[];
   ollama: OllamaConfig;
@@ -32,7 +34,8 @@ export type ProviderConfig = Readonly<{
 
 function parseProviderId(value: string, setting: string): ProviderId {
   const provider = providerIds.find((id) => id === value);
-  if (!provider) throw new Error(`${setting} must name a supported provider.`);
+  if (!provider)
+    throw new DecisionError("configuration", `${setting} must name a supported provider.`);
   return provider;
 }
 
@@ -48,13 +51,16 @@ function parseList(value: string): readonly string[] {
 function parseBoolean(value: string | undefined, name: string): boolean {
   if (value === undefined || value === "false") return false;
   if (value === "true") return true;
-  throw new Error(`${name} must be true or false.`);
+  throw new DecisionError("configuration", `${name} must be true or false.`);
 }
 
 function parseTimeout(value: string | undefined, fallback: number, name: string): number {
   const timeout = Number(value ?? fallback);
   if (!Number.isInteger(timeout) || timeout < 1 || timeout > MAX_TIMEOUT_MS) {
-    throw new Error(`${name} must be an integer between 1 and ${MAX_TIMEOUT_MS}.`);
+    throw new DecisionError(
+      "configuration",
+      `${name} must be an integer between 1 and ${MAX_TIMEOUT_MS}.`,
+    );
   }
   return timeout;
 }
@@ -64,20 +70,30 @@ function readOllama(env: NodeJS.ProcessEnv, localOnly: boolean): OllamaConfig {
   try {
     url = new URL(env.OLLAMA_BASE_URL ?? "http://127.0.0.1:11434");
   } catch {
-    throw new Error("OLLAMA_BASE_URL must be an absolute HTTP or HTTPS URL.");
+    throw new DecisionError(
+      "configuration",
+      "OLLAMA_BASE_URL must be an absolute HTTP or HTTPS URL.",
+    );
   }
   if (url.protocol !== "http:" && url.protocol !== "https:") {
-    throw new Error("OLLAMA_BASE_URL must be an absolute HTTP or HTTPS URL.");
+    throw new DecisionError(
+      "configuration",
+      "OLLAMA_BASE_URL must be an absolute HTTP or HTTPS URL.",
+    );
   }
   if (url.username || url.password || /[?#]/.test(url.href)) {
-    throw new Error("OLLAMA_BASE_URL must omit credentials, queries and fragments.");
+    throw new DecisionError(
+      "configuration",
+      "OLLAMA_BASE_URL must omit credentials, queries and fragments.",
+    );
   }
   const host = url.hostname;
   const loopback =
     host === "localhost" || host === "[::1]" || (isIP(host) === 4 && host.startsWith("127."));
   const insecureHttp = parseBoolean(env.OLLAMA_ALLOW_INSECURE_HTTP, "OLLAMA_ALLOW_INSECURE_HTTP");
   if (url.protocol === "http:" && !loopback && !insecureHttp) {
-    throw new Error(
+    throw new DecisionError(
+      "configuration",
       "Non-loopback Ollama endpoints require HTTPS or OLLAMA_ALLOW_INSECURE_HTTP=true.",
     );
   }
@@ -100,7 +116,7 @@ function readTypeSafe(env: NodeJS.ProcessEnv, allowed: boolean): TypeSafeConfig 
   }
   try {
     if (!/^[!-~]+$/.test(apiKey)) {
-      throw new Error("TYPESAFE_API_KEY must be a single ASCII token.");
+      throw new DecisionError("configuration", "TYPESAFE_API_KEY must be a single ASCII token.");
     }
     return Object.freeze({
       status: "configured",
@@ -130,11 +146,17 @@ export function readProviderConfig(env: NodeJS.ProcessEnv): ProviderConfig {
       : [defaultProvider],
   );
   if (!allowedProviders.includes(defaultProvider)) {
-    throw new Error("DECISION_ALLOWED_PROVIDERS must include DECISION_PROVIDER.");
+    throw new DecisionError(
+      "configuration",
+      "DECISION_ALLOWED_PROVIDERS must include DECISION_PROVIDER.",
+    );
   }
   const localOnly = parseBoolean(env.DECISION_LOCAL_ONLY, "DECISION_LOCAL_ONLY");
   if (localOnly && defaultProvider === "typesafe") {
-    throw new Error("Local-only mode requires Ollama as the default provider.");
+    throw new DecisionError(
+      "configuration",
+      "Local-only mode requires Ollama as the default provider.",
+    );
   }
   const typesafe: TypeSafeConfig = localOnly
     ? Object.freeze({
@@ -143,11 +165,16 @@ export function readProviderConfig(env: NodeJS.ProcessEnv): ProviderConfig {
       })
     : readTypeSafe(env, allowedProviders.includes("typesafe"));
   if (defaultProvider === "typesafe" && typesafe.status !== "configured") {
-    throw new Error(typesafe.detail);
+    throw new DecisionError("configuration", typesafe.detail);
   }
   return Object.freeze({
     defaultProvider,
     allowedProviders,
+    actionPolicyTimeoutMs: parseTimeout(
+      env.DECISION_ACTION_POLICY_TIMEOUT_MS,
+      25_000,
+      "DECISION_ACTION_POLICY_TIMEOUT_MS",
+    ),
     ollama: readOllama(env, localOnly),
     typesafe,
   });
@@ -160,7 +187,10 @@ export function resolveModel(
 ): string {
   const model = requested ?? config.defaultModel;
   if (config.allowedModels && !config.allowedModels.includes(model)) {
-    throw new Error(`The model is not allowed. Check ${allowlistSetting}.`);
+    throw new DecisionError(
+      "configuration",
+      `The model is not allowed. Check ${allowlistSetting}.`,
+    );
   }
   return model;
 }

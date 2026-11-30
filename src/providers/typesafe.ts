@@ -1,4 +1,5 @@
 import { resolveModel, type TypeSafeConfig } from "../config.js";
+import { DecisionError } from "../errors.js";
 import { postJson } from "../http.js";
 import { validateDecisionResponse } from "../response.js";
 import type { DecisionProvider, DecisionRequest, DecisionResponse } from "../types.js";
@@ -22,11 +23,13 @@ export class TypeSafeProvider implements DecisionProvider {
   }
 
   async decide(request: DecisionRequest): Promise<DecisionResponse> {
-    if (this.config.status !== "configured") throw new Error(this.config.detail);
+    if (this.config.status !== "configured")
+      throw new DecisionError("configuration", this.config.detail);
     const { apiKey, timeoutMs } = this.config;
     const model = resolveModel(this.config, request.model, "TYPESAFE_ALLOWED_MODELS");
     const payload = { model, state: request.state, questions: request.questions };
     const raw = await postJson(this.id, SYSTEM_ONE_URL, payload, {
+      context: request.context,
       headers: { Authorization: `Bearer ${apiKey}` },
       timeoutMs,
     });

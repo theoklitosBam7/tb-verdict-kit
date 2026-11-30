@@ -14,6 +14,7 @@ export async function batchDecide(
   states: JsonValue[],
   request: Omit<DecisionRequest, "state">,
   concurrency = 4,
+  registry = getProviderRegistry(),
 ): Promise<DecisionResponse[]> {
   const results: DecisionResponse[] = [];
   results.length = states.length;
@@ -23,7 +24,7 @@ export async function batchDecide(
     for (;;) {
       const index = next++;
       if (index >= states.length) return;
-      results[index] = await decide({ ...request, state: states[index] });
+      results[index] = await decide({ ...request, state: states[index] }, registry);
     }
   }
 

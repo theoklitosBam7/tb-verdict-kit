@@ -31,6 +31,8 @@ Merge `integrations/codex/hooks.json` into the hooks configuration you use for C
 
 The hook is an `mcp_tool` hook. It passes the current `tool_name` and typed `tool_input` to `decision_action_policy`.
 
+The bundled hook has a 30-second timeout. The MCP server limits action-policy inference to 25 seconds by default. If you change the hook timeout, set `DECISION_ACTION_POLICY_TIMEOUT_MS` in the MCP server environment to a lower value and restart the MCP connection.
+
 The matcher covers Codex shell and file-edit paths (`Bash`, `apply_patch`, and the `Edit`/`Write` aliases). It does not match MCP tool calls, so the policy hook cannot recursively evaluate its own MCP invocation. Add separate explicit matcher groups for other tool families you want to gate.
 
 ### Result behavior

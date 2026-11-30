@@ -1,5 +1,6 @@
 import { decide, gate } from "./decision.js";
-import type { DecisionRequest, DecisionResponse, JsonValue } from "./types.js";
+import { getProviderRegistry } from "./providers/index.js";
+import type { DecisionContext, DecisionRequest, DecisionResponse, JsonValue } from "./types.js";
 
 export type ActionPolicyScope = "consequential" | "all";
 
@@ -9,6 +10,7 @@ export type ActionPolicyRequest = {
   provider?: string;
   model?: string;
   scope?: ActionPolicyScope;
+  context?: DecisionContext;
 };
 
 export type ActionPolicyResult = {
@@ -180,6 +182,7 @@ export function shouldEvaluateAction(
 export async function evaluateActionPolicy(
   request: ActionPolicyRequest,
   decideFn: DecideFn = decide,
+  timeoutMs?: number,
 ): Promise<ActionPolicyResult> {
   const scope = request.scope ?? "consequential";
   if (!shouldEvaluateAction(request.toolName, request.toolInput, scope)) {
@@ -190,9 +193,14 @@ export async function evaluateActionPolicy(
     };
   }
 
+  const deadlineAt = performance.now() + (timeoutMs ?? getProviderRegistry().actionPolicyTimeoutMs);
   const response = await decideFn({
     provider: request.provider,
     model: request.model,
+    context: {
+      signal: request.context?.signal,
+      deadlineAt: Math.min(deadlineAt, request.context?.deadlineAt ?? Infinity),
+    },
     state: {
       tool_name: request.toolName,
       tool_input: request.toolInput,

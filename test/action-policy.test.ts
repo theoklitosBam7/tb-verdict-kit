@@ -110,9 +110,13 @@ void test("action policy turns a model block classification into block", async (
       toolInput: { command: "kubectl delete deployment payments -n production" },
     },
     fakeDecide,
+    25_000,
   );
 
   assert.equal(typeof captured?.state, "object");
+  const deadlineAt = captured?.context?.deadlineAt;
+  assert.ok(typeof deadlineAt === "number");
+  assert.ok(deadlineAt > performance.now() && deadlineAt - performance.now() <= 25_000);
   assert.equal(result.action, "block");
   assert.equal(result.evaluated, true);
   assert.equal(result.provider, "test");

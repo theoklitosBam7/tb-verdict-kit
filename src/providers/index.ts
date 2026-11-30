@@ -1,4 +1,5 @@
 import { readProviderConfig } from "../config.js";
+import { DecisionError } from "../errors.js";
 import type { DecisionProvider } from "../types.js";
 import { OllamaProvider } from "./ollama.js";
 import { TypeSafeProvider } from "./typesafe.js";
@@ -12,16 +13,19 @@ export function createProviderRegistry(env: NodeJS.ProcessEnv) {
   const allowedProviders = new Set<string>(config.allowedProviders);
 
   return {
+    actionPolicyTimeoutMs: config.actionPolicyTimeoutMs,
     defaultProvider: config.defaultProvider,
     getProvider(id: string = config.defaultProvider): DecisionProvider {
       const provider = providers.get(id);
       if (!provider) {
-        throw new Error(
+        throw new DecisionError(
+          "configuration",
           `Unknown decision provider '${id}'. Available providers: ${[...providers.keys()].join(", ")}.`,
         );
       }
       if (!allowedProviders.has(id)) {
-        throw new Error(
+        throw new DecisionError(
+          "configuration",
           `Decision provider '${id}' is not allowed. Set DECISION_ALLOWED_PROVIDERS to permit it.`,
         );
       }

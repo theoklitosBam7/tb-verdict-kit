@@ -55,7 +55,11 @@ void test("the official provider sends the default model to TypeSafe", async (t)
     return Response.json(typeSafeAnswer);
   });
 
-  assert.deepEqual(await decide({ ...request, provider: "typesafe" }, registry), {
+  const result = await decide(
+    { ...request, provider: "typesafe", context: { signal: new AbortController().signal } },
+    registry,
+  );
+  assert.deepEqual(result, {
     provider: "typesafe",
     ...typeSafeAnswer,
   });

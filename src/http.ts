@@ -1,14 +1,17 @@
-import type { JsonValue } from "./types.js";
+import { addAbortListener } from "node:events";
+import { DecisionError, type DecisionErrorCode } from "./errors.js";
+import type { DecisionContext, JsonValue } from "./types.js";
 
 const DEFAULT_MAX_BODY_BYTES = 1_048_576;
 
-export class DecisionProviderError extends Error {
+export class DecisionProviderError extends DecisionError {
   constructor(
+    code: DecisionErrorCode,
     message: string,
     public readonly provider: string,
     public readonly status?: number,
   ) {
-    super(message);
+    super(code, message);
     this.name = "DecisionProviderError";
   }
 }
@@ -17,30 +20,43 @@ async function readLimitedText(
   provider: string,
   response: Response,
   maxBytes: number,
+  signal: AbortSignal,
 ): Promise<string> {
   if (!response.body) return "";
 
   const reader = response.body.getReader();
   const decoder = new TextDecoder();
+  const cancel = () => void reader.cancel().catch(() => undefined);
+  const abortListener = addAbortListener(signal, cancel);
+  let completed = false;
   let total = 0;
   let text = "";
 
-  for (;;) {
-    const { done, value } = await reader.read();
-    if (done) break;
-    total += value.byteLength;
-    if (total > maxBytes) {
-      await reader.cancel();
-      throw new DecisionProviderError(
-        `${provider} response exceeded ${maxBytes} bytes.`,
-        provider,
-        response.status,
-      );
+  try {
+    for (;;) {
+      signal.throwIfAborted();
+      const { done, value } = await reader.read();
+      signal.throwIfAborted();
+      if (done) {
+        completed = true;
+        return text + decoder.decode();
+      }
+      total += value.byteLength;
+      if (total > maxBytes) {
+        throw new DecisionProviderError(
+          "invalid_response",
+          `${provider} response exceeded ${maxBytes} bytes.`,
+          provider,
+          response.status,
+        );
+      }
+      text += decoder.decode(value, { stream: true });
     }
-    text += decoder.decode(value, { stream: true });
+  } finally {
+    abortListener[Symbol.dispose]();
+    if (!completed) cancel();
+    reader.releaseLock();
   }
-
-  return text + decoder.decode();
 }
 
 export async function postJson(
@@ -48,6 +64,7 @@ export async function postJson(
   url: string,
   payload: unknown,
   options: {
+    context?: DecisionContext;
     headers?: Record<string, string>;
     timeoutMs?: number;
     maxRequestBytes?: number;
@@ -55,28 +72,58 @@ export async function postJson(
   } = {},
 ): Promise<JsonValue> {
   const controller = new AbortController();
-  const timeoutMs = options.timeoutMs ?? 30_000;
+  const { signal } = controller;
+  const callerSignal = options.context?.signal;
+  const deadlineAt = Math.min(
+    performance.now() + (options.timeoutMs ?? 30_000),
+    options.context?.deadlineAt ?? Infinity,
+  );
   const maxRequestBytes = options.maxRequestBytes ?? DEFAULT_MAX_BODY_BYTES;
   const maxResponseBytes = options.maxResponseBytes ?? DEFAULT_MAX_BODY_BYTES;
-  const body = JSON.stringify(payload);
-  if (body === undefined) {
-    throw new DecisionProviderError(
-      `${provider} request could not be serialized as JSON.`,
-      provider,
+  const onCancel = () =>
+    controller.abort(
+      new DecisionProviderError("cancelled", `${provider} request was cancelled.`, provider),
     );
-  }
-  const bodyBytes = Buffer.byteLength(body);
-
-  if (bodyBytes > maxRequestBytes) {
-    throw new DecisionProviderError(
-      `${provider} request exceeded ${maxRequestBytes} bytes.`,
-      provider,
+  const onTimeout = () =>
+    controller.abort(
+      new DecisionProviderError("timeout", `${provider} request timed out.`, provider),
     );
-  }
 
-  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  if (callerSignal?.aborted) onCancel();
+  signal.throwIfAborted();
+  const remainingMs = deadlineAt - performance.now();
+  if (!(remainingMs > 0)) onTimeout();
+  signal.throwIfAborted();
+  const abortListener = callerSignal && addAbortListener(callerSignal, onCancel);
+  const timer = setTimeout(onTimeout, Math.ceil(remainingMs));
+  const checkDeadline = () => {
+    if (!signal.aborted && performance.now() >= deadlineAt) onTimeout();
+    signal.throwIfAborted();
+  };
 
   try {
+    let body: string | undefined;
+    try {
+      body = JSON.stringify(payload);
+    } catch {
+      // The diagnostic below stays independent of the payload.
+    }
+    if (body === undefined) {
+      throw new DecisionProviderError(
+        "invalid_request",
+        `${provider} request could not be serialized as JSON.`,
+        provider,
+      );
+    }
+    if (Buffer.byteLength(body) > maxRequestBytes) {
+      throw new DecisionProviderError(
+        "invalid_request",
+        `${provider} request exceeded ${maxRequestBytes} bytes.`,
+        provider,
+      );
+    }
+
+    checkDeadline();
     const response = await fetch(url, {
       method: "POST",
       headers: {
@@ -85,41 +132,46 @@ export async function postJson(
         ...options.headers,
       },
       body,
-      signal: controller.signal,
+      signal,
       redirect: "error",
     });
 
-    const raw = await readLimitedText(provider, response, maxResponseBytes);
-    if (!response.ok) {
+    if (signal.aborted || performance.now() >= deadlineAt || !response.ok) {
+      void response.body?.cancel().catch(() => undefined);
+      checkDeadline();
       throw new DecisionProviderError(
+        "http",
         `${provider} request failed with HTTP ${response.status}.`,
         provider,
         response.status,
       );
     }
+    const raw = await readLimitedText(provider, response, maxResponseBytes, signal);
+    checkDeadline();
 
+    let result: JsonValue;
     try {
-      return JSON.parse(raw) as JsonValue;
+      result = JSON.parse(raw);
     } catch {
       throw new DecisionProviderError(
+        "invalid_response",
         `${provider} returned a non-JSON response.`,
         provider,
         response.status,
       );
     }
+    checkDeadline();
+    return result;
   } catch (error) {
-    if (error instanceof DecisionProviderError) throw error;
-    if (error instanceof Error && error.name === "AbortError") {
-      throw new DecisionProviderError(
-        `${provider} request timed out after ${timeoutMs} ms.`,
-        provider,
-      );
-    }
+    checkDeadline();
+    if (error instanceof DecisionError) throw error;
     throw new DecisionProviderError(
-      `${provider} request failed: ${error instanceof Error ? error.message : String(error)}`,
+      "transport",
+      `${provider} request failed before a valid response was received.`,
       provider,
     );
   } finally {
     clearTimeout(timer);
+    abortListener?.[Symbol.dispose]();
   }
 }

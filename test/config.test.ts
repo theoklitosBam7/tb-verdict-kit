@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import test, { type TestContext } from "node:test";
 
-import { decide } from "../src/decision.js";
+import { batchDecide, decide } from "../src/decision.js";
 import { createProviderRegistry } from "../src/providers/index.js";
 import type { DecisionRequest } from "../src/types.js";
 
@@ -151,4 +151,30 @@ void test("optional TypeSafe stays inactive without blocking the Ollama startup"
     ok: false,
     detail: "TYPESAFE_API_KEY is not configured.",
   });
+});
+
+void test("decision and batch requests reuse the caller's absolute deadline", async (t) => {
+  const registry = createProviderRegistry({});
+  const send = mockResponse(t);
+  const before = { ...request, context: { deadlineAt: performance.now() - 1 } };
+  await assert.rejects(decide(before, registry), { code: "timeout" });
+  await assert.rejects(
+    batchDecide(
+      [request.state, request.state],
+      { questions: request.questions, context: before.context },
+      1,
+      registry,
+    ),
+    { code: "timeout" },
+  );
+  assert.equal(send.mock.callCount(), 0);
+});
+
+void test("a short action-policy timeout is validated when the server starts", () => {
+  const registry = createProviderRegistry({ DECISION_ACTION_POLICY_TIMEOUT_MS: "42" });
+  assert.equal(registry.actionPolicyTimeoutMs, 42);
+  assert.throws(
+    () => createProviderRegistry({ DECISION_ACTION_POLICY_TIMEOUT_MS: "0" }),
+    /DECISION_ACTION_POLICY_TIMEOUT_MS/,
+  );
 });

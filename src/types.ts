@@ -27,11 +27,18 @@ export type ScoreQuestion = {
 export type DecisionQuestion = ChoiceQuestion | NoulQuestion | ScoreQuestion;
 export type DecisionQuestions = Record<string, DecisionQuestion>;
 
+export type DecisionContext = Readonly<{
+  signal?: AbortSignal;
+  // Absolute time on the performance.now() clock.
+  deadlineAt?: number;
+}>;
+
 export interface DecisionRequest {
   state: JsonValue;
   questions: DecisionQuestions;
   provider?: string;
   model?: string;
+  context?: DecisionContext;
 }
 
 export type DecisionAnswer = Record<string, JsonValue> &
@@ -52,5 +59,5 @@ export interface DecisionProvider {
   readonly id: string;
   readonly description: string;
   decide(request: DecisionRequest): Promise<DecisionResponse>;
-  available(): Promise<{ ok: boolean; detail?: string }>;
+  available(signal?: AbortSignal): Promise<{ ok: boolean; detail?: string }>;
 }

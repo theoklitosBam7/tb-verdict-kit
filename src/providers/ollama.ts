@@ -1,4 +1,5 @@
 import { classifyOllamaLocality, resolveModel, type OllamaConfig } from "../config.js";
+import { DecisionError } from "../errors.js";
 import { postJson } from "../http.js";
 import { validateDecisionResponse } from "../response.js";
 import type { DecisionProvider, DecisionRequest, DecisionResponse } from "../types.js";
@@ -9,23 +10,26 @@ export class OllamaProvider implements DecisionProvider {
 
   constructor(private readonly config: OllamaConfig) {}
 
-  async available() {
+  async available(signal?: AbortSignal) {
     const { baseUrl, loopback, localOnly } = this.config;
     if (localOnly && !loopback) {
       return { ok: false, detail: "Local-only mode requires a loopback Ollama endpoint." };
     }
     try {
+      const timeout = AbortSignal.timeout(2_000);
+      signal?.throwIfAborted();
       const response = await fetch(`${baseUrl}/api/version`, {
-        signal: AbortSignal.timeout(2_000),
+        signal: signal ? AbortSignal.any([signal, timeout]) : timeout,
         redirect: "error",
       });
+      void response.body?.cancel().catch(() => undefined);
       return response.ok
         ? { ok: true }
         : { ok: false, detail: `Ollama returned HTTP ${response.status}.` };
-    } catch (error) {
+    } catch {
       return {
         ok: false,
-        detail: error instanceof Error ? error.message : String(error),
+        detail: "Ollama availability check failed.",
       };
     }
   }
@@ -34,7 +38,8 @@ export class OllamaProvider implements DecisionProvider {
     const { baseUrl, keepAlive, localOnly, timeoutMs } = this.config;
     const model = resolveModel(this.config, request.model, "OLLAMA_ALLOWED_MODELS");
     if (localOnly && classifyOllamaLocality(this.config, model) !== "local") {
-      throw new Error(
+      throw new DecisionError(
+        "configuration",
         "Local-only mode requires a loopback endpoint and an approved local Ollama model.",
       );
     }
@@ -47,6 +52,7 @@ export class OllamaProvider implements DecisionProvider {
     if (keepAlive) payload.keep_alive = keepAlive;
 
     const raw = await postJson(this.id, `${baseUrl}/v1/systemone`, payload, {
+      context: request.context,
       timeoutMs,
     });
 

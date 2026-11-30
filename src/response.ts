@@ -1,3 +1,4 @@
+import { DecisionError } from "./errors.js";
 import { isProbability } from "./probability.js";
 import type {
   DecisionAnswer,
@@ -7,11 +8,9 @@ import type {
   JsonValue,
 } from "./types.js";
 
-export class InvalidDecisionResponseError extends Error {
-  readonly code = "invalid_response";
-
+export class InvalidDecisionResponseError extends DecisionError {
   constructor(message: string) {
-    super(message);
+    super("invalid_response", message);
     this.name = "InvalidDecisionResponseError";
   }
 }
