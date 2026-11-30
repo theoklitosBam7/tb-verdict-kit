@@ -20,7 +20,7 @@ export function recordPolicyObservation(
     profile,
     reasonCode,
     action,
-  }: Pick<ActionPolicyResult, "status" | "profile" | "reasonCode" | "action">,
+  }: Pick<ActionPolicyResult, "status" | "profile" | "action"> & { reasonCode: string },
   target?: PolicyTargetIdentity,
 ) {
   const event = {

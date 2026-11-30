@@ -812,3 +812,82 @@ void test("disabled Codex hooks skip inference while explicit policy calls still
     assert.equal(client.diagnostics().match(/policy fixture reached provider/g)?.length, 1),
   );
 });
+
+void test("an opted-in consensus profile decides live action policy unless the caller names a model", async (t) => {
+  const client = openStdio(t, new URL("./fixtures/mcp-server.ts", import.meta.url), {
+    DECISION_ACTION_POLICY_CONSENSUS: "engineering.action-risk.consensus@1",
+  });
+  await initializeLegacy(client);
+  const consensus = { id: "engineering.action-risk.consensus", version: 1 };
+  const call = (command: string, extra: object = {}) =>
+    client.request("tools/call", {
+      name: "decision_action_policy",
+      arguments: { tool_name: "Bash", tool_input: { command }, scope: "all", ...extra },
+    });
+
+  const agreed = successSchema.parse(await call("git status"));
+  assert.deepEqual(agreed.structuredContent, {
+    profile: defaultPolicy,
+    consensus,
+    status: "evaluated",
+    action: "allow",
+    reasonCode: "consensus_allow",
+    reasons: ["All consensus members allowed the action"],
+    members: ["d1-omni:600m", "d3:4b"].map((model) => ({
+      provider: "ollama",
+      model,
+      status: "evaluated",
+      action: "allow",
+      reasonCode: "policy_allow",
+    })),
+  });
+
+  const split = successSchema.parse(
+    await call("git status split-block", { output: "codex_pre_tool_use" }),
+  );
+  assert.deepEqual(split._meta?.["decision-models/policy"], {
+    profile: defaultPolicy,
+    consensus,
+    reasonCode: "consensus_block",
+  });
+  assert.equal(
+    z
+      .object({ hookSpecificOutput: z.object({ permissionDecision: z.string() }) })
+      .parse(split.structuredContent).hookSpecificOutput.permissionDecision,
+    "deny",
+  );
+
+  const explicit = successSchema.parse(await call("git status", { model: "fixture-model" }));
+  assert.deepEqual(
+    z.object({ reasonCode: z.string(), model: z.string() }).parse(explicit.structuredContent),
+    { reasonCode: "policy_allow", model: "fixture-model" },
+  );
+});
+
+void test("an unknown or mismatched action-policy consensus profile stops the server at startup", () => {
+  const entry = fileURLToPath(new URL("../src/index.ts", import.meta.url));
+  const unknown = /DECISION_ACTION_POLICY_CONSENSUS must name an installed consensus profile/;
+  for (const [env, message] of [
+    [{ DECISION_ACTION_POLICY_CONSENSUS: "engineering.action-risk.consensus" }, unknown],
+    [{ DECISION_ACTION_POLICY_CONSENSUS: "engineering.action-risk.consensus@2" }, unknown],
+    // A member outside the model allowlist stops startup before any inference.
+    [
+      {
+        DECISION_ACTION_POLICY_CONSENSUS: "engineering.action-risk.consensus@1",
+        OLLAMA_ALLOWED_MODELS: "d3:4b",
+        OLLAMA_DECISION_MODEL: "d3:4b",
+      },
+      /OLLAMA_ALLOWED_MODELS/,
+    ],
+  ] as const) {
+    const processResult = spawnSync(process.execPath, ["--import", "tsx", entry], {
+      env,
+      input: "",
+      encoding: "utf8",
+      timeout: 5_000,
+    });
+    assert.equal(processResult.status, 1, processResult.stderr);
+    assert.equal(processResult.stdout, "");
+    assert.match(processResult.stderr, message);
+  }
+});

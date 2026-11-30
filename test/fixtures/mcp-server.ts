@@ -13,8 +13,14 @@ function answer(question: DecisionQuestion, state: unknown, model: string): Deci
   switch (question.type) {
     case "choice": {
       const labels = Object.keys(question.criteria);
+      // One consensus member blocks this command so tests can observe a split decision.
+      const split = model === "d1-omni:600m" && JSON.stringify(state).includes("split-block");
       const choice =
-        model === "policy-block" ? "block" : model === "policy-review" ? "review" : labels[0];
+        model === "policy-block" || split
+          ? "block"
+          : model === "policy-review"
+            ? "review"
+            : labels[0];
       return { type: "choice", choice, confidence: 0.95 };
     }
     case "noul":

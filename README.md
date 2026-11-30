@@ -163,7 +163,20 @@ The result has `status`, `result` when the status is `agreed`, and one `members`
 
 For action policy, consensus uses conservative aggregation. Each member's answers go through the policy profile's rules. A valid `block` from any member gives `block`. If fewer than `quorum` members return a valid result, the action is `review`, and the same applies when members return different actions. Only members that all agree on `allow` give `allow`.
 
-`engineering.action-risk.consensus@1` runs `d1-omni:600m` and `d3:4b` with a quorum of 2. Add both models to `OLLAMA_ALLOWED_MODELS`. On the action-policy held-out split, it met the S13 action-policy criteria. The live `decision_action_policy` tool and the Codex hook still use one model. See [Evaluation datasets and baselines](docs/evaluation.md#multi-model-consensus).
+`engineering.action-risk.consensus@1` runs `d1-omni:600m` and `d3:4b` with a quorum of 2. Add both models to `OLLAMA_ALLOWED_MODELS`. On the action-policy held-out split, it met the S13 action-policy criteria. See [Evaluation datasets and baselines](docs/evaluation.md#multi-model-consensus).
+
+### Consensus for live action policy
+
+By default, `decision_action_policy` and the Codex hook use one model. To use a consensus profile instead, set `DECISION_ACTION_POLICY_CONSENSUS=engineering.action-risk.consensus@1` in the MCP server environment and restart the connection. The Pi integration does not read this setting.
+
+- The server checks the profile at startup. The profile must exist, use the policy profile's template, and name only members that pass the provider allowlist, the model allowlist, local-only mode, and the policy profile's providers. Otherwise the server does not start.
+- Consensus applies only when the caller names no `provider` and no `model`. A call that names either uses one model, as before.
+- The result has `status`, `action`, `reasonCode` (such as `consensus_allow` or `consensus_disagreement`), `profile`, `consensus`, and one `members` entry per member. Codex hook results carry `profile`, `consensus`, and `reasonCode` in `decision-models/policy` metadata. Observation mode records the consensus result.
+- When fewer than `quorum` members return a valid result, for example because Ollama is not running, the action is `review`. `DECISION_ACTION_POLICY_FAILURE_MODE` does not apply.
+- A block from one member is a block, even when the other member asks for review. The three false blocks in the evaluation were all of this kind: `d1-omni:600m` blocked and `d3:4b` asked for review.
+- Each action takes about 2 seconds longer than with `tev1:0.8b`, which is well within the 25-second budget.
+
+The setting is opt-in, and it is not the default, because the evidence is small. The held-out run had 1 false allow in 10 risky actions, exactly at the 0.1 limit, and one more false allow would fail. Re-run the comparison with a larger held-out split before you consider consensus as the default.
 
 To benchmark a consensus profile, run `pnpm eval --dataset <jsonl> --consensus <id@version> --seed <integer> --out-dir <directory>` without `--provider` or `--model`. Action-policy records use conservative aggregation. Other records count `disagreed` and `no_quorum` as abstained items. The report adds a `consensus` object with the number of model calls and a count of each outcome.
 

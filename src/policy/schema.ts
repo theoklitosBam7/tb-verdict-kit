@@ -91,6 +91,36 @@ const codexHookResultSchema = z.strictObject({
   ]),
 });
 
+// Returned when DECISION_ACTION_POLICY_CONSENSUS routes the call through a consensus profile.
+const consensusPolicyResultSchema = gateOutputSchema.extend({
+  status: z.enum(["evaluated", "skipped"]),
+  profile: templateIdentitySchema,
+  consensus: templateIdentitySchema,
+  reasonCode: z.enum([
+    "out_of_scope",
+    "recursive_tool",
+    "consensus_allow",
+    "consensus_review",
+    "consensus_block",
+    "consensus_disagreement",
+    "consensus_no_quorum",
+  ]),
+  members: z.array(
+    z.object({
+      provider: z.string(),
+      model: z.string(),
+      status: z.enum(["evaluated", "skipped", "failed", "budget"]),
+      action: z.enum(["allow", "review", "block"]).optional(),
+      reasonCode: z.string().optional(),
+    }),
+  ),
+});
+
 export const actionPolicyOutputSchema = z
-  .union([actionPolicyResultSchema, codexHookResultSchema, z.strictObject({})])
+  .union([
+    actionPolicyResultSchema,
+    consensusPolicyResultSchema,
+    codexHookResultSchema,
+    z.strictObject({}),
+  ])
   .meta({ type: "object" });

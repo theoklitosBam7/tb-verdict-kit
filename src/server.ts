@@ -16,12 +16,14 @@ import {
 import {
   consensusInputSchema,
   consensusOutputSchema,
+  evaluateConsensusActionPolicy,
+  loadActionPolicyConsensus,
   loadConsensusRegistry,
   runConsensus,
   type ConsensusRegistry,
 } from "./routing/consensus.js";
 import { batchDecide, gate } from "./decision.js";
-import { readPolicyAdapterMode } from "./policy/events.js";
+import { readPolicyAdapterMode, recordPolicyObservation } from "./policy/events.js";
 import { loadPolicyProfile } from "./policy/registry.js";
 import { actionPolicyOutputSchema } from "./policy/schema.js";
 import { DecisionError } from "./errors.js";
@@ -69,6 +71,12 @@ export function createServer(
   mode = readPolicyAdapterMode(process.env.DECISION_ACTION_POLICY_MODE),
   cascades: CascadeRegistry = loadCascadeRegistry(templates),
   consensuses: ConsensusRegistry = loadConsensusRegistry(templates),
+  actionConsensus = loadActionPolicyConsensus(
+    process.env.DECISION_ACTION_POLICY_CONSENSUS,
+    consensuses,
+    profile,
+    registry,
+  ),
 ): McpServer {
   // One cache per server instance keeps cached results inside one client connection.
   const cache = createDecisionCache(registry.cache);
@@ -251,6 +259,32 @@ export function createServer(
         context: { signal: ctx.mcpReq.signal },
       };
       try {
+        // An opted-in consensus profile replaces the default model, but an explicit
+        // provider or model from the caller keeps the single-model path.
+        if (actionConsensus && provider === undefined && model === undefined) {
+          const result = await evaluateConsensusActionPolicy(
+            request,
+            registry,
+            profile,
+            actionConsensus,
+          );
+          const policyMeta = {
+            profile: result.profile,
+            consensus: result.consensus,
+            reasonCode: result.reasonCode,
+          };
+          if (hook && mode === "observe") {
+            const event = recordPolicyObservation("codex", result);
+            return { ...ok({}), _meta: { "decision-models/policy": { ...event, ...policyMeta } } };
+          }
+          if (hook) {
+            return {
+              ...ok(codexPreToolUseOutput(result)),
+              _meta: { "decision-models/policy": policyMeta },
+            };
+          }
+          return ok(result);
+        }
         if (hook && mode === "observe") {
           const event = await observeActionPolicy(request, "codex", registry, profile);
           return { ...ok({}), _meta: { "decision-models/policy": event } };

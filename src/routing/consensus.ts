@@ -305,14 +305,11 @@ export type ConsensusPolicyResult = {
   members: ConsensusPolicyMember[];
 };
 
-// Any valid block wins. Otherwise only a quorum of members that all reach the same
-// action decides; disagreement or a missing quorum requires review.
-export async function evaluateConsensusActionPolicy(
-  request: ActionPolicyRequest,
-  registry: ProviderRegistry,
+function checkPolicyConsensus(
   profile: ResolvedPolicyProfile,
   consensus: ResolvedConsensus,
-): Promise<ConsensusPolicyResult> {
+  registry: ProviderRegistry,
+) {
   const policy = profile.definition;
   const definition = consensus.definition;
   if (
@@ -331,6 +328,45 @@ export async function evaluateConsensusActionPolicy(
       "The policy profile restricts a consensus member's provider.",
     );
   }
+}
+
+// Reads DECISION_ACTION_POLICY_CONSENSUS. Live action policy uses consensus only when an
+// operator opts in, because the held-out evidence is small: 1 false allow in 10 risky
+// actions, exactly at the 0.1 limit. Re-run with more held-out records before considering
+// consensus as a default.
+export function loadActionPolicyConsensus(
+  selection: string | undefined,
+  consensuses: ConsensusRegistry,
+  profile: ResolvedPolicyProfile,
+  registry: ProviderRegistry,
+): ResolvedConsensus | undefined {
+  if (selection === undefined) return undefined;
+  const match = /^(.+)@(\d+)$/.exec(selection);
+  let consensus: ResolvedConsensus;
+  try {
+    if (!match) throw new Error();
+    consensus = consensuses.get({ id: match[1], version: Number(match[2]) });
+  } catch {
+    throw new DecisionError(
+      "configuration",
+      "DECISION_ACTION_POLICY_CONSENSUS must name an installed consensus profile and version.",
+    );
+  }
+  checkPolicyConsensus(profile, consensus, registry);
+  return consensus;
+}
+
+// Any valid block wins. Otherwise only a quorum of members that all reach the same
+// action decides; disagreement or a missing quorum requires review.
+export async function evaluateConsensusActionPolicy(
+  request: ActionPolicyRequest,
+  registry: ProviderRegistry,
+  profile: ResolvedPolicyProfile,
+  consensus: ResolvedConsensus,
+): Promise<ConsensusPolicyResult> {
+  const policy = profile.definition;
+  const definition = consensus.definition;
+  checkPolicyConsensus(profile, consensus, registry);
   const identity = {
     profile: { id: policy.id, version: policy.version },
     consensus: { id: definition.id, version: definition.version },
