@@ -69,6 +69,16 @@ function parseList(value: string): readonly string[] {
   );
 }
 
+function validateModelName(value: string, setting: string): string {
+  if (value.length > 256 || !value.trim() || value !== value.trim() || /\p{Cc}/u.test(value)) {
+    throw new DecisionError(
+      "configuration",
+      `${setting} must be a nonblank model name of at most 256 characters without surrounding whitespace or control characters.`,
+    );
+  }
+  return value;
+}
+
 function parseBoolean(value: string | undefined, name: string): boolean {
   if (value === undefined || value === "false") return false;
   if (value === "true") return true;
@@ -122,7 +132,7 @@ function readOllama(env: NodeJS.ProcessEnv, localOnly: boolean): OllamaConfig {
     baseUrl: url.href.replace(/\/+$/, ""),
     loopback,
     localOnly,
-    defaultModel: env.OLLAMA_DECISION_MODEL ?? "nimble",
+    defaultModel: validateModelName(env.OLLAMA_DECISION_MODEL ?? "nimble", "OLLAMA_DECISION_MODEL"),
     allowedModels:
       env.OLLAMA_ALLOWED_MODELS === undefined ? undefined : parseList(env.OLLAMA_ALLOWED_MODELS),
     timeoutMs: parseTimeout(env.OLLAMA_TIMEOUT_MS, 120_000, "OLLAMA_TIMEOUT_MS"),
@@ -143,7 +153,10 @@ function readTypeSafe(env: NodeJS.ProcessEnv, allowed: boolean): TypeSafeConfig 
       status: "configured",
       apiKey,
       timeoutMs: parseTimeout(env.TYPESAFE_TIMEOUT_MS, 30_000, "TYPESAFE_TIMEOUT_MS"),
-      defaultModel: env.TYPESAFE_DECISION_MODEL?.trim() || "jev-latest",
+      defaultModel: validateModelName(
+        env.TYPESAFE_DECISION_MODEL ?? "jev-latest",
+        "TYPESAFE_DECISION_MODEL",
+      ),
       allowedModels:
         env.TYPESAFE_ALLOWED_MODELS === undefined
           ? undefined
@@ -318,7 +331,7 @@ export function readProviderConfig(env: NodeJS.ProcessEnv): ProviderConfig {
   const defaultProvider = parseProviderId(env.DECISION_PROVIDER ?? "ollama", "DECISION_PROVIDER");
   const configured = env.DECISION_ALLOWED_PROVIDERS;
   const allowedProviders = Object.freeze(
-    configured
+    configured !== undefined
       ? parseList(configured).map((id) => parseProviderId(id, "DECISION_ALLOWED_PROVIDERS"))
       : [defaultProvider],
   );
@@ -367,7 +380,7 @@ export function resolveModel(
   requested: string | undefined,
   allowlistSetting: string,
 ): string {
-  const model = requested ?? config.defaultModel;
+  const model = validateModelName(requested ?? config.defaultModel, "The model");
   if (config.allowedModels && !config.allowedModels.includes(model)) {
     throw new DecisionError(
       "configuration",

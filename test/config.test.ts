@@ -34,6 +34,29 @@ void test("startup rejects invalid provider selections without echoing their val
   );
 });
 
+void test("an explicitly empty provider allowlist cannot enable the hosted default", () => {
+  const env = { DECISION_PROVIDER: "typesafe", TYPESAFE_API_KEY: "fixture-key" };
+  assert.equal(createProviderRegistry(env).defaultProvider, "typesafe");
+  assert.throws(
+    () => createProviderRegistry({ ...env, DECISION_ALLOWED_PROVIDERS: "" }),
+    /DECISION_ALLOWED_PROVIDERS must include DECISION_PROVIDER/,
+  );
+});
+
+void test("invalid default and override model names are rejected before transport", async (t) => {
+  const send = mockResponse(t);
+  for (const model of ["", "   ", "x".repeat(257)]) {
+    assert.throws(
+      () => createProviderRegistry({ OLLAMA_DECISION_MODEL: model }),
+      /OLLAMA_DECISION_MODEL/,
+    );
+    await assert.rejects(decide({ ...request, model }, createProviderRegistry({})), {
+      code: "configuration",
+    });
+  }
+  assert.equal(send.mock.callCount(), 0);
+});
+
 void test("a registry keeps its startup defaults after the source environment changes", async (t) => {
   const env = { OLLAMA_KEEP_ALIVE: "10m" };
   const registry = createProviderRegistry(env);
