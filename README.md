@@ -67,13 +67,36 @@ For example, a team runs Codex with the MCP server for action-policy checks and 
 
 ## Requirements
 
-- [Node.js](https://nodejs.org) (supported range in `engines` in `package.json`; development version pinned in `.node-version`)
-- [pnpm](https://pnpm.io) (pinned in `packageManager` in `package.json`)
+- [Node.js](https://nodejs.org) 24 or later (`engines` in `package.json`). CI tests the package with Node.js 24 and the development version pinned in `.node-version`, on Linux and macOS.
+- To build from source: [pnpm](https://pnpm.io) (pinned in `packageManager` in `package.json`)
 - For Ollama: Ollama and a decision model
 - For official TypeSafe AI: a `TYPESAFE_API_KEY`
 - For OpenCode Go: an `OPENCODE_GO_API_KEY` from an account with a Go subscription
 
 ## Install
+
+The package `tb-verdict-kit` is not on the npm registry. Install it from a local tarball, or build it from source.
+
+### From a package tarball
+
+In a clone of this repository, create the tarball. `pnpm pack` builds the package first.
+
+```bash
+pnpm install --frozen-lockfile
+pnpm pack
+```
+
+This writes `tb-verdict-kit-0.1.0.tgz`. Install it in your project to use the SDK, or globally to get the `verdict` command:
+
+```bash
+npm install /absolute/path/to/tb-verdict-kit-0.1.0.tgz
+# or
+npm install --global /absolute/path/to/tb-verdict-kit-0.1.0.tgz
+```
+
+The package contains the compiled code, the type declarations, and the bundled templates, policy profiles, and routing profiles. `pnpm run package:check` packs the package, installs it in a clean temporary project, and checks the SDK, the CLI, and the MCP server.
+
+### From source
 
 From the repository root, install dependencies and build the server:
 
@@ -385,9 +408,24 @@ Each provider answer must match the requested question type and include its deci
 
 ## MCP host configuration
 
-After building, point your host at `dist/index.js` and provide environment variables.
+With the package installed globally, start the server with `verdict serve`:
 
-Example shape:
+```json
+{
+  "mcpServers": {
+    "decision-models": {
+      "command": "verdict",
+      "args": ["serve"],
+      "env": {
+        "DECISION_PROVIDER": "ollama",
+        "OLLAMA_DECISION_MODEL": "d3:4b"
+      }
+    }
+  }
+}
+```
+
+From a source build, point your host at `dist/index.js` and provide environment variables:
 
 ```json
 {
@@ -425,16 +463,27 @@ Node.js supports `--env-file`. The project ignores `.env` in Git. Model request 
 
 The bundled Codex hook targets the MCP registration named `decision-models`. If you register the server under a different name, update the hook's `server` field to match.
 
+### Move from direct `dist` paths to the package
+
+| Before (source build)                       | With the installed package                                                     |
+| ------------------------------------------- | ------------------------------------------------------------------------------ |
+| `node /path/to/dist/index.js`               | `verdict serve`, or `node <project>/node_modules/tb-verdict-kit/dist/index.js` |
+| `node /path/to/dist/cli.js <command>`       | `verdict <command>`                                                            |
+| `import ... from "/path/to/dist/public.js"` | `import ... from "tb-verdict-kit"`                                             |
+| Pi `DECISION_ACTION_POLICY_MODULE`          | `<project>/node_modules/tb-verdict-kit/dist/public.js` (absolute path)         |
+
+The package exports only its root entry point, so `import "tb-verdict-kit/dist/..."` fails. Import from `tb-verdict-kit`.
+
 ## SDK and CLI
 
 The same decision engine runs without an MCP host.
 
 ### SDK
 
-Import `dist/public.js`. Importing it starts no server and writes nothing.
+Import `tb-verdict-kit` (or `dist/public.js` from a source build). Importing it starts no server and writes nothing. The package includes type declarations.
 
 ```ts
-import { createDecisionEngine } from "/absolute/path/to/tb-verdict-kit/dist/public.js";
+import { createDecisionEngine } from "tb-verdict-kit";
 
 const engine = createDecisionEngine({ env: process.env });
 const { result } = await engine.run({
@@ -448,12 +497,14 @@ const { result } = await engine.run({
 ### CLI
 
 ```bash
-node dist/cli.js run --input request.json
+verdict run --input request.json
 echo '{"template":{"id":"engineering.task-route","version":1},"state":{"task":"x"}}' \
-  | node dist/cli.js validate
+  | verdict validate
 ```
 
-The commands are `serve` (the MCP server on stdio), `decide`, `run`, `validate`, `providers`, and `templates`. `decide`, `run`, and `validate` read a JSON request from `--input <file>` or stdin, in the same shape as the MCP tool input. The CLI writes the result as JSON to stdout and diagnostics to stderr. It reads the same environment variables as the MCP server. `package.json` also declares the command as `verdict`.
+From a source build, run `node dist/cli.js` in place of `verdict`.
+
+The commands are `serve` (the MCP server on stdio), `decide`, `run`, `validate`, `providers`, and `templates`. `decide`, `run`, and `validate` read a JSON request from `--input <file>` or stdin, in the same shape as the MCP tool input. The CLI writes the result as JSON to stdout and diagnostics to stderr. It reads the same environment variables as the MCP server.
 
 | Exit code | Meaning                                                                                              |
 | --------- | ---------------------------------------------------------------------------------------------------- |

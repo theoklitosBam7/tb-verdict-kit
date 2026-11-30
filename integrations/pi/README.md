@@ -57,6 +57,8 @@ If you copy the file instead of linking it, set `DECISION_ACTION_POLICY_MODULE` 
 export DECISION_ACTION_POLICY_MODULE="$PWD/dist/public.js"
 ```
 
+If you installed the `tb-verdict-kit` package, point the variable to the installed module instead, for example `/absolute/path/to/project/node_modules/tb-verdict-kit/dist/public.js`.
+
 The extension listens to Pi's `tool_call` event and evaluates only consequential actions by default. Pi gives lifecycle handlers an `ExtensionContext`; nested `ctx.executeTool()` is available only to tool execution contexts. To avoid an unsupported re-entrant MCP call from `tool_call`, the interceptor imports the public SDK module `dist/public.js`, which uses the same core as the MCP tool. An existing `DECISION_ACTION_POLICY_MODULE` that points to `dist/action-policy.js` still works. A model result of `block` blocks the call. A result of `review` opens Pi's confirmation UI. In non-UI sessions, `review` blocks because no human confirmation is available.
 
 Set `DECISION_ACTION_POLICY_SCOPE=strict` in Pi's environment to check unknown actions in the `tool_call` events it receives. The extension skips its own decision server namespace and the policy skips a small set of standalone shell reads. Compound or unrecognized commands and file edits stay in scope. The default scope remains `consequential`.

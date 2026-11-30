@@ -2,17 +2,40 @@
   "name": "tb-verdict-kit",
   "version": "0.1.0",
   "private": true,
-  "description": "Provider-neutral MCP server for classifier and decision models such as Jev and Ollama decision models.",
+  "description": "MCP server, SDK, and CLI for classifier and decision models such as Jev and Ollama decision models.",
+  "license": "MIT",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/theoklitosBam7/decision-model-mcp-server.git"
+  },
   "bin": {
     "verdict": "dist/cli.js"
   },
+  "files": [
+    "dist/**/*.js",
+    "dist/**/*.d.ts",
+    "policies/*.json",
+    "templates/*.json",
+    "config/routing/*.json"
+  ],
   "type": "module",
+  "main": "./dist/public.js",
+  "types": "./dist/public.d.ts",
+  "exports": {
+    ".": {
+      "types": "./dist/public.d.ts",
+      "default": "./dist/public.js"
+    },
+    "./package.json": "./package.json"
+  },
   "scripts": {
     "dev": "tsx src/index.ts",
     "test": "tsx --test test/*.test.ts",
     "eval": "tsx eval/cli.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p integrations/pi/tsconfig.json && tsc --noEmit -p test/tsconfig.json && tsc --noEmit -p eval/tsconfig.json",
     "build": "tsc -p tsconfig.json",
+    "prepack": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && pnpm run build",
+    "package:check": "node scripts/check-package.mjs",
     "start": "node dist/index.js",
     "inspect": "pnx @modelcontextprotocol/inspector@2.17.0 --protocol-era auto pnpm exec tsx src/index.ts",
     "lint:check": "oxlint --deny-warnings",

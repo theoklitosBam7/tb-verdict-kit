@@ -1,0 +1,178 @@
+// Packs the package, installs the tarball in a clean temporary project, and checks the
+// tarball contents, the SDK, its type declarations, the CLI and the MCP server.
+// Run with `pnpm run package:check`. It needs the npm registry for the dependencies.
+import assert from "node:assert/strict";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
+import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join, resolve } from "node:path";
+import { createInterface } from "node:readline";
+import { fileURLToPath } from "node:url";
+
+const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
+const work = mkdtempSync(join(tmpdir(), "tb-verdict-kit-package-"));
+const name = "tb-verdict-kit";
+// The CLI shebang needs PATH to find node. No other setting comes from this process.
+const cleanEnv = { PATH: process.env.PATH };
+
+const requiredFiles = [
+  "package.json",
+  "README.md",
+  "LICENSE",
+  "dist/cli.js",
+  "dist/index.js",
+  "dist/public.js",
+  "dist/public.d.ts",
+  "dist/engine.d.ts",
+  "policies/engineering-default.v1.json",
+  "templates/engineering.task-route.v1.json",
+  "config/routing/engineering.task-route.cascade.v1.json",
+];
+const allowedFile =
+  /^(package\.json|README\.md|LICENSE|dist\/.+\.(js|d\.ts)|(policies|templates|config\/routing)\/[^/]+\.json)$/;
+
+function step(label) {
+  process.stderr.write(`package check: ${label}\n`);
+}
+
+function run(command, args, cwd) {
+  return execFileSync(command, args, {
+    cwd,
+    encoding: "utf8",
+    stdio: ["ignore", "pipe", "inherit"],
+  });
+}
+
+async function checkMcpServer(command, args, cwd) {
+  const child = spawn(command, args, { cwd, env: cleanEnv, stdio: ["pipe", "pipe", "pipe"] });
+  const watchdog = setTimeout(() => child.kill("SIGKILL"), 15_000);
+  const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+  const send = (message) =>
+    child.stdin.write(JSON.stringify({ jsonrpc: "2.0", ...message }) + "\n");
+  send({
+    id: 1,
+    method: "initialize",
+    params: {
+      protocolVersion: "2025-11-25",
+      capabilities: {},
+      clientInfo: { name: "package-check", version: "0" },
+    },
+  });
+  const initialized = JSON.parse((await lines.next()).value);
+  assert.equal(initialized.result.serverInfo.name, "decision-models");
+  send({ method: "notifications/initialized" });
+  send({ id: 2, method: "tools/list", params: {} });
+  const listed = JSON.parse((await lines.next()).value);
+  const tools = listed.result.tools.map((tool) => tool.name);
+  assert.ok(tools.includes("decision_run") && tools.includes("decision_action_policy"));
+  child.stdin.end();
+  const [code] = await once(child, "close");
+  clearTimeout(watchdog);
+  assert.equal(code, 0);
+}
+
+try {
+  step("packing");
+  run("pnpm", ["pack", "--pack-destination", work], root);
+  const tarball = readdirSync(work).find((file) => file.endsWith(".tgz"));
+  assert.ok(tarball, "pnpm pack wrote no tarball");
+  const tarballPath = join(work, tarball);
+
+  step("checking tarball contents");
+  const files = run("tar", ["-tzf", tarballPath], work)
+    .split("\n")
+    .filter(Boolean)
+    .map((entry) => entry.replace(/^package\//, ""));
+  for (const file of requiredFiles) assert.ok(files.includes(file), `missing ${file}`);
+  const unexpected = files.filter((file) => !allowedFile.test(file));
+  assert.deepEqual(unexpected, [], "unexpected files in the tarball");
+
+  step("installing the tarball in a clean project");
+  const project = join(work, "project");
+  run("mkdir", ["-p", project], work);
+  writeFileSync(
+    join(project, "package.json"),
+    JSON.stringify({ name: "consumer", private: true, type: "module" }),
+  );
+  run("npm", ["install", "--no-audit", "--no-fund", "--loglevel=error", tarballPath], project);
+
+  step("importing the SDK");
+  const sdk = spawnSync(
+    process.execPath,
+    [
+      "--input-type=module",
+      "-e",
+      `const { createDecisionEngine, isDecisionModelTool } = await import(${JSON.stringify(name)});
+const engine = createDecisionEngine({ env: {} });
+const template = { id: "engineering.task-route", version: 1 };
+const valid = await engine.validate({ template, state: { task: "x" } });
+console.log(JSON.stringify({ count: engine.templates().templates.length, valid: valid.valid, tool: isDecisionModelTool("mcp__decision-models__decision_run") }));`,
+    ],
+    { cwd: project, env: cleanEnv, encoding: "utf8" },
+  );
+  assert.equal(sdk.status, 0, sdk.stderr);
+  assert.equal(sdk.stderr, "");
+  assert.deepEqual(JSON.parse(sdk.stdout), { count: 6, valid: true, tool: true });
+
+  step("type-checking a consumer against the declarations");
+  writeFileSync(
+    join(project, "consumer.ts"),
+    `import { createDecisionEngine, type DecisionEngine, type DecisionResponse } from "${name}";
+const engine: DecisionEngine = createDecisionEngine({ env: {} });
+export async function route(task: string): Promise<DecisionResponse> {
+  const { result } = await engine.run({ template: { id: "engineering.task-route", version: 1 }, state: { task } });
+  return result;
+}
+`,
+  );
+  run(
+    process.execPath,
+    [
+      join(root, "node_modules/typescript/bin/tsc"),
+      "--noEmit",
+      "--strict",
+      "--module",
+      "NodeNext",
+      "--moduleResolution",
+      "NodeNext",
+      "--target",
+      "ES2022",
+      "--types",
+      "node",
+      "--typeRoots",
+      join(root, "node_modules/@types"),
+      "consumer.ts",
+    ],
+    project,
+  );
+
+  step("running the CLI");
+  const verdict = join(project, "node_modules/.bin/verdict");
+  const templates = spawnSync(verdict, ["templates"], {
+    cwd: project,
+    env: cleanEnv,
+    encoding: "utf8",
+  });
+  assert.equal(templates.status, 0, templates.stderr);
+  assert.equal(JSON.parse(templates.stdout).templates.length, 6);
+  const invalid = spawnSync(verdict, ["validate"], {
+    cwd: project,
+    env: cleanEnv,
+    input: JSON.stringify({ template: { id: "engineering.task-route", version: 1 }, state: {} }),
+    encoding: "utf8",
+  });
+  assert.equal(invalid.status, 5, invalid.stderr);
+
+  step("starting the MCP server");
+  await checkMcpServer(verdict, ["serve"], project);
+  await checkMcpServer(
+    process.execPath,
+    [join(project, "node_modules", name, "dist/index.js")],
+    project,
+  );
+
+  step("passed");
+} finally {
+  rmSync(work, { recursive: true, force: true });
+}
