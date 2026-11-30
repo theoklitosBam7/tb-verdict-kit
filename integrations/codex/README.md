@@ -45,6 +45,8 @@ The hook uses `consequential` scope by default. Set `DECISION_ACTION_POLICY_SCOP
 
 Set `DECISION_POLICY_PROFILE=engineering-strict@1` in the MCP server environment to use the strict profile. The selected profile sets a minimum scope and failure mode. See the [profile settings](../../README.md#action-policy-profiles).
 
+Set `DECISION_ACTION_POLICY_MODE=observe` in the MCP server environment to evaluate policy and return an empty hook decision. The server writes metadata-only events to stderr and includes the event in MCP result metadata. Use `disabled` to skip hook evaluation or `enforce` for the default hook behavior.
+
 ### Policy failures
 
 Set `DECISION_ACTION_POLICY_FAILURE_MODE` in the MCP server environment and reconnect Codex. A running policy tool applies this setting to provider failures, including inference deadlines and invalid responses.

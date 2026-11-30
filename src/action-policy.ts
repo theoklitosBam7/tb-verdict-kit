@@ -1,6 +1,11 @@
 import type { ActionPolicyFailureMode } from "./config.js";
 import { decide } from "./decision.js";
 import { DecisionError, type DecisionErrorCode } from "./errors.js";
+import {
+  recordPolicyObservation,
+  type PolicyAdapter,
+  type PolicyTargetIdentity,
+} from "./policy/events.js";
 import { evaluatePolicyAnswers, type EvaluatedPolicyReason } from "./policy/evaluate.js";
 import { getPolicyProfile } from "./policy/registry.js";
 import { projectNonLocalAction } from "./policy/payload.js";
@@ -81,6 +86,7 @@ export async function evaluateActionPolicy(
   request: ActionPolicyRequest,
   registry?: ProviderRegistry,
   profile = getPolicyProfile(),
+  onTarget?: (target: PolicyTargetIdentity) => void,
 ): Promise<ActionPolicyResult> {
   const { definition, questions } = profile;
   const identity = { id: definition.id, version: definition.version };
@@ -138,6 +144,7 @@ export async function evaluateActionPolicy(
       };
     }
     requireReview = nonLocal;
+    onTarget?.({ provider, model: target.modelApproved ? target.model : undefined });
     const deadlineAt = performance.now() + activeRegistry.actionPolicyTimeoutMs;
     const response = await decide(
       {
@@ -173,6 +180,34 @@ export async function evaluateActionPolicy(
       evaluated: false,
       reasonCode,
     };
+  }
+}
+
+export async function observeActionPolicy(
+  request: ActionPolicyRequest,
+  adapter: PolicyAdapter,
+  registry = getProviderRegistry(),
+  profile = getPolicyProfile(),
+) {
+  let target: PolicyTargetIdentity | undefined;
+  try {
+    const result = await evaluateActionPolicy(request, registry, profile, (identity) => {
+      target = identity;
+    });
+    return recordPolicyObservation(adapter, result, target);
+  } catch {
+    const { id, version, failure_mode } = profile.definition;
+    const failureMode = effectiveFailureMode(failure_mode, request.failureMode);
+    return recordPolicyObservation(
+      adapter,
+      {
+        profile: { id, version },
+        status: "failed",
+        reasonCode: "internal",
+        action: failureMode === "native" ? "allow" : failureMode,
+      },
+      target,
+    );
   }
 }
 

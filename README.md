@@ -83,6 +83,16 @@ A requested scope or the existing failure-mode setting can strengthen the select
 
 An invalid selection prevents the MCP server from starting. Pi blocks intercepted calls when it cannot apply a configured profile. Codex uses its native permissions if it cannot reach the policy server. See the [profile definitions](policies) for the exact rules.
 
+## Policy observation mode
+
+Set `DECISION_ACTION_POLICY_MODE` in the Codex MCP server or Pi process environment and restart the connection. The mode controls the host integration. The policy profile and scope still determine which actions to evaluate.
+
+- `enforce` (default) uses the existing host review and denial behavior.
+- `observe` evaluates policy and leaves approval and execution to the host. It writes one JSON event to stderr for each policy check.
+- `disabled` skips hook inference. Explicit MCP calls that request a normal policy result remain available.
+
+An observation reports `would_allow`, `would_review`, or `would_block` with an `evaluated`, `skipped`, or `failed` status. It includes the profile version and approved provider or model identity when known. It omits action input, answers, and free-form reasons. The event describes the policy outcome before the host decides what to do. Codex MCP hook results also carry the event in `decision-models/policy` metadata.
+
 ## Batch limits and partial results
 
 `decision_batch` accepts 1–20 states and a concurrency of 1–8. The default concurrency is 4. Each server process shares eight active inference slots and 32 waiting slots per provider across decision tools. A full queue returns `overload`. Queue time counts toward the provider timeout, and all items in a batch share the same deadline.

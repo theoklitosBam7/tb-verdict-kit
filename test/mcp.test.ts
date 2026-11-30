@@ -625,3 +625,68 @@ void test("an unknown or unversioned policy profile stops the stdio server at st
     );
   }
 });
+
+void test("Codex observe mode reports a block without returning a hook decision", async (t) => {
+  const client = openStdio(t, new URL("./fixtures/mcp-server.ts", import.meta.url), {
+    DECISION_ACTION_POLICY_MODE: "observe",
+  });
+  await initializeLegacy(client);
+  const result = successSchema.parse(
+    await client.request("tools/call", {
+      name: "decision_action_policy",
+      arguments: {
+        tool_name: "Bash",
+        tool_input: { command: "private-action-input" },
+        scope: "all",
+        output: "codex_pre_tool_use",
+        model: "policy-block",
+        mode: "enforce",
+      },
+    }),
+  );
+  assert.deepEqual(result.structuredContent, {});
+  assert.equal(result.content[0].text, "{}");
+  assert.deepEqual(result._meta?.["decision-models/policy"], {
+    event: "decision_policy_observation",
+    adapter: "codex",
+    status: "evaluated",
+    profile: defaultPolicy,
+    provider: "ollama",
+    model: "policy-block",
+    reasonCode: "policy_block",
+    outcome: "would_block",
+  });
+  t.after(() => {
+    assert.match(client.diagnostics(), /"event":"decision_policy_observation"/);
+    assert.doesNotMatch(client.diagnostics(), /private-action-input/);
+  });
+});
+
+void test("disabled Codex hooks skip inference while explicit policy calls still run", async (t) => {
+  const client = openStdio(t, new URL("./fixtures/mcp-server.ts", import.meta.url), {
+    DECISION_ACTION_POLICY_MODE: "disabled",
+  });
+  await initializeLegacy(client);
+  const args = {
+    tool_name: "Bash",
+    tool_input: { command: "project-task" },
+    scope: "all",
+    model: "observe-call-count",
+  };
+  const call = (output: string) =>
+    client.request("tools/call", {
+      name: "decision_action_policy",
+      arguments: { ...args, output },
+    });
+  const hook = successSchema.parse(await call("codex_pre_tool_use"));
+  assert.deepEqual(hook.structuredContent, {});
+  assert.equal(hook._meta, undefined);
+  const direct = successSchema.parse(await call("result"));
+  assert.equal(
+    z.object({ status: z.string() }).parse(direct.structuredContent).status,
+    "evaluated",
+  );
+  t.after(() =>
+    assert.equal(client.diagnostics().match(/policy fixture reached provider/g)?.length, 1),
+  );
+});

@@ -343,3 +343,74 @@ void test("Pi blocks when the loaded module cannot apply the configured policy p
     });
   }
 });
+
+void test("Pi observe mode leaves tool execution to the host when the policy module is missing", async (t) => {
+  const log = t.mock.method(console, "error", () => {});
+  const handler = captureToolCallHandler((pi) => {
+    decisionPolicy(pi, {
+      env: {
+        DECISION_ACTION_POLICY_MODE: "observe",
+        DECISION_POLICY_PROFILE: "engineering-strict@1",
+      },
+      loadPolicy: async () => {
+        throw new Error("private module path");
+      },
+    });
+  });
+  const result = await handler(
+    { toolName: "bash", input: { command: "private command" } },
+    {
+      hasUI: true,
+      ui: {
+        notify: () => assert.fail("observe must not notify"),
+        confirm: async () => assert.fail("observe must not prompt"),
+      },
+    },
+  );
+  assert.equal(result, undefined);
+  assert.equal(log.mock.callCount(), 1);
+  assert.deepEqual(JSON.parse(String(log.mock.calls[0].arguments[0])), {
+    event: "decision_policy_observation",
+    adapter: "pi",
+    status: "failed",
+    reasonCode: "module_unavailable",
+    outcome: "would_block",
+  });
+});
+
+void test("Pi observe mode ignores policy advice and disabled mode skips loading", async () => {
+  for (const mode of ["observe", "disabled"] as const) {
+    let loaded = 0;
+    let observed = 0;
+    const handler = captureToolCallHandler((pi) => {
+      decisionPolicy(pi, {
+        env: { DECISION_ACTION_POLICY_MODE: mode },
+        loadPolicy: async () => {
+          loaded++;
+          return {
+            isDecisionModelTool: () => false,
+            evaluateActionPolicy: async () => assert.fail("enforcement path used"),
+            async observeActionPolicy(_request, adapter) {
+              assert.equal(adapter, "pi");
+              observed++;
+              return { action: "block" };
+            },
+          };
+        },
+      });
+    });
+    const result = await handler(
+      { toolName: "bash", input: { command: "project-task" } },
+      {
+        hasUI: true,
+        ui: {
+          notify: () => assert.fail("unexpected UI notification"),
+          confirm: async () => assert.fail("unexpected approval prompt"),
+        },
+      },
+    );
+    assert.equal(result, undefined);
+    assert.equal(loaded, mode === "observe" ? 1 : 0);
+    assert.equal(observed, loaded);
+  }
+});

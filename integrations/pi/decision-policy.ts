@@ -17,15 +17,34 @@ type ActionPolicyResult = {
   reasons: string[];
 };
 
+type PolicyRequest = {
+  toolName: string;
+  toolInput: unknown;
+  failureMode: FailureMode;
+  scope: "consequential" | "strict";
+};
+
 type ActionPolicyModule = {
-  evaluateActionPolicy(request: {
-    toolName: string;
-    toolInput: unknown;
-    failureMode: FailureMode;
-    scope: "consequential" | "strict";
-  }): Promise<ActionPolicyResult>;
+  evaluateActionPolicy(request: PolicyRequest): Promise<ActionPolicyResult>;
+  observeActionPolicy?(request: PolicyRequest, adapter: "pi"): Promise<unknown>;
   isDecisionModelTool(toolName: string): boolean;
 };
+
+function reportObservationFailure(reasonCode: string, action: "allow" | "review" | "block") {
+  try {
+    console.error(
+      JSON.stringify({
+        event: "decision_policy_observation",
+        adapter: "pi",
+        status: "failed",
+        reasonCode,
+        outcome: `would_${action}`,
+      }),
+    );
+  } catch {
+    // A diagnostic sink must not change the host decision.
+  }
+}
 
 export const ACTION_POLICY_MODULE_ENV = "DECISION_ACTION_POLICY_MODULE";
 
@@ -63,37 +82,57 @@ export function decisionPolicy(pi: ExtensionAPI, options: DecisionPolicyExtensio
   const failureMode = env.DECISION_ACTION_POLICY_FAILURE_MODE ?? "native";
   const scope = env.DECISION_ACTION_POLICY_SCOPE ?? "consequential";
   const selectedProfile = env.DECISION_POLICY_PROFILE;
+  const mode = env.DECISION_ACTION_POLICY_MODE ?? "enforce";
   const loadPolicy = options.loadPolicy ?? (() => importActionPolicyModule(options));
 
   pi.on("tool_call", async (event: ToolCallEvent, ctx: ExtensionContext) => {
+    if (mode === "disabled") return;
     if (/^(?:mcp__)?decision[-_]models(?:__|[.:/]|$)/i.test(event.toolName.trim())) return;
 
+    if (mode !== "observe" && mode !== "enforce") {
+      return {
+        block: true,
+        reason: "DECISION_ACTION_POLICY_MODE must be disabled, observe, or enforce.",
+      } satisfies ToolCallEventResult;
+    }
+
+    const invalidSettings = (reason: string) => {
+      if (mode === "observe") {
+        reportObservationFailure("configuration", "block");
+        return;
+      }
+      return { block: true, reason } satisfies ToolCallEventResult;
+    };
     if (failureMode !== "native" && failureMode !== "review" && failureMode !== "block") {
-      return {
-        block: true,
-        reason: "DECISION_ACTION_POLICY_FAILURE_MODE must be native, review, or block.",
-      } satisfies ToolCallEventResult;
+      return invalidSettings(
+        "DECISION_ACTION_POLICY_FAILURE_MODE must be native, review, or block.",
+      );
     }
-
     if (scope !== "consequential" && scope !== "strict") {
-      return {
-        block: true,
-        reason: "DECISION_ACTION_POLICY_SCOPE must be consequential or strict.",
-      } satisfies ToolCallEventResult;
+      return invalidSettings("DECISION_ACTION_POLICY_SCOPE must be consequential or strict.");
     }
 
+    const request: PolicyRequest = {
+      toolName: event.toolName,
+      toolInput: event.input,
+      failureMode,
+      scope,
+    };
     let result: ActionPolicyResult;
     let failureCode = "module_unavailable";
     try {
       const policy = await loadPolicy();
       failureCode = "internal";
       if (policy.isDecisionModelTool(event.toolName)) return;
-      result = await policy.evaluateActionPolicy({
-        toolName: event.toolName,
-        toolInput: event.input,
-        failureMode,
-        scope,
-      });
+      if (mode === "observe") {
+        if (!policy.observeActionPolicy) {
+          failureCode = "module_unavailable";
+          throw new Error("Policy observation is unavailable.");
+        }
+        await policy.observeActionPolicy(request, "pi");
+        return;
+      }
+      result = await policy.evaluateActionPolicy(request);
       if (selectedProfile !== undefined) {
         const applied = result.profile && `${result.profile.id}@${result.profile.version}`;
         if (applied !== selectedProfile)
@@ -102,6 +141,16 @@ export function decisionPolicy(pi: ExtensionAPI, options: DecisionPolicyExtensio
     } catch (error) {
       const configurationError =
         error instanceof Error && "code" in error && error.code === "configuration";
+      if (mode === "observe") {
+        const action =
+          configurationError || selectedProfile !== undefined
+            ? "block"
+            : failureMode === "native"
+              ? "allow"
+              : failureMode;
+        reportObservationFailure(configurationError ? "configuration" : failureCode, action);
+        return;
+      }
       if (configurationError || selectedProfile !== undefined) {
         return {
           block: true,

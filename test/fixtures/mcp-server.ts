@@ -32,6 +32,7 @@ function provider(id: string): DecisionProvider {
       if (state === "provider error") {
         throw new DecisionError("transport", "Fixture provider unavailable.");
       }
+      if (model === "observe-call-count") console.error("policy fixture reached provider");
       if (model === "policy-timeout") {
         throw new DecisionError("timeout", "Fixture deadline exceeded.");
       }

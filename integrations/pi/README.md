@@ -60,6 +60,8 @@ Set `DECISION_ACTION_POLICY_SCOPE=strict` in Pi's environment to check unknown a
 
 Set `DECISION_POLICY_PROFILE=engineering-strict@1` in Pi's environment to use the strict profile. The extension blocks intercepted calls if it cannot apply a configured profile. See the [profile settings](../../README.md#action-policy-profiles).
 
+Set `DECISION_ACTION_POLICY_MODE=observe` in Pi's environment to record metadata on stderr while leaving tool approval to Pi. Use `disabled` to skip policy evaluation or `enforce` for the default extension behavior.
+
 Set `DECISION_ACTION_POLICY_FAILURE_MODE` in Pi's environment before starting Pi. The extension reads it before loading the policy module.
 
 | Setting            | Result for a provider failure or a missing policy module                                                            |

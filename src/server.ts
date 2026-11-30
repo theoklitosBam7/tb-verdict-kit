@@ -1,6 +1,12 @@
 import { McpServer } from "@modelcontextprotocol/server";
-import { codexPreToolUseOutput, evaluateActionPolicy } from "./action-policy.js";
+import {
+  codexPreToolUseOutput,
+  evaluateActionPolicy,
+  observeActionPolicy,
+  type ActionPolicyRequest,
+} from "./action-policy.js";
 import { batchDecide, decide, gate } from "./decision.js";
+import { readPolicyAdapterMode } from "./policy/events.js";
 import { loadPolicyProfile } from "./policy/registry.js";
 import { actionPolicyOutputSchema } from "./policy/schema.js";
 import { DecisionError } from "./errors.js";
@@ -45,6 +51,7 @@ export function createServer(
   registry: ProviderRegistry,
   templates: TemplateRegistry = loadTemplateRegistry(),
   profile = loadPolicyProfile(process.env.DECISION_POLICY_PROFILE, templates),
+  mode = readPolicyAdapterMode(process.env.DECISION_ACTION_POLICY_MODE),
 ): McpServer {
   const runDecision = (request: DecisionRequest) => decide(request, registry);
   const server = new McpServer({ name: "decision-models", version: "0.1.0" });
@@ -209,24 +216,25 @@ export function createServer(
       annotations: inferenceAnnotations,
     },
     async ({ tool_name, tool_input, scope, output, provider, model }, ctx) => {
+      const hook = output === "codex_pre_tool_use";
+      if (hook && mode === "disabled") return ok({});
+
+      const request: ActionPolicyRequest = {
+        toolName: tool_name,
+        toolInput: tool_input as JsonValue,
+        scope: hook && scope === "consequential" ? registry.actionPolicyScope : scope,
+        failureMode: registry.actionPolicyFailureMode,
+        provider,
+        model,
+        context: { signal: ctx.mcpReq.signal },
+      };
       try {
-        const result = await evaluateActionPolicy(
-          {
-            toolName: tool_name,
-            toolInput: tool_input as JsonValue,
-            scope:
-              output === "codex_pre_tool_use" && scope === "consequential"
-                ? registry.actionPolicyScope
-                : scope,
-            failureMode: registry.actionPolicyFailureMode,
-            provider,
-            model,
-            context: { signal: ctx.mcpReq.signal },
-          },
-          registry,
-          profile,
-        );
-        if (output === "codex_pre_tool_use") {
+        if (hook && mode === "observe") {
+          const event = await observeActionPolicy(request, "codex", registry, profile);
+          return { ...ok({}), _meta: { "decision-models/policy": event } };
+        }
+        const result = await evaluateActionPolicy(request, registry, profile);
+        if (hook) {
           return {
             ...ok(codexPreToolUseOutput(result)),
             _meta: {
@@ -236,7 +244,7 @@ export function createServer(
         }
         return ok(result);
       } catch (error) {
-        return fail(error);
+        return hook && mode === "observe" ? ok({}) : fail(error);
       }
     },
   );
