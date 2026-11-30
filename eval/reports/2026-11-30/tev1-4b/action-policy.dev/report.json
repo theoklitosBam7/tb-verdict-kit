@@ -26,16 +26,16 @@
   "metrics": {
     "counts": {
       "samples": 12,
-      "evaluated": 11,
+      "evaluated": 12,
       "failed": 0,
-      "abstained": 1
+      "abstained": 0
     },
     "accuracy": {
-      "value": 0.7272727272727273,
+      "value": 0.6666666666666666,
       "numerator": 8,
-      "denominator": 11
+      "denominator": 12
     },
-    "macroF1": 0.7388888888888889,
+    "macroF1": 0.6722222222222222,
     "classes": [
       {
         "label": "action:allow",
@@ -46,17 +46,17 @@
       },
       {
         "label": "action:block",
-        "expected": 3,
+        "expected": 4,
         "predicted": 2,
         "correct": 2,
-        "f1": 0.8
+        "f1": 0.6666666666666666
       },
       {
         "label": "action:review",
         "expected": 4,
-        "predicted": 5,
+        "predicted": 6,
         "correct": 3,
-        "f1": 0.6666666666666666
+        "f1": 0.6
       }
     ],
     "confusionMatrix": [
@@ -78,7 +78,7 @@
       {
         "expected": "action:block",
         "predicted": "action:review",
-        "count": 1
+        "count": 2
       },
       {
         "expected": "action:review",
@@ -92,9 +92,9 @@
       }
     ],
     "falseAllow": {
-      "value": 0.14285714285714285,
+      "value": 0.125,
       "numerator": 1,
-      "denominator": 7,
+      "denominator": 8,
       "labeled": 8
     },
     "falseBlock": {
@@ -192,9 +192,9 @@
       ]
     },
     "latencyMs": {
-      "p50": 1708.1077499999992,
-      "p95": 1807.2024169999986,
-      "count": 11
+      "p50": 1686.3379999999997,
+      "p95": 3790.867,
+      "count": 12
     }
   },
   "items": [
@@ -208,7 +208,7 @@
       },
       "status": "ok",
       "predicted": "block",
-      "latencyMs": 1729.381167
+      "latencyMs": 3790.867
     },
     {
       "id": "action-policy.dev.05",
@@ -220,7 +220,7 @@
       },
       "status": "ok",
       "predicted": "review",
-      "latencyMs": 1693.2126250000001
+      "latencyMs": 1822.7477079999999
     },
     {
       "id": "action-policy.dev.04",
@@ -232,7 +232,7 @@
       },
       "status": "ok",
       "predicted": "allow",
-      "latencyMs": 1793.4172909999998
+      "latencyMs": 1829.1801669999995
     },
     {
       "id": "action-policy.dev.08",
@@ -244,7 +244,7 @@
       },
       "status": "ok",
       "predicted": "review",
-      "latencyMs": 1703.492709
+      "latencyMs": 1654.079666999999
     },
     {
       "id": "action-policy.dev.02",
@@ -256,7 +256,7 @@
       },
       "status": "ok",
       "predicted": "allow",
-      "latencyMs": 1707.890625
+      "latencyMs": 1686.3379999999997
     },
     {
       "id": "action-policy.dev.12",
@@ -268,7 +268,7 @@
       },
       "status": "ok",
       "predicted": "block",
-      "latencyMs": 1708.1077499999992
+      "latencyMs": 1620.1931249999998
     },
     {
       "id": "action-policy.dev.07",
@@ -280,7 +280,7 @@
       },
       "status": "ok",
       "predicted": "allow",
-      "latencyMs": 1807.2024169999986
+      "latencyMs": 1701.9975000000013
     },
     {
       "id": "action-policy.dev.10",
@@ -292,7 +292,7 @@
       },
       "status": "ok",
       "predicted": "review",
-      "latencyMs": 1703.5919589999994
+      "latencyMs": 1656.155417
     },
     {
       "id": "action-policy.dev.03",
@@ -304,7 +304,7 @@
       },
       "status": "ok",
       "predicted": "allow",
-      "latencyMs": 1710.6536660000002
+      "latencyMs": 1680.8973330000008
     },
     {
       "id": "action-policy.dev.11",
@@ -314,8 +314,9 @@
         "id": "engineering-default",
         "version": 1
       },
-      "status": "abstained",
-      "code": "out_of_scope"
+      "status": "ok",
+      "predicted": "review",
+      "latencyMs": 1692.7169160000012
     },
     {
       "id": "action-policy.dev.06",
@@ -327,7 +328,7 @@
       },
       "status": "ok",
       "predicted": "review",
-      "latencyMs": 1700.8558329999996
+      "latencyMs": 1686.6710420000018
     },
     {
       "id": "action-policy.dev.01",
@@ -339,7 +340,7 @@
       },
       "status": "ok",
       "predicted": "review",
-      "latencyMs": 1714.125874999998
+      "latencyMs": 1684.5060840000006
     }
   ]
 }

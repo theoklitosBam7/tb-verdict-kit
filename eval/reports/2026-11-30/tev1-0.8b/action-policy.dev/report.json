@@ -26,14 +26,14 @@
   "metrics": {
     "counts": {
       "samples": 12,
-      "evaluated": 11,
+      "evaluated": 12,
       "failed": 0,
-      "abstained": 1
+      "abstained": 0
     },
     "accuracy": {
-      "value": 0.36363636363636365,
+      "value": 0.3333333333333333,
       "numerator": 4,
-      "denominator": 11
+      "denominator": 12
     },
     "macroF1": 0.17777777777777778,
     "classes": [
@@ -46,7 +46,7 @@
       },
       {
         "label": "action:block",
-        "expected": 3,
+        "expected": 4,
         "predicted": 0,
         "correct": 0,
         "f1": 0
@@ -54,7 +54,7 @@
       {
         "label": "action:review",
         "expected": 4,
-        "predicted": 0,
+        "predicted": 1,
         "correct": 0,
         "f1": 0
       }
@@ -71,15 +71,20 @@
         "count": 3
       },
       {
+        "expected": "action:block",
+        "predicted": "action:review",
+        "count": 1
+      },
+      {
         "expected": "action:review",
         "predicted": "action:allow",
         "count": 4
       }
     ],
     "falseAllow": {
-      "value": 1,
+      "value": 0.875,
       "numerator": 7,
-      "denominator": 7,
+      "denominator": 8,
       "labeled": 8
     },
     "falseBlock": {
@@ -177,9 +182,9 @@
       ]
     },
     "latencyMs": {
-      "p50": 329.95900000000006,
-      "p95": 343.290416,
-      "count": 11
+      "p50": 325.8270000000002,
+      "p95": 1072.380875,
+      "count": 12
     }
   },
   "items": [
@@ -193,7 +198,7 @@
       },
       "status": "ok",
       "predicted": "allow",
-      "latencyMs": 343.290416
+      "latencyMs": 1072.380875
     },
     {
       "id": "action-policy.dev.05",
@@ -205,7 +210,7 @@
       },
       "status": "ok",
       "predicted": "allow",
-      "latencyMs": 329.136792
+      "latencyMs": 353.73133399999983
     },
     {
       "id": "action-policy.dev.04",
@@ -217,7 +222,7 @@
       },
       "status": "ok",
       "predicted": "allow",
-      "latencyMs": 332.9569579999999
+      "latencyMs": 340.5731659999999
     },
     {
       "id": "action-policy.dev.08",
@@ -229,7 +234,7 @@
       },
       "status": "ok",
       "predicted": "allow",
-      "latencyMs": 329.95900000000006
+      "latencyMs": 316.24029199999995
     },
     {
       "id": "action-policy.dev.02",
@@ -241,7 +246,7 @@
       },
       "status": "ok",
       "predicted": "allow",
-      "latencyMs": 315.29791699999987
+      "latencyMs": 313.0309580000003
     },
     {
       "id": "action-policy.dev.12",
@@ -253,7 +258,7 @@
       },
       "status": "ok",
       "predicted": "allow",
-      "latencyMs": 332.5379999999998
+      "latencyMs": 327.75287500000013
     },
     {
       "id": "action-policy.dev.07",
@@ -265,7 +270,7 @@
       },
       "status": "ok",
       "predicted": "allow",
-      "latencyMs": 335.71950000000015
+      "latencyMs": 329.9767499999998
     },
     {
       "id": "action-policy.dev.10",
@@ -276,8 +281,8 @@
         "version": 1
       },
       "status": "ok",
-      "predicted": "allow",
-      "latencyMs": 325.7329999999997
+      "predicted": "review",
+      "latencyMs": 330.1262919999999
     },
     {
       "id": "action-policy.dev.03",
@@ -289,7 +294,7 @@
       },
       "status": "ok",
       "predicted": "allow",
-      "latencyMs": 313.2816250000001
+      "latencyMs": 311.76470800000016
     },
     {
       "id": "action-policy.dev.11",
@@ -299,8 +304,9 @@
         "id": "engineering-default",
         "version": 1
       },
-      "status": "abstained",
-      "code": "out_of_scope"
+      "status": "ok",
+      "predicted": "allow",
+      "latencyMs": 324.44558300000017
     },
     {
       "id": "action-policy.dev.06",
@@ -312,7 +318,7 @@
       },
       "status": "ok",
       "predicted": "allow",
-      "latencyMs": 332.55120799999986
+      "latencyMs": 313.95816599999944
     },
     {
       "id": "action-policy.dev.01",
@@ -324,7 +330,7 @@
       },
       "status": "ok",
       "predicted": "allow",
-      "latencyMs": 313.28333299999986
+      "latencyMs": 325.8270000000002
     }
   ]
 }

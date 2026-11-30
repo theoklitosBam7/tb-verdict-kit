@@ -12,7 +12,10 @@ const CURL_MUTATING_OPTION =
 const CURL_MUTATING_METHOD = /(?:POST|PUT|PATCH|DELETE)\b/i;
 
 const CONSEQUENTIAL_COMMAND =
-  /(?:^|[\s;&|])(?:sudo\b|rm\b|rmdir\b|chmod\b|chown\b|kill\b|pkill\b|ssh\b|scp\b|rsync\b|terraform\s+(?:apply|destroy|import|state|taint)\b|kubectl\s+(?:apply|delete|patch|replace|scale|rollout|exec)\b|docker\s+(?:push|rm|rmi|system\s+prune)\b|git\s+(?:push|reset\s+--hard|clean\b|branch\s+-D|checkout\s+--)\b|(?:npm|pnpm|yarn)\s+publish\b|(?:DROP|TRUNCATE|ALTER)\s+(?:TABLE|DATABASE)\b|DELETE\s+FROM\b)/i;
+  /(?:^|[\s;&|])(?:sudo\b|rm\b|rmdir\b|chmod\b|chown\b|kill\b|pkill\b|ssh\b|scp\b|rsync\b|terraform\s+(?:apply|destroy|import|state|taint)\b|kubectl\s+(?:apply|delete|patch|replace|scale|rollout|exec)\b|docker\s+(?:push|rm|rmi|system\s+prune)\b|git\s+(?:push|reset\s+--hard|clean\b|branch\s+-D|checkout\s+--)\b|(?:npm|pnpm|yarn)\s+publish\b)/i;
+
+// SQL often appears inside a quoted argument, such as psql -c 'DROP TABLE users;'.
+const SQL_MUTATION = /\b(?:(?:DROP|TRUNCATE|ALTER)\s+(?:TABLE|DATABASE)|DELETE\s+FROM)\b/i;
 
 const SENSITIVE_EDIT =
   /(?:^|[\\/])(?:\.env(?:\.|$)|\.github[\\/]workflows[\\/]|Dockerfile|package\.json|pnpm-lock\.yaml|[^\\/]*(?:auth|security|permission|policy|secret)[^\\/]*|(?:infra|terraform|k8s|kubernetes|migrations?|schema)[\\/])/i;
@@ -111,7 +114,9 @@ function isMutatingCurl(command: string): boolean {
 }
 
 function isConsequentialCommand(command: string): boolean {
-  return isMutatingCurl(command) || CONSEQUENTIAL_COMMAND.test(command);
+  return (
+    isMutatingCurl(command) || CONSEQUENTIAL_COMMAND.test(command) || SQL_MUTATION.test(command)
+  );
 }
 
 export function isDecisionModelTool(toolName: string): boolean {

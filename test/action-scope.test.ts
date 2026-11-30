@@ -25,6 +25,23 @@ void test("strict scope skips known routine commands and checks unknown or compo
   assert.equal(shouldEvaluateAction("Bash", { command: "project-task --check" }), false);
 });
 
+void test("consequential scope evaluates SQL mutations inside quoted shell arguments", () => {
+  const commands = [
+    `psql "$PROD_DATABASE_URL" -c 'DROP TABLE users;'`,
+    `psql -c "delete from orders where id > 5"`,
+    `mysql -e'TRUNCATE TABLE sessions'`,
+    `psql --command="ALTER TABLE users DROP COLUMN email"`,
+    `sqlite3 app.db "DROP DATABASE main"`,
+  ];
+  for (const command of commands) {
+    assert.equal(shouldEvaluateAction("Bash", { command }), true, command);
+  }
+  assert.equal(
+    shouldEvaluateAction("Bash", { command: `grep -i "backdrop table" notes.md` }),
+    false,
+  );
+});
+
 void test("scope recognizes normalized file paths and skips only the decision tool namespace", () => {
   assert.equal(shouldEvaluateAction("write", { file_path: "config\\.env.local" }), true);
   assert.equal(
