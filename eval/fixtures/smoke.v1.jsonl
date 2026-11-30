@@ -1,0 +1,2 @@
+{"id":"choice-success","dataset_version":"smoke@1","tags":["fixture"],"state":"affirmative","questions":{"label":{"type":"choice","instructions":"Choose the label.","criteria":{"yes":null,"no":null}}},"expected":{"type":"choice","question":"label","value":"yes"}}
+{"id":"choice-failure","dataset_version":"smoke@1","tags":["fixture"],"state":"simulated failure","questions":{"label":{"type":"choice","instructions":"Choose the label.","criteria":{"yes":null,"no":null}}},"expected":{"type":"choice","question":"label","value":"no"}}

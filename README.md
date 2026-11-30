@@ -123,6 +123,19 @@ Call `decision_templates` to find an exact version and its URI. Use MCP `resourc
 
 To add trusted definitions, set `DECISION_TEMPLATE_DIR` to a directory of JSON files and restart the server. Each definition requires `id`, a positive integer `version`, `description`, and `questions`. The optional `metadata` and `state_schema` fields are included in the resource definition. The supported state schema keywords cover primitive types, string length, nested object properties and required fields, and array items and length. Unknown keywords and duplicate ID/version pairs fail at startup. See the [bundled definitions](templates) for examples.
 
+## Decision evaluation
+
+Run `pnpm eval --dataset <jsonl> --provider <provider> --model <model> --seed <integer> --out-dir <directory>` to write a new `report.json`. Add `--limit` to sample fewer rows. The seed ranks stable record IDs and gives the same sample order for the same IDs. The report includes the dataset SHA-256, runtime and counts. Supply `--revision`, `--device`, or `--warmth cold|warm` when known. Unknown revisions, devices, and provider costs appear as `null`. Unspecified warmth appears as `unknown`.
+
+Each JSONL row has an `id`, `dataset_version`, `tags`, `state`, and `expected`. Use one dataset version per file.
+
+- Use inline `questions` or a versioned `template` for a decision. Set `expected` to an object with `type` (`choice`, `noul`, or `score`), a named `question`, and a `value` (label, boolean, or score).
+- Use a versioned `profile` for an action-policy case. Set `state` to `{"tool_name":"Bash","tool_input":{"command":"git status"}}` or the corresponding call. Set `expected` to an object with `type: "action"` and an `allow`, `review`, or `block` value. The runner uses the profile scope, provider restrictions, and data rules.
+
+Accuracy uses evaluated rows, with exact scores and a 0.5 cutoff for `noul`. Macro F1 and the sparse confusion matrix use classification rows, with classes grouped by answer type. Policy error rates show evaluated and labeled denominators. Failed and abstained rows are counted separately. Brier scores use returned probabilities, and top-label calibration uses ten confidence bins. Latency p50 and p95 use nearest ranks over evaluated rows. Metrics with no applicable observations are `null`. The report records predictions and error codes without saving raw state or upstream error messages.
+
+CI runs deterministic [evaluation fixtures](eval/fixtures). Run live benchmarks separately with an installed model and approved data.
+
 ## Local Ollama setup
 
 ```bash

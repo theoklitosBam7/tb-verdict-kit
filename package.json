@@ -7,7 +7,8 @@
   "scripts": {
     "dev": "tsx src/index.ts",
     "test": "tsx --test test/*.test.ts",
-    "typecheck": "tsc --noEmit && tsc --noEmit -p integrations/pi/tsconfig.json && tsc --noEmit -p test/tsconfig.json",
+    "eval": "tsx eval/cli.ts",
+    "typecheck": "tsc --noEmit && tsc --noEmit -p integrations/pi/tsconfig.json && tsc --noEmit -p test/tsconfig.json && tsc --noEmit -p eval/tsconfig.json",
     "build": "tsc -p tsconfig.json",
     "start": "node dist/index.js",
     "inspect": "pnx @modelcontextprotocol/inspector@2.17.0 --protocol-era auto pnpm exec tsx src/index.ts",
