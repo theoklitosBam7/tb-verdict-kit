@@ -45,6 +45,24 @@ Use this server when an MCP host or coding agent needs a structured decision rat
 
 Policy outputs are advisory, not an authorization boundary. Keep your MCP host's native permissions, confirmation steps, and sandbox controls enabled.
 
+### Choose MCP, SDK, or CLI
+
+The MCP server, the [SDK, and the CLI](#sdk-and-cli) run the same decision engine. They read the same environment variables, templates, policy profiles, and routing profiles, and they return the same decision for the same input. Choose by who starts the decision.
+
+| Who starts the decision                         | Use                                                  |
+| ----------------------------------------------- | ---------------------------------------------------- |
+| An AI agent, while it works                     | MCP server                                           |
+| An agent host hook that checks tool calls       | MCP (Codex) or SDK (Pi and other in-process plugins) |
+| Your Node.js service or bot                     | SDK                                                  |
+| A script, CI job, git hook, or another language | CLI                                                  |
+| A person who wants to try a template or model   | CLI                                                  |
+
+- **MCP server.** An agent host such as Codex, Claude Code, or Pi lists the tools, and the model calls them when it needs a decision, for example to route a task or to check a tool call. It needs no code. The model decides when to call, so use the SDK or the CLI when your code must get a decision at a fixed point.
+- **SDK.** A Node.js program imports `createDecisionEngine` and calls it directly, with no extra process. Use it in a service or bot, such as a ticket router or a PR risk bot, when you want typed results, `DecisionError` codes, cancellation with `signal`, or your own provider registry in tests. The Pi extension uses the SDK because a Pi `tool_call` handler cannot make a nested MCP call.
+- **CLI.** A shell, script, or program in any language sends JSON and gets JSON and an exit code. Use it in CI and git hooks: `validate` exits 5 when the state does not match the template, so a step fails without parsing the output. Each call starts a new process and loads the settings again, so use the SDK or a running MCP server for many decisions per second.
+
+For example, a team runs Codex with the MCP server for action-policy checks and task routing. Its GitHub bot uses the SDK to score the risk of each pull request, and CI runs the CLI `validate` command on new template states.
+
 ## Requirements
 
 - [Node.js](https://nodejs.org) (supported range in `engines` in `package.json`; development version pinned in `.node-version`)
