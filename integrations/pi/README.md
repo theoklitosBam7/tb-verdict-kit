@@ -17,7 +17,10 @@ Configure the provider in the environment where Pi starts, for example:
 export DECISION_PROVIDER=ollama
 export OLLAMA_BASE_URL=http://127.0.0.1:11434
 export OLLAMA_DECISION_MODEL=nimble
+export OLLAMA_ALLOWED_MODELS=nimble
 ```
+
+List the selected local model in `OLLAMA_ALLOWED_MODELS` so action policy can send it full tool input.
 
 ## Add the MCP server
 
@@ -64,12 +67,12 @@ Set `DECISION_ACTION_POLICY_MODE=observe` in Pi's environment to record metadata
 
 Set `DECISION_ACTION_POLICY_FAILURE_MODE` in Pi's environment before starting Pi. The extension reads it before loading the policy module.
 
-| Setting            | Result for a provider failure or a missing policy module                                                            |
-| ------------------ | ------------------------------------------------------------------------------------------------------------------- |
-| `native` (default) | Defers to Pi with a warning in interactive sessions. Invalid provider responses require review.                     |
-| `review`           | Asks for confirmation. The extension blocks if Pi lacks an approval UI, the UI fails, or the user rejects the call. |
-| `block`            | Blocks the call.                                                                                                    |
+| Setting            | Result for a provider failure or a missing policy module                                                                                                                    |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `native` (default) | Defers to Pi with a warning for ordinary full-context failures in interactive sessions. Invalid responses, reduced context, and unresolved targets require at least review. |
+| `review`           | Asks for confirmation. The extension blocks if Pi lacks an approval UI, the UI fails, or the user rejects the call.                                                         |
+| `block`            | Blocks the call.                                                                                                                                                            |
 
-When the module is missing, the extension applies the failure setting before it can check whether a call is consequential. The decision server's own tool names still skip the check. An invalid mode or scope blocks intercepted calls with a configuration message. Pi controls tool execution if the extension itself cannot load.
+If `DECISION_POLICY_PROFILE` is set and the extension cannot load or apply that profile, enforcement blocks the call even in `native` mode. If no profile is set and the module is missing, the extension applies the failure setting before it can check whether a call is consequential. The decision server's own tool names still skip the check. An invalid mode or scope blocks intercepted calls with a configuration message. Pi controls tool execution if the extension itself cannot load.
 
 The MCP server remains available to Pi for agent-driven routing and decision calls. The interceptor skips the decision server's own tool names to avoid redundant evaluation. Rerun `pnpm run build` after changing the shared policy implementation.

@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import {
@@ -25,6 +26,38 @@ function localRegistry(decide: (request: DecisionRequest) => Promise<DecisionRes
 void test("consequential scope skips routine shell reads", () => {
   assert.equal(shouldEvaluateAction("Bash", { command: "git status" }), false);
 });
+
+for (const file of [".env.example", "integrations/codex/README.md", "integrations/pi/README.md"]) {
+  void test(`${file} configures a local target for action policy`, async (t) => {
+    const text = readFileSync(new URL(`../${file}`, import.meta.url), "utf8");
+    const env = Object.fromEntries(
+      Array.from(
+        text.matchAll(/^(?:\s*--env |export )?((?:DECISION|OLLAMA)_[A-Z_]+)=([^\s]+)/gm),
+        ([, key, value]) => [key, value],
+      ),
+    );
+    const flag = { type: "noul", noul: 0.01 };
+    const send = t.mock.method(globalThis, "fetch", () =>
+      Promise.resolve(
+        Response.json({
+          answers: {
+            risk: { type: "choice", choice: "review", confidence: 0.98 },
+            destructive: flag,
+            production: flag,
+            irreversible: flag,
+            sensitive: flag,
+          },
+        }),
+      ),
+    );
+    const result = await evaluateActionPolicy(
+      { toolName: "Bash", toolInput: { command: "git push" } },
+      createProviderRegistry(env),
+    );
+    assert.equal(result.status, "evaluated", result.reasonCode);
+    assert.equal(send.mock.callCount(), 1);
+  });
+}
 
 void test("native mode requires review when the target cannot be resolved", async () => {
   const registry = createProviderRegistry({});

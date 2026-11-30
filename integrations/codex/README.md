@@ -20,10 +20,13 @@ codex mcp add decision-models \
   --env DECISION_PROVIDER=ollama \
   --env OLLAMA_BASE_URL=http://127.0.0.1:11434 \
   --env OLLAMA_DECISION_MODEL=nimble \
+  --env OLLAMA_ALLOWED_MODELS=nimble \
   -- node "$PWD/dist/index.js"
 
 codex mcp list
 ```
+
+List the selected local model in `OLLAMA_ALLOWED_MODELS` so action policy can send it full tool input.
 
 ## 3. Install the PreToolUse hook
 
@@ -51,11 +54,11 @@ Set `DECISION_ACTION_POLICY_MODE=observe` in the MCP server environment to evalu
 
 Set `DECISION_ACTION_POLICY_FAILURE_MODE` in the MCP server environment and reconnect Codex. A running policy tool applies this setting to provider failures, including inference deadlines and invalid responses.
 
-| Setting            | Result when the policy tool handles a failure                                             |
-| ------------------ | ----------------------------------------------------------------------------------------- |
-| `native` (default) | Defers to Codex permissions. Invalid provider responses require review.                   |
-| `review`           | Adds model-visible context with the failure reason. Codex applies its normal permissions. |
-| `block`            | Returns a denial for the matched tool call.                                               |
+| Setting            | Result when the policy tool handles a failure                                                                                                                      |
+| ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `native` (default) | Defers to Codex permissions for ordinary full-context failures. Invalid input, invalid responses, reduced context, and unresolved targets require at least review. |
+| `review`           | Adds model-visible context with the failure reason. Codex applies its normal permissions.                                                                          |
+| `block`            | Returns a denial for the matched tool call.                                                                                                                        |
 
 The setting applies only if the MCP tool can return a result. Arguments larger than 1 MiB of compact JSON are rejected before the hook handler can return a decision. Codex CLI 0.172.0 ran a harmless Bash command when the hook's server was absent, when its server failed to start, and when the hook timed out before the server could respond. The same CLI blocked the command when the server hit its own inference deadline first and returned a denial in `block` mode. Keep native Codex permissions enabled for consequential actions. See the [Codex MCP hook documentation](https://learn.chatgpt.com/docs/hooks#mcp-tool-hooks).
 
