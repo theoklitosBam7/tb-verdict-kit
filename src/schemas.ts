@@ -226,17 +226,24 @@ export const gateOutputSchema = z.object({
   reasons: z.array(z.string()),
 });
 
+export const answerLegendSchema = z.record(z.string(), z.string());
+
 const answerMetadata = {
   confidence: gateProbabilitySchema.optional(),
   probabilities: z.record(z.string(), gateProbabilitySchema).optional(),
+  legend: answerLegendSchema.optional(),
 };
 
 export const decisionAnswersSchema = z.record(
   z.string(),
   z.discriminatedUnion("type", [
-    z.looseObject({ type: z.literal("choice"), choice: z.string(), ...answerMetadata }),
-    z.looseObject({ type: z.literal("noul"), noul: gateProbabilitySchema, ...answerMetadata }),
-    z.looseObject({ type: z.literal("score"), score: z.number(), ...answerMetadata }),
+    z
+      .object({ type: z.literal("choice"), choice: z.string(), ...answerMetadata })
+      .catchall(z.json()),
+    z
+      .object({ type: z.literal("noul"), noul: gateProbabilitySchema, ...answerMetadata })
+      .catchall(z.json()),
+    z.object({ type: z.literal("score"), score: z.number(), ...answerMetadata }).catchall(z.json()),
   ]),
 );
 

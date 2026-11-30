@@ -48,6 +48,21 @@ const invalidAnswers: { scenario: string; question: DecisionQuestion; answer: Js
   },
   { scenario: "negative score", question: scoreQuestion, answer: { type: "score", score: -0.1 } },
   { scenario: "non-finite score", question: scoreQuestion, answer: { type: "score", score: NaN } },
+  {
+    scenario: "overflowing legend",
+    question: scoreQuestion,
+    answer: { type: "score", score: 1, legend: { "0": Infinity } },
+  },
+  {
+    scenario: "numeric legend label",
+    question: scoreQuestion,
+    answer: { type: "score", score: 1, legend: { "0": 5 } },
+  },
+  {
+    scenario: "overflowing nested answer extra",
+    question: scoreQuestion,
+    answer: { type: "score", score: 1, extra: [{ value: Infinity }] },
+  },
 ];
 
 for (const { scenario, question, answer } of invalidAnswers) {
@@ -59,6 +74,20 @@ for (const { scenario, question, answer } of invalidAnswers) {
     );
   });
 }
+
+void test("the output schema rejects invalid preserved metadata from a provider", () => {
+  for (const extra of [{ legend: { "0": 5 } }, { extra: [Infinity] }]) {
+    assert.equal(
+      decisionOutputSchema.safeParse({
+        provider: "fixture",
+        answers: {
+          urgency: { type: "score", score: 1, ...extra },
+        },
+      }).success,
+      false,
+    );
+  }
+});
 
 const fixtureRequest: DecisionRequest = {
   state: choiceRequest.state,
