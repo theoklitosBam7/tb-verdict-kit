@@ -175,7 +175,7 @@ function createServer(): McpServer {
     "decision_providers",
     {
       description:
-        "List configured decision-model providers and check whether each is currently available.",
+        "List decision-model providers and report each provider's configuration or availability status.",
     },
     async () => {
       const entries = await Promise.all(

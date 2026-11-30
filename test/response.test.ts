@@ -3,8 +3,8 @@ import test from "node:test";
 
 import { validateDecisionResponse } from "../src/response.js";
 import type { DecisionQuestion, DecisionRequest, JsonValue } from "../src/types.js";
-import { jevResponse } from "./fixtures/providers/jev.js";
 import { ollamaResponse } from "./fixtures/providers/ollama.js";
+import { typeSafeResponse } from "./fixtures/providers/typesafe.js";
 
 const choiceRequest: DecisionRequest = {
   state: "I was charged twice for one purchase.",
@@ -52,9 +52,10 @@ const invalidAnswers: { scenario: string; question: DecisionQuestion; answer: Js
 for (const { scenario, question, answer } of invalidAnswers) {
   void test(`rejects ${scenario}`, () => {
     const request = { state: choiceRequest.state, questions: { result: question } };
-    assert.throws(() => validateDecisionResponse("jev", request, { answers: { result: answer } }), {
-      code: "invalid_response",
-    });
+    assert.throws(
+      () => validateDecisionResponse("typesafe", request, { answers: { result: answer } }),
+      { code: "invalid_response" },
+    );
   });
 }
 
@@ -63,7 +64,10 @@ const fixtureRequest: DecisionRequest = {
   questions: { ...choiceRequest.questions, refund: noulQuestion, urgency: scoreQuestion },
 };
 
-for (const [provider, fixture] of Object.entries({ ollama: ollamaResponse, jev: jevResponse })) {
+for (const [provider, fixture] of Object.entries({
+  ollama: ollamaResponse,
+  typesafe: typeSafeResponse,
+})) {
   void test(`${provider} answers preserve scores, optional fields and usage`, () => {
     assert.deepEqual(validateDecisionResponse(provider, fixtureRequest, fixture), {
       provider,
@@ -108,8 +112,8 @@ const invalidDistributions: Record<string, JsonValue> = {
 for (const [problem, probabilities] of Object.entries(invalidDistributions)) {
   void test(`rejects score probabilities with ${problem}`, () => {
     const request = { state: choiceRequest.state, questions: { urgency: scoreQuestion } };
-    const raw = { answers: { urgency: { ...jevResponse.answers.urgency, probabilities } } };
-    assert.throws(() => validateDecisionResponse("jev", request, raw), {
+    const raw = { answers: { urgency: { ...typeSafeResponse.answers.urgency, probabilities } } };
+    assert.throws(() => validateDecisionResponse("typesafe", request, raw), {
       code: "invalid_response",
     });
   });

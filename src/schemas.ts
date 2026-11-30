@@ -34,7 +34,7 @@ const providerFields = {
     .max(MAX_NAME_LENGTH)
     .optional()
     .describe(
-      "Decision provider, for example 'ollama' or 'jev'. Uses DECISION_PROVIDER when omitted.",
+      "Decision provider, for example 'ollama' or 'typesafe'. Uses DECISION_PROVIDER when omitted.",
     ),
   model: z
     .string()
@@ -42,7 +42,7 @@ const providerFields = {
     .max(256)
     .optional()
     .describe(
-      "Provider-specific decision model. For Ollama examples include 'nimble', 'tev1', and 'tev1:0.8b'.",
+      "Model name accepted by the selected provider. Ollama models must support /v1/systemone.",
     ),
 };
 

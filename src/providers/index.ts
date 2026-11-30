@@ -1,10 +1,10 @@
-import { JevProvider } from "./jev.js";
 import { OllamaProvider } from "./ollama.js";
+import { TypeSafeProvider } from "./typesafe.js";
 import type { DecisionProvider } from "../types.js";
 
 const providers = new Map<string, DecisionProvider>([
-  ["jev", new JevProvider()],
   ["ollama", new OllamaProvider()],
+  ["typesafe", new TypeSafeProvider()],
 ]);
 
 function defaultProviderId() {

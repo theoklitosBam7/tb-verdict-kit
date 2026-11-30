@@ -4,7 +4,6 @@ import test from "node:test";
 import { gate } from "../src/decision.js";
 import { postJson } from "../src/http.js";
 import { getProvider } from "../src/providers/index.js";
-import { resolveJevBaseUrl } from "../src/providers/jev.js";
 import { validateDecisionResponse } from "../src/response.js";
 import type { DecisionRequest } from "../src/types.js";
 
@@ -78,7 +77,7 @@ void test("provider override is denied unless it is explicitly allowed", () =>
     },
     () => {
       assert.equal(getProvider("ollama").id, "ollama");
-      assert.throws(() => getProvider("jev"), /not allowed/i);
+      assert.throws(() => getProvider("typesafe"), /not allowed/i);
     },
   ));
 
@@ -86,32 +85,10 @@ void test("provider override can be enabled with DECISION_ALLOWED_PROVIDERS", ()
   withEnv(
     {
       DECISION_PROVIDER: "ollama",
-      DECISION_ALLOWED_PROVIDERS: "ollama,jev",
+      DECISION_ALLOWED_PROVIDERS: "ollama,typesafe",
     },
     () => {
-      assert.equal(getProvider("jev").id, "jev");
-    },
-  ));
-
-void test("Jev rejects insecure HTTP endpoints by default", () =>
-  withEnv(
-    {
-      JEV_API_BASE_URL: "http://example.invalid/api/v1",
-      JEV_ALLOW_INSECURE_HTTP: undefined,
-    },
-    () => {
-      assert.throws(() => resolveJevBaseUrl(), /HTTPS/i);
-    },
-  ));
-
-void test("Jev permits explicit insecure HTTP only when opted in", () =>
-  withEnv(
-    {
-      JEV_API_BASE_URL: "http://127.0.0.1:9000/api/v1/",
-      JEV_ALLOW_INSECURE_HTTP: "true",
-    },
-    () => {
-      assert.equal(resolveJevBaseUrl(), "http://127.0.0.1:9000/api/v1");
+      assert.equal(getProvider("typesafe").id, "typesafe");
     },
   ));
 
@@ -130,7 +107,7 @@ void test("provider response validation rejects missing and unexpected answers",
   assert.throws(
     () =>
       validateDecisionResponse(
-        "jev",
+        "typesafe",
         request,
         {
           model: "jev-latest",

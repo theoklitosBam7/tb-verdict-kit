@@ -6,8 +6,8 @@ The server exposes the same MCP tools across providers. Set a default with `DECI
 
 ## Built-in providers
 
-- **Ollama** uses local decision models through `POST /v1/systemone`. Model examples include `nimble`, `tev1`, and `tev1:0.8b`.
-- **Jev** uses the hosted TypeSafe Jev API through `POST /api/v1/decide`.
+- **Ollama** (`ollama`) uses System One decision models through `POST /v1/systemone`.
+- **TypeSafe AI** (`typesafe`) uses the official hosted Jev API at `https://api.typesafe.ai/v1/systemone`.
 
 To add a provider, implement `DecisionProvider` in `src/providers/` and register it in `src/providers/index.ts`.
 
@@ -20,7 +20,7 @@ To add a provider, implement `DecisionProvider` in `src/providers/` and register
 - `decision_batch` runs the same questions across several states.
 - `decision_gate` applies a local advisory `allow | review | block` policy to caller-supplied answers without another model call. Missing or invalid required answers, unknown choice labels, and policies with no effective rules require `review`. A valid `block` takes precedence. Invalid policy rules, such as reversed thresholds or overlapping choice lists, return an MCP input error. Keep native host permissions enabled.
 - `decision_action_policy` evaluates a proposed engineering tool call, skips routine actions in the default `consequential` scope, and combines model answers with a built-in advisory `allow | review | block` policy. It can emit Codex `PreToolUse` hook output directly.
-- `decision_providers` lists providers and checks basic availability.
+- `decision_providers` lists providers and reports configuration or availability status.
 
 Model-facing tools accept optional `provider` and `model` parameters. Set `DECISION_ALLOWED_PROVIDERS` to a comma-separated allowlist when per-call provider switching is required.
 
@@ -42,7 +42,7 @@ Policy outputs are advisory, not an authorization boundary. Keep your MCP host's
 - [Node.js](https://nodejs.org) (supported range in `engines` in `package.json`; development version pinned in `.node-version`)
 - [pnpm](https://pnpm.io) (pinned in `packageManager` in `package.json`)
 - For Ollama: Ollama and a decision model
-- For Jev: a `JEV_API_KEY`
+- For official TypeSafe AI: a `TYPESAFE_API_KEY`
 
 ## Install
 
@@ -78,7 +78,9 @@ pnpm run dev
 
 The provider availability check confirms that Ollama responds. It does not check whether the selected model is installed.
 
-You can override the model in each model-facing MCP call. To allow provider overrides, list each permitted provider first, for example `export DECISION_ALLOWED_PROVIDERS=ollama,jev`:
+The default model is `nimble`. The adapter has passed live text checks with `tev1:0.8b`, `tev1:4b` and `d1-omni:600m`. Select any model your Ollama server supports through `/v1/systemone`.
+
+You can override the model in each model-facing MCP call. To allow provider overrides, list each permitted provider first, for example `export DECISION_ALLOWED_PROVIDERS=ollama,typesafe`:
 
 ```json
 {
@@ -94,15 +96,15 @@ You can override the model in each model-facing MCP call. To allow provider over
 }
 ```
 
-## Hosted Jev setup
+## Official TypeSafe AI setup
 
-```bash
-export DECISION_PROVIDER=jev
-export JEV_API_KEY=jv_live_...
-pnpm run dev
-```
+Create an API key in the TypeSafe console and set `TYPESAFE_API_KEY` in your MCP host or local `.env`. The adapter sends that key only to `https://api.typesafe.ai/v1/systemone`. [TypeSafe console](https://console.typesafe.ai/) · [TypeSafe API reference](https://api.typesafe.ai/redoc)
 
-To leave Ollama as the default and request Jev for one call, set `DECISION_ALLOWED_PROVIDERS=ollama,jev` and then use `"provider": "jev"`. Jev endpoints must use HTTPS. Plain HTTP requires the explicit development-only setting `JEV_ALLOW_INSECURE_HTTP=true`.
+To keep Ollama as the default, set `DECISION_ALLOWED_PROVIDERS=ollama,typesafe` and pass `"provider": "typesafe"` when you want a hosted decision. A per-call `model` takes precedence over `TYPESAFE_DECISION_MODEL`, which defaults to `jev-latest`. Set `TYPESAFE_TIMEOUT_MS` to change the default 30-second timeout.
+
+For TypeSafe, `decision_providers` checks local configuration. Authentication and model availability remain unverified by that tool.
+
+If you used the former community provider, replace `jev` with `typesafe` in provider settings and tool calls. Remove the old `JEV_*` settings and use a key issued by TypeSafe AI.
 
 ## Generic decision request
 
@@ -180,6 +182,8 @@ To load a local `.env` file instead of listing settings under `env`, copy `.env.
 
 Node.js supports `--env-file`. The project ignores `.env` in Git. Model request and provider response bodies are limited to 1 MiB, and provider redirects are rejected.
 
+The bundled Codex hook targets the MCP registration named `decision-models`. If you register the server under a different name, update the hook's `server` field to match.
+
 ## Coding-agent integrations
 
 The repository includes integrations for current Codex CLI and Pi releases:
@@ -201,15 +205,12 @@ Pi / Codex / Claude Code / other MCP host
          Decision Models MCP Server
                     |
             provider registry
-             /            \
-            v              v
-         Ollama           Jev
-      /v1/systemone    /api/v1/decide
-            |              |
-       nimble/tev1      hosted model
+               /          \
+           Ollama       TypeSafe
+      /v1/systemone   /v1/systemone
 ```
 
-The provider registry selects the Ollama or Jev implementation. Each provider sends requests to its own API endpoint.
+The provider registry selects an adapter. Each adapter sends requests to its own API endpoint.
 
 ## Add another provider
 
