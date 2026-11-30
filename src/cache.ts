@@ -1,17 +1,19 @@
 import { createHash } from "node:crypto";
 import { addAbortListener } from "node:events";
 import type { CacheConfig } from "./config.js";
-import { decide } from "./decision.js";
+import { routeDecision } from "./decision.js";
 import { DecisionError } from "./errors.js";
 import { containsRecognizedSecret } from "./policy/payload.js";
 import type { ProviderRegistry } from "./providers/index.js";
+import type { RouteAttempt } from "./routing/router.js";
 import type { DecisionContext, DecisionRequest, DecisionResponse, JsonValue } from "./types.js";
 
 export type CacheStatus = "hit" | "miss" | "shared" | "bypass";
-export type CachedDecision = { result: DecisionResponse; cache: CacheStatus };
+type Routed = { result: DecisionResponse; attempts: RouteAttempt[] };
+export type CachedDecision = Routed & { cache: CacheStatus };
 
 type Entry = { result: DecisionResponse; bytes: number; expiresAt: number };
-type Flight = { promise: Promise<DecisionResponse>; controller: AbortController; waiters: number };
+type Flight = { promise: Promise<Routed>; controller: AbortController; waiters: number };
 
 // Object key order in state carries no meaning; question order and array order can.
 function canonicalState(value: JsonValue): JsonValue {
@@ -26,7 +28,7 @@ function canonicalState(value: JsonValue): JsonValue {
 
 function waitFor(flight: Flight, context: DecisionContext | undefined, release: () => void) {
   flight.waiters++;
-  return new Promise<DecisionResponse>((resolve, reject) => {
+  return new Promise<Routed>((resolve, reject) => {
     let done = false;
     const finish = (settle: () => void) => {
       if (done) return;
@@ -54,7 +56,7 @@ function waitFor(flight: Flight, context: DecisionContext | undefined, release: 
       return;
     }
     flight.promise.then(
-      (result) => finish(() => resolve(structuredClone(result))),
+      (routed) => finish(() => resolve(structuredClone(routed))),
       (error: unknown) => finish(() => reject(error)),
     );
   });
@@ -90,9 +92,10 @@ export function createDecisionCache(config: CacheConfig, now: () => number = Dat
       const provider = registry.getProvider(request.provider).id;
       const model = registry.effectiveModel(provider, request.model);
       const material = [provider, model, scope ?? null, canonicalState(request.state)];
-      return createHash("sha256")
+      const key = createHash("sha256")
         .update(JSON.stringify([...material, request.questions]))
         .digest("hex");
+      return { key, provider, model };
     } catch {
       // Let the normal decision path report configuration errors.
       return undefined;
@@ -105,14 +108,17 @@ export function createDecisionCache(config: CacheConfig, now: () => number = Dat
       registry: ProviderRegistry,
       scope?: string,
     ): Promise<CachedDecision> {
-      const key = cacheKey(request, registry, scope);
-      if (key === undefined) return { result: await decide(request, registry), cache: "bypass" };
+      const target = cacheKey(request, registry, scope);
+      if (target === undefined) {
+        return { ...(await routeDecision(request, registry)), cache: "bypass" };
+      }
+      const { key } = target;
 
       const entry = entries.get(key);
       if (entry && now() < entry.expiresAt) {
         entries.delete(key);
         entries.set(key, entry);
-        return { result: structuredClone(entry.result), cache: "hit" };
+        return { result: structuredClone(entry.result), attempts: [], cache: "hit" };
       }
       remove(key);
 
@@ -120,12 +126,16 @@ export function createDecisionCache(config: CacheConfig, now: () => number = Dat
       const cache: CacheStatus = flight ? "shared" : "miss";
       if (!flight) {
         const controller = new AbortController();
-        const promise = decide(
+        const promise = routeDecision(
           { ...request, context: { signal: controller.signal } },
           registry,
-        ).then((result) => {
-          store(key, result);
-          return result;
+        ).then((routed) => {
+          // A fallback answer belongs to another model, so it is not stored under this key.
+          const last = routed.attempts.at(-1);
+          if (last?.provider === target.provider && last.model === target.model) {
+            store(key, routed.result);
+          }
+          return routed;
         });
         const created: Flight = { promise, controller, waiters: 0 };
         // A cancelled flight may reject after every waiter has left.
@@ -143,7 +153,7 @@ export function createDecisionCache(config: CacheConfig, now: () => number = Dat
         if (flights.get(key) === current) flights.delete(key);
         current.controller.abort();
       };
-      return { result: await waitFor(current, request.context, release), cache };
+      return { ...(await waitFor(current, request.context, release)), cache };
     },
   };
 }

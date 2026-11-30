@@ -66,6 +66,8 @@ const typesafe = provider("typesafe");
 void serveStdio(() =>
   createServer({
     cache: readCacheConfig(process.env),
+    routing: { retryAttempts: 0, retryBilled: false, fallback: [] },
+    locality: () => "local",
     defaultProvider: "ollama",
     actionPolicyTimeoutMs: 25_000,
     actionPolicyFailureMode: readActionPolicyFailureMode(process.env),

@@ -10,10 +10,19 @@ export class DecisionProviderError extends DecisionError {
     message: string,
     public readonly provider: string,
     public readonly status?: number,
+    public readonly retryAfterMs?: number,
   ) {
     super(code, message);
     this.name = "DecisionProviderError";
   }
+}
+
+// Retry-After is either delay seconds or an HTTP date.
+function parseRetryAfter(value: string | null): number | undefined {
+  if (value === null) return undefined;
+  if (/^\d+$/.test(value.trim())) return Number(value.trim()) * 1_000;
+  const date = Date.parse(value);
+  return Number.isNaN(date) ? undefined : Math.max(0, date - Date.now());
 }
 
 async function readLimitedText(
@@ -163,6 +172,7 @@ async function requestJson(
         `${provider} request failed with HTTP ${response.status}.`,
         provider,
         response.status,
+        parseRetryAfter(response.headers.get("retry-after")),
       );
     }
     const raw = await readLimitedText(provider, response, maxResponseBytes, signal);

@@ -56,10 +56,13 @@ export function createServer(
 ): McpServer {
   // One cache per server instance keeps cached results inside one client connection.
   const cache = createDecisionCache(registry.cache);
+  const routing = registry.routing.retryAttempts > 0 || registry.routing.fallback.length > 0;
   const runDecision = async (request: DecisionRequest, scope?: string) => {
-    const { result, cache: status } = await cache.decide(request, registry, scope);
-    const meta = registry.cache.ttlMs > 0 ? { _meta: { "decision-models/cache": { status } } } : {};
-    return { result, meta };
+    const { result, cache: status, attempts } = await cache.decide(request, registry, scope);
+    const meta: Record<string, JsonValue> = {};
+    if (registry.cache.ttlMs > 0) meta["decision-models/cache"] = { status };
+    if (routing && attempts.length > 0) meta["decision-models/routing"] = { attempts };
+    return { result, meta: Object.keys(meta).length > 0 ? { _meta: meta } : {} };
   };
   const server = new McpServer({ name: "decision-models", version: "0.1.0" });
 

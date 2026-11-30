@@ -2,6 +2,8 @@ import { decisionStopError, ProviderQueue } from "./concurrency.js";
 import { DecisionError } from "./errors.js";
 import { isProbability } from "./probability.js";
 import { getProvider, getProviderRegistry, type ProviderRegistry } from "./providers/index.js";
+import { isTransient, retryDelayMs, sleep } from "./routing/retry.js";
+import { canServe, planTargets, type RouteAttempt } from "./routing/router.js";
 import { gatePolicySchema, type GatePolicy } from "./schemas.js";
 import {
   MAX_BATCH_CONCURRENCY,
@@ -53,17 +55,77 @@ function runProvider<T>(
   );
 }
 
+export type RouteDependencies = {
+  sleep: (ms: number, signal?: AbortSignal) => Promise<void>;
+  random: () => number;
+};
+
+const routeDependencies: RouteDependencies = { sleep, random: Math.random };
+
+export async function routeDecision(
+  request: DecisionRequest,
+  registry = getProviderRegistry(),
+  deps = routeDependencies,
+): Promise<{ result: DecisionResponse; attempts: RouteAttempt[] }> {
+  const targets = planTargets(registry, request.provider, request.model);
+  const signal = request.context?.signal;
+  // Every attempt, backoff and fallback shares the primary provider's request deadline.
+  const { deadlineAt = Infinity } = withProviderDeadline(
+    getProvider(targets[0].provider, registry),
+    request.context,
+  );
+  const { retryAttempts, retryBilled } = registry.routing;
+  const attempts: RouteAttempt[] = [];
+  let lastError: unknown;
+
+  for (const [index, target] of targets.entries()) {
+    const provider = getProvider(target.provider, registry);
+    if (index > 0) {
+      const stopped = decisionStopError({ signal, deadlineAt });
+      if (stopped) throw stopped;
+      if (!(await canServe(provider, target.model, signal))) continue;
+    }
+    // A retry to a hosted or unverified target can be billed again, so it needs an opt-in.
+    const retries =
+      retryBilled || registry.locality(target.provider, target.model) === "local"
+        ? retryAttempts
+        : 0;
+    for (let retry = 0; ; retry++) {
+      const context = {
+        signal,
+        deadlineAt: Math.min(deadlineAt, performance.now() + (provider.timeoutMs ?? 30_000)),
+      };
+      try {
+        const result = await runProvider(
+          provider,
+          { ...request, provider: target.provider, model: target.model },
+          context,
+          (response) => response,
+        );
+        attempts.push({ ...target, outcome: "ok" });
+        return { result, attempts };
+      } catch (error) {
+        attempts.push({
+          ...target,
+          outcome: error instanceof DecisionError ? error.code : "internal",
+        });
+        lastError = error;
+        if (!isTransient(error)) throw error;
+        if (retry >= retries) break;
+        const delay = retryDelayMs(retry, error, deps.random);
+        if (delay === undefined || performance.now() + delay >= deadlineAt) break;
+        await deps.sleep(delay, signal);
+      }
+    }
+  }
+  throw lastError;
+}
+
 export async function decide(
   request: DecisionRequest,
   registry = getProviderRegistry(),
 ): Promise<DecisionResponse> {
-  const provider = getProvider(request.provider, registry);
-  return runProvider(
-    provider,
-    request,
-    withProviderDeadline(provider, request.context),
-    (result) => result,
-  );
+  return (await routeDecision(request, registry)).result;
 }
 
 const MAX_BATCH_ITEM_BYTES = 1_048_576;

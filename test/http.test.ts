@@ -157,3 +157,25 @@ void test("a malformed success response stays a sanitized response error", async
     message: "test returned a non-JSON response.",
   });
 });
+
+void test("HTTP errors carry the provider's Retry-After delay", async (t) => {
+  const { DecisionProviderError, postJson } = await import("../src/http.js");
+  let header = "3";
+  t.mock.method(
+    globalThis,
+    "fetch",
+    async () => new Response("", { status: 429, headers: { "Retry-After": header } }),
+  );
+  const retryAfter = async () => {
+    const error = await postJson("fixture", "https://example.invalid", {}).catch((e) => e);
+    assert.ok(error instanceof DecisionProviderError);
+    assert.equal(error.status, 429);
+    return error.retryAfterMs;
+  };
+  assert.equal(await retryAfter(), 3_000);
+  header = new Date(Date.now() + 60_000).toUTCString();
+  const fromDate = await retryAfter();
+  assert.ok(fromDate !== undefined && fromDate > 58_000 && fromDate <= 60_000, String(fromDate));
+  header = "soon";
+  assert.equal(await retryAfter(), undefined);
+});

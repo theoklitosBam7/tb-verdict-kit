@@ -46,8 +46,14 @@ export function createProviderRegistry(env: NodeJS.ProcessEnv) {
     );
   }
 
+  function locality(id: string, model: string) {
+    return id === "ollama" ? classifyOllamaLocality(config.ollama, model) : "non-local";
+  }
+
   return {
     cache: config.cache,
+    routing: config.routing,
+    locality,
     actionPolicyTimeoutMs: config.actionPolicyTimeoutMs,
     actionPolicyFailureMode: config.actionPolicyFailureMode,
     actionPolicyScope: config.actionPolicyScope,
@@ -57,13 +63,13 @@ export function createProviderRegistry(env: NodeJS.ProcessEnv) {
     resolveActionPolicyTarget(id: string = config.defaultProvider, requestedModel?: string) {
       const settings = configuredSettings(id);
       const model = effectiveModel(id, requestedModel);
-      const locality = id === "ollama" ? classifyOllamaLocality(config.ollama, model) : "non-local";
+      const targetLocality = locality(id, model);
       const modelApproved =
         model === settings.defaultModel || settings.allowedModels?.includes(model) === true;
       return {
         model,
-        locality,
-        modelApproved: modelApproved && (!config.ollama.localOnly || locality === "local"),
+        locality: targetLocality,
+        modelApproved: modelApproved && (!config.ollama.localOnly || targetLocality === "local"),
       };
     },
     listProviders(): DecisionProvider[] {

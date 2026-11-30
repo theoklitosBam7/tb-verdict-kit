@@ -31,8 +31,17 @@ export type CacheConfig = Readonly<{ ttlMs: number; maxEntries: number; maxBytes
 // Model revisions are unknown until provider discovery reports them, so entries stay short-lived.
 const MAX_CACHE_TTL_MS = 300_000;
 
+export type RouteTarget = Readonly<{ provider: ProviderId; model: string }>;
+
+export type RoutingConfig = Readonly<{
+  retryAttempts: number;
+  retryBilled: boolean;
+  fallback: readonly RouteTarget[];
+}>;
+
 export type ProviderConfig = Readonly<{
   cache: CacheConfig;
+  routing: RoutingConfig;
   actionPolicyTimeoutMs: number;
   actionPolicyFailureMode: ActionPolicyFailureMode;
   actionPolicyScope: "consequential" | "strict";
@@ -184,6 +193,70 @@ export function readCacheConfig(env: NodeJS.ProcessEnv): CacheConfig {
   });
 }
 
+function readRouting(
+  env: NodeJS.ProcessEnv,
+  allowedProviders: readonly ProviderId[],
+  ollama: OllamaConfig,
+  typesafe: TypeSafeConfig,
+): RoutingConfig {
+  const allowRemote = parseBoolean(
+    env.DECISION_FALLBACK_ALLOW_REMOTE,
+    "DECISION_FALLBACK_ALLOW_REMOTE",
+  );
+  const fallback: RouteTarget[] = [];
+  for (const entry of parseList(env.DECISION_FALLBACK ?? "")) {
+    // Provider IDs contain no colon, while Ollama model names usually do.
+    const separator = entry.indexOf(":");
+    const model = entry.slice(separator + 1);
+    if (separator < 1 || !model) {
+      throw new DecisionError(
+        "configuration",
+        "DECISION_FALLBACK entries must have the form provider:model.",
+      );
+    }
+    const provider = parseProviderId(entry.slice(0, separator), "DECISION_FALLBACK");
+    if (!allowedProviders.includes(provider)) {
+      throw new DecisionError(
+        "configuration",
+        "DECISION_FALLBACK must name providers in DECISION_ALLOWED_PROVIDERS.",
+      );
+    }
+    let locality: ReturnType<typeof classifyOllamaLocality> = "non-local";
+    if (provider === "ollama") {
+      resolveModel(ollama, model, "OLLAMA_ALLOWED_MODELS");
+      locality = classifyOllamaLocality(ollama, model);
+    } else {
+      if (typesafe.status !== "configured")
+        throw new DecisionError("configuration", typesafe.detail);
+      resolveModel(typesafe, model, "TYPESAFE_ALLOWED_MODELS");
+    }
+    if (locality !== "local" && (ollama.localOnly || !allowRemote)) {
+      throw new DecisionError(
+        "configuration",
+        "A DECISION_FALLBACK target that is not an approved local model requires DECISION_FALLBACK_ALLOW_REMOTE=true and is not allowed in local-only mode.",
+      );
+    }
+    if (fallback.some((target) => target.provider === provider && target.model === model)) {
+      throw new DecisionError("configuration", "DECISION_FALLBACK contains a duplicate target.");
+    }
+    fallback.push(Object.freeze({ provider, model }));
+  }
+  if (fallback.length > 4) {
+    throw new DecisionError("configuration", "DECISION_FALLBACK accepts at most 4 targets.");
+  }
+  return Object.freeze({
+    retryAttempts: parseBoundedInteger(
+      env.DECISION_RETRY_ATTEMPTS,
+      0,
+      0,
+      3,
+      "DECISION_RETRY_ATTEMPTS",
+    ),
+    retryBilled: parseBoolean(env.DECISION_RETRY_BILLED, "DECISION_RETRY_BILLED"),
+    fallback: Object.freeze(fallback),
+  });
+}
+
 export function readActionPolicyFailureMode(env: NodeJS.ProcessEnv): ActionPolicyFailureMode {
   const mode = env.DECISION_ACTION_POLICY_FAILURE_MODE ?? "native";
   if (mode === "native" || mode === "review" || mode === "block") return mode;
@@ -232,8 +305,10 @@ export function readProviderConfig(env: NodeJS.ProcessEnv): ProviderConfig {
   if (defaultProvider === "typesafe" && typesafe.status !== "configured") {
     throw new DecisionError("configuration", typesafe.detail);
   }
+  const ollama = readOllama(env, localOnly);
   return Object.freeze({
     cache: readCacheConfig(env),
+    routing: readRouting(env, allowedProviders, ollama, typesafe),
     defaultProvider,
     allowedProviders,
     actionPolicyFailureMode: readActionPolicyFailureMode(env),
@@ -243,7 +318,7 @@ export function readProviderConfig(env: NodeJS.ProcessEnv): ProviderConfig {
       25_000,
       "DECISION_ACTION_POLICY_TIMEOUT_MS",
     ),
-    ollama: readOllama(env, localOnly),
+    ollama,
     typesafe,
   });
 }

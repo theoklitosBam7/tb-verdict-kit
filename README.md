@@ -113,6 +113,22 @@ Caching is off by default. Set `DECISION_CACHE_TTL_MS` to a value from 1 to 3000
 
 When caching is enabled, results include `{"status":"hit" | "miss" | "shared" | "bypass"}` in MCP metadata under `decision-models/cache`. The structured result and JSON text are unchanged.
 
+## Retries and fallback
+
+Routing is fixed by default: each decision makes one attempt with the selected provider and model. Set these variables and restart the MCP connection to recover from transient failures:
+
+- `DECISION_RETRY_ATTEMPTS` (0–3, default 0) retries transport failures, a full provider queue (`overload`), and HTTP 429, 502, 503, and 504. The delay doubles from 200 ms up to 2 seconds, with random jitter. A longer `Retry-After` from the provider sets the delay. The router does not retry when `Retry-After` exceeds 30 seconds. Other errors are never retried, including invalid requests, rejected credentials, invalid responses, cancellation, and timeouts.
+- Retries to a hosted or unverified target can be billed again. They require `DECISION_RETRY_BILLED=true`. Without it, only approved local Ollama models (listed in `OLLAMA_ALLOWED_MODELS` on a loopback endpoint) are retried.
+- `DECISION_FALLBACK` lists up to four `provider:model` targets, for example `ollama:strands-decider:2b`. After the primary target fails with a transient error and its retries end, the router tries each fallback in order. It skips a fallback when [provider readiness](#provider-readiness) reports the model as missing or unsupported.
+
+At startup, each fallback target must pass `DECISION_ALLOWED_PROVIDERS` and the model allowlist. A target that is not an approved local Ollama model requires `DECISION_FALLBACK_ALLOW_REMOTE=true`, and local-only mode rejects it. An invalid setting prevents the server from starting.
+
+All attempts, delays, and fallbacks share one deadline: the caller's deadline or the primary provider's timeout, whichever ends first. The router does not start a delay that would end after the deadline. Cancellation stops the current attempt and any later ones.
+
+Fallback applies only when the caller names neither `provider` nor `model`. An explicit choice is retried but never replaced. `decision_action_policy` and evaluation runs always name their model, so they never fall back. `decision_batch` stays fixed. The cache does not store an answer from a fallback model under the primary model's key.
+
+When retries or fallback are enabled, results from the cached decision tools include the attempts in MCP metadata under `decision-models/routing`. Each attempt has `provider`, `model`, and `outcome` (`ok` or an error code). The metadata contains no request data.
+
 ## Provider readiness
 
 `decision_providers` keeps the `id`, `description`, `ok`, and `detail` fields. `ok` is `true` when the provider endpoint answered the discovery request. Each provider also reports one `readiness` value:
