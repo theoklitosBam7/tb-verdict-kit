@@ -168,7 +168,7 @@ export const actionPolicyInputSchema = z
 
 const gateProbabilitySchema = z.number().min(0).max(1);
 
-const noulGateRuleSchema = z
+export const noulGateRuleSchema = z
   .object({
     block_above: gateProbabilitySchema.optional(),
     review_above: gateProbabilitySchema.optional(),
@@ -184,7 +184,7 @@ const noulGateRuleSchema = z
 
 const gateChoiceLabelsSchema = z.array(z.string().max(MAX_NAME_LENGTH)).max(100).optional();
 
-const choiceGateRuleSchema = z
+export const choiceGateRuleSchema = z
   .object({
     allow: gateChoiceLabelsSchema,
     review: gateChoiceLabelsSchema,
@@ -231,7 +231,7 @@ const answerMetadata = {
   probabilities: z.record(z.string(), gateProbabilitySchema).optional(),
 };
 
-const decisionAnswersSchema = z.record(
+export const decisionAnswersSchema = z.record(
   z.string(),
   z.discriminatedUnion("type", [
     z.looseObject({ type: z.literal("choice"), choice: z.string(), ...answerMetadata }),
@@ -271,53 +271,6 @@ const batchItemSchema = z.discriminatedUnion("status", [
 export const batchOutputSchema = z.object({
   results: z.union([z.array(decisionOutputSchema), z.array(batchItemSchema)]),
 });
-
-const actionPolicyResultSchema = z.discriminatedUnion("status", [
-  gateOutputSchema.extend({
-    status: z.literal("evaluated"),
-    evaluated: z.literal(true),
-    provider: z.string(),
-    model: z.string().optional(),
-    answers: decisionAnswersSchema,
-  }),
-  z.discriminatedUnion("action", [
-    gateOutputSchema.extend({
-      status: z.literal("skipped"),
-      action: z.literal("allow"),
-      evaluated: z.literal(false),
-      reasonCode: z.enum(["out_of_scope", "recursive_tool"]),
-    }),
-    gateOutputSchema.extend({
-      status: z.literal("skipped"),
-      action: z.literal("review"),
-      evaluated: z.literal(false),
-      reasonCode: z.literal("local_context_required"),
-    }),
-  ]),
-  gateOutputSchema.extend({
-    status: z.literal("failed"),
-    evaluated: z.literal(false),
-    reasonCode: z.enum([...decisionErrorCodes, "internal"]),
-  }),
-]);
-
-const codexHookResultSchema = z.strictObject({
-  hookSpecificOutput: z.union([
-    z.strictObject({
-      hookEventName: z.literal("PreToolUse"),
-      permissionDecision: z.literal("deny"),
-      permissionDecisionReason: z.string(),
-    }),
-    z.strictObject({
-      hookEventName: z.literal("PreToolUse"),
-      additionalContext: z.string(),
-    }),
-  ]),
-});
-
-export const actionPolicyOutputSchema = z
-  .union([actionPolicyResultSchema, codexHookResultSchema, z.strictObject({})])
-  .meta({ type: "object" });
 
 export const providersOutputSchema = z.object({
   default: z.string(),

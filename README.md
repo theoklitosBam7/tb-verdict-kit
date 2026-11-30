@@ -19,7 +19,7 @@ To add a provider, implement `DecisionProvider` in `src/providers/` and register
 - `decision_score` places state on an ordered rubric.
 - `decision_batch` runs the same questions across several states.
 - `decision_gate` applies a local advisory `allow | review | block` policy to caller-supplied answers without another model call. Missing or invalid required answers, unknown choice labels, and policies with no effective rules require `review`. A valid `block` takes precedence. Invalid policy rules, such as reversed thresholds or overlapping choice lists, return an MCP input error. Keep native host permissions enabled.
-- `decision_action_policy` evaluates a proposed engineering tool call, skips routine actions in the default `consequential` scope, and combines model answers with a built-in advisory `allow | review | block` policy. It can emit Codex `PreToolUse` hook output directly.
+- `decision_action_policy` evaluates a proposed engineering tool call, skips routine actions in the default `consequential` scope, and combines model answers with a versioned advisory `allow | review | block` policy. It can emit Codex `PreToolUse` hook output directly.
 - `decision_providers` lists providers and reports configuration or availability status.
 - `decision_templates` lists installed template versions and their resource URIs.
 - `decision_validate` checks state against a template version locally.
@@ -66,11 +66,22 @@ The server validates provider configuration at startup. Restart the MCP connecti
 
 Action policy has a 25-second inference budget by default. Set `DECISION_ACTION_POLICY_TIMEOUT_MS` to adjust it. For a host hook, set this budget below the host's timeout. Set `DECISION_ACTION_POLICY_FAILURE_MODE` in the host or MCP server environment to choose `native` (the default), `review`, or `block` for failures the running integration can handle. See the [Codex guide](integrations/codex/README.md) and [Pi guide](integrations/pi/README.md) for host behavior.
 
-The normal `decision_action_policy` result reports `status` as `evaluated`, `skipped`, or `failed`. Skips and failures include a stable `reasonCode`. A skipped result with `local_context_required` requires review. In `native` mode a full-context inference failure returns `action: "allow"` and defers to host permissions. A reduced-context attempt requires at least review, including when inference fails.
+The normal `decision_action_policy` result reports `status` as `evaluated`, `skipped`, or `failed`. It includes the applied profile ID and version in `profile` and a stable `reasonCode`. Codex hook results carry the same fields in MCP metadata under `decision-models/policy`. A skipped result with `local_context_required` requires review. In `native` mode a full-context inference failure returns `action: "allow"` and defers to host permissions. A reduced-context attempt requires at least review, including when inference fails.
 
 Set `DECISION_ACTION_POLICY_SCOPE=strict` in the Codex MCP server or Pi process environment to evaluate unknown actions within the host integration’s coverage. Direct MCP callers can pass `scope: "strict"` or `scope: "all"`.
 
 For action policy, full tool input requires a loopback Ollama endpoint and a model listed in `OLLAMA_ALLOWED_MODELS` as local. Non-local and unverified targets receive only fixed categories for supported sensitive edits, with an approved model name and fixed policy questions. Actions that need full context or contain recognizable secrets return review before inference when the target cannot receive raw input. The other decision tools take the state supplied by their caller.
+
+## Action policy profiles
+
+Set `DECISION_POLICY_PROFILE` in the MCP server or Pi environment and restart the host connection. The value includes the exact version.
+
+- `engineering-default@1` uses the existing engineering thresholds, consequential scope, and native failure mode. It allows approved local inference or reduced context for eligible non-local calls.
+- `engineering-strict@1` uses strict scope, lower review thresholds, and approved local Ollama only. It blocks provider failures the running integration can handle.
+
+A requested scope or the existing failure-mode setting can strengthen the selected profile. Provider selection must satisfy both the profile and the server allowlist. If an action needs an approved local model or requests a provider outside the profile, the tool returns review before inference. `decision_gate` continues to use its caller-supplied rules.
+
+An invalid selection prevents the MCP server from starting. Pi blocks intercepted calls when it cannot apply a configured profile. Codex uses its native permissions if it cannot reach the policy server. See the [profile definitions](policies) for the exact rules.
 
 ## Batch limits and partial results
 
@@ -82,7 +93,7 @@ Successful result data is limited to 1 MiB per item and 4 MiB per batch, measure
 
 ## Versioned decision templates
 
-The server includes two templates. Both accept an optional `context` string.
+The two reusable engineering templates accept an optional `context` string. The server also exposes `engineering.action-risk@1`, which supplies the questions for action policy profiles.
 
 | Template                   | Required state field | Decision                                                     |
 | -------------------------- | -------------------- | ------------------------------------------------------------ |

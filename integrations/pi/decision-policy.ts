@@ -12,6 +12,7 @@ type FailureMode = "native" | "review" | "block";
 
 type ActionPolicyResult = {
   status?: "evaluated" | "skipped" | "failed";
+  profile?: { id: string; version: number };
   action: "allow" | "review" | "block";
   reasons: string[];
 };
@@ -58,8 +59,10 @@ async function importActionPolicyModule(
 
 export function decisionPolicy(pi: ExtensionAPI, options: DecisionPolicyExtensionOptions = {}) {
   // This extension can be copied, and must handle failures before the policy module loads.
-  const failureMode = (options.env ?? process.env).DECISION_ACTION_POLICY_FAILURE_MODE ?? "native";
-  const scope = (options.env ?? process.env).DECISION_ACTION_POLICY_SCOPE ?? "consequential";
+  const env = options.env ?? process.env;
+  const failureMode = env.DECISION_ACTION_POLICY_FAILURE_MODE ?? "native";
+  const scope = env.DECISION_ACTION_POLICY_SCOPE ?? "consequential";
+  const selectedProfile = env.DECISION_POLICY_PROFILE;
   const loadPolicy = options.loadPolicy ?? (() => importActionPolicyModule(options));
 
   pi.on("tool_call", async (event: ToolCallEvent, ctx: ExtensionContext) => {
@@ -91,7 +94,20 @@ export function decisionPolicy(pi: ExtensionAPI, options: DecisionPolicyExtensio
         failureMode,
         scope,
       });
-    } catch {
+      if (selectedProfile !== undefined) {
+        const applied = result.profile && `${result.profile.id}@${result.profile.version}`;
+        if (applied !== selectedProfile)
+          throw new Error("Configured policy profile was not applied.");
+      }
+    } catch (error) {
+      const configurationError =
+        error instanceof Error && "code" in error && error.code === "configuration";
+      if (configurationError || selectedProfile !== undefined) {
+        return {
+          block: true,
+          reason: "Decision policy profile could not be loaded or applied.",
+        } satisfies ToolCallEventResult;
+      }
       result = {
         status: "failed",
         action: failureMode === "native" ? "allow" : failureMode,

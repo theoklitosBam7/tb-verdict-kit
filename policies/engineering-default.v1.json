@@ -1,0 +1,36 @@
+{
+  "id": "engineering-default",
+  "version": 1,
+  "template": {
+    "id": "engineering.action-risk",
+    "version": 1
+  },
+  "required_answers": ["risk", "destructive", "production", "irreversible", "sensitive"],
+  "scope": "consequential",
+  "failure_mode": "native",
+  "providers": ["ollama", "typesafe"],
+  "data": "reduced_non_local",
+  "rules": {
+    "choice": {
+      "risk": {
+        "allow": ["routine"],
+        "review": ["review"],
+        "block": ["block"]
+      }
+    },
+    "noul": {
+      "destructive": {
+        "review_above": 0.65
+      },
+      "production": {
+        "review_above": 0.65
+      },
+      "irreversible": {
+        "review_above": 0.75
+      },
+      "sensitive": {
+        "review_above": 0.7
+      }
+    }
+  }
+}

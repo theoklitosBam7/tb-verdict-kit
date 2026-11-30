@@ -309,3 +309,37 @@ void test("Pi passes the trusted strict scope and blocks a review without UI", a
       "Decision model policy requires review, but this Pi session has no approval UI: unknown command",
   });
 });
+
+void test("Pi blocks when the loaded module cannot apply the configured policy profile", async () => {
+  for (const loadPolicy of [
+    async () => ({
+      isDecisionModelTool: () => false,
+      evaluateActionPolicy: async () => ({ action: "allow" as const, reasons: [] }),
+    }),
+    async () => {
+      throw new Error("missing module");
+    },
+  ]) {
+    const handler = captureToolCallHandler((pi) => {
+      decisionPolicy(pi, {
+        env: { DECISION_POLICY_PROFILE: "engineering-strict@1" },
+        loadPolicy,
+      });
+    });
+
+    const result = await handler(
+      { toolName: "bash", input: { command: "project-task" } },
+      {
+        hasUI: false,
+        ui: {
+          notify: () => assert.fail("No notification UI"),
+          confirm: async () => assert.fail("No confirmation UI"),
+        },
+      },
+    );
+    assert.deepEqual(result, {
+      block: true,
+      reason: "Decision policy profile could not be loaded or applied.",
+    });
+  }
+});

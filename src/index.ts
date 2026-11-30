@@ -1,5 +1,6 @@
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { DecisionError } from "./errors.js";
+import { loadPolicyProfile } from "./policy/registry.js";
 import { getProviderRegistry } from "./providers/index.js";
 import { createServer } from "./server.js";
 import { loadTemplateRegistry } from "./templates/registry.js";
@@ -7,7 +8,8 @@ import { loadTemplateRegistry } from "./templates/registry.js";
 try {
   const registry = getProviderRegistry();
   const templates = loadTemplateRegistry(process.env.DECISION_TEMPLATE_DIR);
-  void serveStdio(() => createServer(registry, templates));
+  const profile = loadPolicyProfile(process.env.DECISION_POLICY_PROFILE, templates);
+  void serveStdio(() => createServer(registry, templates, profile));
   console.error("Decision Models MCP server running on stdio");
 } catch (error) {
   console.error(

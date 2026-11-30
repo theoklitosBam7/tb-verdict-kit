@@ -1,12 +1,13 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import { codexPreToolUseOutput, evaluateActionPolicy } from "./action-policy.js";
 import { batchDecide, decide, gate } from "./decision.js";
+import { loadPolicyProfile } from "./policy/registry.js";
+import { actionPolicyOutputSchema } from "./policy/schema.js";
 import { DecisionError } from "./errors.js";
 import type { ProviderRegistry } from "./providers/index.js";
 import type { DecisionRequest, JsonValue } from "./types.js";
 import {
   actionPolicyInputSchema,
-  actionPolicyOutputSchema,
   batchInputSchema,
   batchOutputSchema,
   booleanInputSchema,
@@ -43,6 +44,7 @@ const fail = (error: unknown) => {
 export function createServer(
   registry: ProviderRegistry,
   templates: TemplateRegistry = loadTemplateRegistry(),
+  profile = loadPolicyProfile(process.env.DECISION_POLICY_PROFILE, templates),
 ): McpServer {
   const runDecision = (request: DecisionRequest) => decide(request, registry);
   const server = new McpServer({ name: "decision-models", version: "0.1.0" });
@@ -201,7 +203,7 @@ export function createServer(
     "decision_action_policy",
     {
       description:
-        "Evaluate a proposed engineering tool call with the decision model, apply the built-in advisory action policy, and return allow, review, or block. Use output=codex_pre_tool_use when called from a Codex PreToolUse MCP hook.",
+        "Evaluate a proposed engineering tool call with the decision model, apply the launch-selected advisory policy profile, and return allow, review, or block. Use output=codex_pre_tool_use when called from a Codex PreToolUse MCP hook.",
       inputSchema: actionPolicyInputSchema,
       outputSchema: actionPolicyOutputSchema,
       annotations: inferenceAnnotations,
@@ -222,8 +224,17 @@ export function createServer(
             context: { signal: ctx.mcpReq.signal },
           },
           registry,
+          profile,
         );
-        return ok(output === "codex_pre_tool_use" ? codexPreToolUseOutput(result) : result);
+        if (output === "codex_pre_tool_use") {
+          return {
+            ...ok(codexPreToolUseOutput(result)),
+            _meta: {
+              "decision-models/policy": { profile: result.profile, reasonCode: result.reasonCode },
+            },
+          };
+        }
+        return ok(result);
       } catch (error) {
         return fail(error);
       }

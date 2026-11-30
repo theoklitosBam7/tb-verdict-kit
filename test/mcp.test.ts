@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
 import { mkdtempSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -64,6 +64,8 @@ function openStdio(
   };
 }
 
+const defaultPolicy = { id: "engineering-default", version: 1 };
+
 const clientInfo = { name: "decision-protocol-test", version: "1.0.0" };
 
 async function initializeLegacy(client: ReturnType<typeof openStdio>) {
@@ -99,6 +101,7 @@ const advertisedToolSchema = z.object({
 const successSchema = z.object({
   content: z.array(z.object({ type: z.literal("text"), text: z.string() })).length(1),
   structuredContent: z.json(),
+  _meta: z.record(z.string(), z.json()).optional(),
 });
 const errorSchema = z.object({
   content: z.array(z.object({ type: z.literal("text"), text: z.string() })).length(1),
@@ -161,6 +164,7 @@ for (const era of ["legacy", "modern"] as const) {
       .object({ resources: z.array(z.object({ uri: z.string(), mimeType: z.string() })) })
       .parse(await request("resources/list", {})).resources;
     assert.deepEqual(resources.map((entry) => entry.uri).sort(), [
+      "decision-template://registry/engineering.action-risk/1",
       uri,
       "decision-template://registry/engineering.test-depth/1",
     ]);
@@ -174,7 +178,7 @@ for (const era of ["legacy", "modern"] as const) {
       .parse(templateList.structuredContent);
     assert.deepEqual(
       templates.map(({ id, version }) => ({ id, version })),
-      [taskRoute, testDepth],
+      [{ id: "engineering.action-risk", version: 1 }, taskRoute, testDepth],
     );
     assert.deepEqual(
       templates.map((entry) => entry.uri),
@@ -327,6 +331,7 @@ for (const era of ["legacy", "modern"] as const) {
       action: "allow",
       status: "skipped",
       reasonCode: "out_of_scope",
+      profile: defaultPolicy,
       reasons: ["Action did not match the configured decision-review scope."],
       evaluated: false,
     });
@@ -338,6 +343,8 @@ for (const era of ["legacy", "modern"] as const) {
         reasons: [],
         evaluated: true,
         status: "evaluated",
+        profile: defaultPolicy,
+        reasonCode: "policy_allow",
         provider: "ollama",
         model: "fixture-model",
         answers: {
@@ -437,6 +444,7 @@ void test("invalid provider answers report a stable policy failure without trust
     action: "review",
     evaluated: false,
     reasonCode: "invalid_response",
+    profile: defaultPolicy,
     reasons: ["Decision policy failed (invalid_response)"],
   });
   assert.deepEqual(JSON.parse(result.content[0].text), result.structuredContent);
@@ -470,6 +478,10 @@ void test("native policy failures and recursive skips make no Codex permission d
 
   const native = successSchema.parse(await call("Bash", "codex_pre_tool_use"));
   assert.deepEqual(native.structuredContent, {});
+  assert.deepEqual(native._meta?.["decision-models/policy"], {
+    profile: defaultPolicy,
+    reasonCode: "timeout",
+  });
   const skipped = successSchema.parse(
     await call("mcp__decision_models__decision_decide", "result"),
   );
@@ -478,6 +490,7 @@ void test("native policy failures and recursive skips make no Codex permission d
     status: "skipped",
     evaluated: false,
     reasonCode: "recursive_tool",
+    profile: defaultPolicy,
     reasons: ["Action did not match the configured decision-review scope."],
   });
 });
@@ -556,4 +569,59 @@ void test("the production stdio entry point exposes an operator template as a re
     }),
   );
   assert.deepEqual(validated.structuredContent, { template, valid: true });
+});
+
+void test("a caller cannot weaken the launch-selected policy profile", async (t) => {
+  const client = openStdio(t, new URL("./fixtures/mcp-server.ts", import.meta.url), {
+    DECISION_POLICY_PROFILE: "engineering-strict@1",
+    DECISION_ACTION_POLICY_FAILURE_MODE: "native",
+  });
+  await initializeLegacy(client);
+  const profile = { id: "engineering-strict", version: 1 };
+  const args = {
+    tool_name: "Bash",
+    tool_input: { command: "project-task" },
+    scope: "consequential",
+    model: "policy-timeout",
+    profile: "engineering-default@1",
+  };
+  const call = (arguments_: object) =>
+    client.request("tools/call", { name: "decision_action_policy", arguments: arguments_ });
+
+  const result = successSchema.parse(await call(args));
+  assert.deepEqual(result.structuredContent, {
+    profile,
+    evaluated: false,
+    status: "failed",
+    action: "block",
+    reasonCode: "timeout",
+    reasons: ["Decision policy failed (timeout)"],
+  });
+  const restricted = successSchema.parse(await call({ ...args, provider: "typesafe" }));
+  assert.deepEqual(restricted.structuredContent, {
+    profile,
+    evaluated: false,
+    status: "skipped",
+    action: "review",
+    reasonCode: "provider_restricted",
+    reasons: ["The action policy profile restricts this decision provider"],
+  });
+});
+
+void test("an unknown or unversioned policy profile stops the stdio server at startup", () => {
+  for (const selection of ["engineering-strict", "engineering-strict@2", ""]) {
+    const entry = fileURLToPath(new URL("../src/index.ts", import.meta.url));
+    const processResult = spawnSync(process.execPath, ["--import", "tsx", entry], {
+      env: { DECISION_POLICY_PROFILE: selection },
+      input: "",
+      encoding: "utf8",
+      timeout: 5_000,
+    });
+    assert.equal(processResult.status, 1, processResult.stderr);
+    assert.equal(processResult.stdout, "");
+    assert.match(
+      processResult.stderr,
+      /DECISION_POLICY_PROFILE must name an installed profile and version/,
+    );
+  }
 });

@@ -58,6 +58,8 @@ The extension listens to Pi's `tool_call` event and evaluates only consequential
 
 Set `DECISION_ACTION_POLICY_SCOPE=strict` in Pi's environment to check unknown actions in the `tool_call` events it receives. The extension skips its own decision server namespace and the policy skips a small set of standalone shell reads. Compound or unrecognized commands and file edits stay in scope. The default scope remains `consequential`.
 
+Set `DECISION_POLICY_PROFILE=engineering-strict@1` in Pi's environment to use the strict profile. The extension blocks intercepted calls if it cannot apply a configured profile. See the [profile settings](../../README.md#action-policy-profiles).
+
 Set `DECISION_ACTION_POLICY_FAILURE_MODE` in Pi's environment before starting Pi. The extension reads it before loading the policy module.
 
 | Setting            | Result for a provider failure or a missing policy module                                                            |

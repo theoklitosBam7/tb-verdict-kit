@@ -65,10 +65,10 @@ void test("hosted providers receive only fixed categories for a sensitive edit",
     assert.equal(result.action, "review");
   }
   assert.equal(fetch.mock.callCount(), 2);
-  const { actionPolicyQuestions } = await import("../src/action-policy.js");
+  const { loadPolicyProfile } = await import("../src/policy/registry.js");
   const expected = {
     model: "fixture",
-    questions: actionPolicyQuestions,
+    questions: loadPolicyProfile().questions,
     state: { tool_family: "file_edit", action: "sensitive_path_edit" },
   };
   assert.deepEqual(calls, [
@@ -109,6 +109,7 @@ void test("recognized secrets and unapproved model overrides prevent reduced out
       action: "review",
       evaluated: false,
       reasonCode: "local_context_required",
+      profile: { id: "engineering-default", version: 1 },
       reasons: ["The decision policy requires an approved local model for this action"],
     });
   }

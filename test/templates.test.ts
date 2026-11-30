@@ -70,7 +70,7 @@ void test("operator definitions extend bundled templates and cannot replace an i
   t.after(() => rmSync(directory, { recursive: true, force: true }));
   const file = join(directory, "local.json");
   writeFileSync(file, JSON.stringify(fixture));
-  assert.equal(loadTemplateRegistry(directory).list().length, 3);
+  assert.equal(loadTemplateRegistry(directory).list().length, 4);
   assert.deepEqual(loadTemplateRegistry(directory).get({ id: fixture.id, version: 1 }), fixture);
 
   const bundled = loadTemplateRegistry().get({ id: "engineering.task-route", version: 1 });

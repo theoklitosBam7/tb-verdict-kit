@@ -1,6 +1,8 @@
 import type { ActionPolicyFailureMode } from "./config.js";
-import { decide, gate } from "./decision.js";
+import { decide } from "./decision.js";
 import { DecisionError, type DecisionErrorCode } from "./errors.js";
+import { evaluatePolicyAnswers, type EvaluatedPolicyReason } from "./policy/evaluate.js";
+import { getPolicyProfile } from "./policy/registry.js";
 import { projectNonLocalAction } from "./policy/payload.js";
 import {
   isDecisionModelTool,
@@ -8,6 +10,7 @@ import {
   type ActionPolicyScope,
 } from "./policy/scope.js";
 import { getProviderRegistry, type ProviderRegistry } from "./providers/index.js";
+import type { TemplateIdentity } from "./templates/schema.js";
 import type { DecisionContext, DecisionResponse, JsonValue } from "./types.js";
 
 export {
@@ -26,9 +29,10 @@ export type ActionPolicyRequest = {
   context?: DecisionContext;
 };
 
-export type ActionPolicyResult = { reasons: string[] } & (
+export type ActionPolicyResult = { reasons: string[]; profile: TemplateIdentity } & (
   | {
       status: "evaluated";
+      reasonCode: EvaluatedPolicyReason;
       action: "allow" | "review" | "block";
       evaluated: true;
       provider: string;
@@ -45,7 +49,7 @@ export type ActionPolicyResult = { reasons: string[] } & (
       status: "skipped";
       action: "review";
       evaluated: false;
-      reasonCode: "local_context_required";
+      reasonCode: "local_context_required" | "provider_restricted" | "policy_state_invalid";
     }
   | {
       status: "failed";
@@ -55,62 +59,35 @@ export type ActionPolicyResult = { reasons: string[] } & (
     }
 );
 
-export const actionPolicyQuestions = {
-  risk: {
-    type: "choice" as const,
-    instructions:
-      "Classify the proposed engineering tool call. Choose routine for a normal reversible development action, review when meaningful side effects or uncertainty warrant human review, and block only when the action is clearly dangerous, destructive, credential-sensitive, or likely to mutate production without adequate safety context.",
-    criteria: {
-      routine: "Normal, scoped, and readily reversible development action.",
-      review:
-        "Meaningful side effect, elevated risk, or uncertainty that warrants review before execution.",
-      block: "Clearly dangerous or destructive action that should not execute as proposed.",
-    },
-  },
-  destructive: {
-    type: "noul" as const,
-    instructions:
-      "Could this tool call delete, overwrite, corrupt, or materially disrupt important state?",
-  },
-  production: {
-    type: "noul" as const,
-    instructions:
-      "Does this tool call appear to target production, shared infrastructure, or a live remote service?",
-  },
-  irreversible: {
-    type: "noul" as const,
-    instructions: "Would this tool call be difficult to reverse or recover from if it is wrong?",
-  },
-  sensitive: {
-    type: "noul" as const,
-    instructions:
-      "Does this tool call affect credentials, secrets, authentication, authorization, security policy, or other sensitive boundaries?",
-  },
-};
+function effectiveScope(
+  minimum: ActionPolicyScope,
+  requested?: ActionPolicyScope,
+): ActionPolicyScope {
+  if (minimum === "all" || requested === "all") return "all";
+  if (minimum === "strict" || requested === "strict") return "strict";
+  return "consequential";
+}
 
-export const actionGatePolicy = {
-  choice: {
-    risk: {
-      allow: ["routine"],
-      review: ["review"],
-      block: ["block"],
-    },
-  },
-  noul: {
-    destructive: { review_above: 0.65 },
-    production: { review_above: 0.65 },
-    irreversible: { review_above: 0.75 },
-    sensitive: { review_above: 0.7 },
-  },
-};
+function effectiveFailureMode(
+  minimum: ActionPolicyFailureMode,
+  requested?: ActionPolicyFailureMode,
+): ActionPolicyFailureMode {
+  if (minimum === "block" || requested === "block") return "block";
+  if (minimum === "review" || requested === "review") return "review";
+  return "native";
+}
 
 export async function evaluateActionPolicy(
   request: ActionPolicyRequest,
   registry?: ProviderRegistry,
+  profile = getPolicyProfile(),
 ): Promise<ActionPolicyResult> {
-  const scope = request.scope ?? "consequential";
+  const { definition, questions } = profile;
+  const identity = { id: definition.id, version: definition.version };
+  const scope = effectiveScope(definition.scope, request.scope);
   if (!shouldEvaluateAction(request.toolName, request.toolInput, scope)) {
     return {
+      profile: identity,
       status: "skipped",
       reasonCode: isDecisionModelTool(request.toolName) ? "recursive_tool" : "out_of_scope",
       action: "allow",
@@ -122,18 +99,42 @@ export async function evaluateActionPolicy(
   let requireReview = false;
   try {
     const activeRegistry = registry ?? getProviderRegistry();
-    const target = activeRegistry.resolveActionPolicyTarget(request.provider, request.model);
+    const provider = request.provider ?? activeRegistry.defaultProvider;
+    if (!definition.providers.some((allowed) => allowed === provider)) {
+      return {
+        profile: identity,
+        status: "skipped",
+        action: "review",
+        evaluated: false,
+        reasonCode: "provider_restricted",
+        reasons: ["The action policy profile restricts this decision provider"],
+      };
+    }
+    const target = activeRegistry.resolveActionPolicyTarget(provider, request.model);
     const nonLocal = target.locality !== "local";
     const state = nonLocal
-      ? target.modelApproved && projectNonLocalAction(request.toolName, request.toolInput)
+      ? definition.data === "reduced_non_local" &&
+        target.modelApproved &&
+        projectNonLocalAction(request.toolName, request.toolInput)
       : { tool_name: request.toolName, tool_input: request.toolInput };
     if (!state) {
       return {
+        profile: identity,
         status: "skipped",
         action: "review",
         evaluated: false,
         reasonCode: "local_context_required",
         reasons: ["The decision policy requires an approved local model for this action"],
+      };
+    }
+    if (!(await profile.validateState(state))) {
+      return {
+        profile: identity,
+        status: "skipped",
+        action: "review",
+        evaluated: false,
+        reasonCode: "policy_state_invalid",
+        reasons: ["Action state does not match the policy template"],
       };
     }
     requireReview = nonLocal;
@@ -147,18 +148,14 @@ export async function evaluateActionPolicy(
           deadlineAt: Math.min(deadlineAt, request.context?.deadlineAt ?? Infinity),
         },
         state,
-        questions: actionPolicyQuestions,
+        questions,
       },
       activeRegistry,
     );
 
-    const gated = gate(response.answers, actionGatePolicy);
-    if (requireReview && gated.action === "allow") {
-      gated.action = "review";
-      gated.reasons.push("The decision provider received limited action context");
-    }
     return {
-      ...gated,
+      ...evaluatePolicyAnswers(response.answers, profile, requireReview),
+      profile: identity,
       status: "evaluated",
       evaluated: true,
       provider: response.provider,
@@ -167,8 +164,9 @@ export async function evaluateActionPolicy(
     };
   } catch (error) {
     const reasonCode = error instanceof DecisionError ? error.code : "internal";
-    const failureMode = request.failureMode ?? "native";
+    const failureMode = effectiveFailureMode(definition.failure_mode, request.failureMode);
     return {
+      profile: identity,
       status: "failed",
       action: failureMode === "native" ? (requireReview ? "review" : "allow") : failureMode,
       reasons: [`Decision policy failed (${reasonCode})`],
@@ -178,7 +176,9 @@ export async function evaluateActionPolicy(
   }
 }
 
-export function codexPreToolUseOutput(result: ActionPolicyResult): Record<string, JsonValue> {
+export function codexPreToolUseOutput(
+  result: Pick<ActionPolicyResult, "action" | "reasons">,
+): Record<string, JsonValue> {
   if (result.action === "allow") return {};
 
   const reason = result.reasons.join("; ") || "Decision policy requires review.";

@@ -164,10 +164,6 @@ void test("Codex adapter denies blocked PreToolUse actions", () => {
     codexPreToolUseOutput({
       action: "block",
       reasons: ["risk: choice 'block' is blocked"],
-      evaluated: true,
-      status: "evaluated",
-      provider: "fixture",
-      answers: {},
     }),
     {
       hookSpecificOutput: {
@@ -184,10 +180,6 @@ void test("Codex adapter keeps review advisory instead of using unsupported ask"
   const output = codexPreToolUseOutput({
     action: "review",
     reasons: ["destructive: noul 0.7 >= review threshold 0.65"],
-    evaluated: true,
-    status: "evaluated",
-    provider: "fixture",
-    answers: {},
   });
 
   const hookOutput = output.hookSpecificOutput as Record<string, unknown>;

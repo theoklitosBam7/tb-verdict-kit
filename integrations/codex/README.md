@@ -43,6 +43,8 @@ The hook uses `consequential` scope by default. Set `DECISION_ACTION_POLICY_SCOP
 - `review`: the hook adds model-visible context telling Codex that review is required. Current Codex does not support `permissionDecision: "ask"` for `PreToolUse`, so this result cannot force an approval dialog.
 - `block`: the hook returns `permissionDecision: "deny"`, which prevents the supported tool call.
 
+Set `DECISION_POLICY_PROFILE=engineering-strict@1` in the MCP server environment to use the strict profile. The selected profile sets a minimum scope and failure mode. See the [profile settings](../../README.md#action-policy-profiles).
+
 ### Policy failures
 
 Set `DECISION_ACTION_POLICY_FAILURE_MODE` in the MCP server environment and reconnect Codex. A running policy tool applies this setting to provider failures, including inference deadlines and invalid responses.
