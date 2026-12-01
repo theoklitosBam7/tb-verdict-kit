@@ -53,7 +53,35 @@ export type DecisionPolicyExtensionOptions = {
   loadPolicy?: () => Promise<ActionPolicyModule>;
   env?: NodeJS.ProcessEnv;
   extensionModuleUrl?: string | URL;
+  // Show each enforced check in Pi's working line and footer.
+  status?: boolean;
 };
+
+const STATUS_KEY = "decision-policy";
+const STATUS_ICONS = { allow: "✓", review: "?", block: "✗" } as const;
+const STATUS_DETAIL_LENGTH = 60;
+
+// Pi already shows the full call in its transcript; the status repeats a short form of it.
+function describeToolCall(toolName: string, input: unknown): string {
+  const fields =
+    typeof input === "object" && input !== null ? (input as Record<string, unknown>) : {};
+  const detail = [fields.command, fields.path].find((value) => typeof value === "string");
+  if (typeof detail !== "string" || detail.trim() === "") return toolName;
+  const shortDetail =
+    detail.length > STATUS_DETAIL_LENGTH
+      ? `${detail.slice(0, STATUS_DETAIL_LENGTH - 3)}...`
+      : detail;
+  return `${toolName}: ${shortDetail}`;
+}
+
+function formatStatus(result: ActionPolicyResult, target: string, startedAt: number): string {
+  const outcome =
+    result.status === undefined || result.status === "evaluated"
+      ? result.action
+      : `${result.status} (${result.action})`;
+  const seconds = ((Date.now() - startedAt) / 1000).toFixed(1);
+  return `Decision policy: ${STATUS_ICONS[result.action]} ${outcome} · ${target} · ${seconds} s`;
+}
 
 export function resolveActionPolicyModuleHref(
   options: Pick<DecisionPolicyExtensionOptions, "env" | "extensionModuleUrl"> = {},
@@ -129,6 +157,9 @@ export function decisionPolicy(pi: ExtensionAPI, options: DecisionPolicyExtensio
       scope,
       context: { signal },
     };
+    const statusUI = options.status && ctx.hasUI ? ctx.ui : undefined;
+    const target = describeToolCall(event.toolName, event.input);
+    const startedAt = Date.now();
     let result: ActionPolicyResult;
     let failureCode = "module_unavailable";
     try {
@@ -144,7 +175,12 @@ export function decisionPolicy(pi: ExtensionAPI, options: DecisionPolicyExtensio
         await policy.observeActionPolicy(request, "pi");
         return;
       }
-      result = await policy.evaluateActionPolicy(request);
+      statusUI?.setWorkingMessage(`Decision policy: checking ${target}...`);
+      try {
+        result = await policy.evaluateActionPolicy(request);
+      } finally {
+        statusUI?.setWorkingMessage();
+      }
       if (signal?.aborted) return cancelled;
       if (selectedProfile !== undefined) {
         const applied = result.profile && `${result.profile.id}@${result.profile.version}`;
@@ -177,6 +213,8 @@ export function decisionPolicy(pi: ExtensionAPI, options: DecisionPolicyExtensio
         reasons: [`Decision policy failed (${failureCode})`],
       };
     }
+
+    statusUI?.setStatus(STATUS_KEY, formatStatus(result, target, startedAt));
 
     if (result.action === "allow") {
       if (result.status === "failed" && ctx.hasUI) {

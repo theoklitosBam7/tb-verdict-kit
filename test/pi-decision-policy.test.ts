@@ -19,6 +19,8 @@ type ToolCallHandler = (
     ui: {
       notify(message: string, level?: "info" | "warning" | "error"): void;
       confirm(title: string, message: string, options?: { signal?: AbortSignal }): Promise<boolean>;
+      setStatus?(key: string, text: string | undefined): void;
+      setWorkingMessage?(message?: string): void;
     };
   },
 ) => Promise<unknown>;
@@ -470,4 +472,111 @@ void test("Pi observe mode ignores policy advice and disabled mode skips loading
     assert.equal(loaded, mode === "observe" ? 1 : 0);
     assert.equal(observed, loaded);
   }
+});
+
+void test("Pi status option shows the checked command while the policy runs and the result after", async () => {
+  const events: string[] = [];
+  const handler = captureToolCallHandler((pi) =>
+    decisionPolicy(pi, {
+      env: {},
+      status: true,
+      loadPolicy: async () => ({
+        isDecisionModelTool: () => false,
+        async evaluateActionPolicy() {
+          events.push("inference");
+          return { status: "evaluated", action: "review", reasons: ["risk: review"] };
+        },
+      }),
+    }),
+  );
+
+  await handler(
+    { toolName: "bash", input: { command: "npx ng deploy" } },
+    {
+      hasUI: true,
+      ui: {
+        notify: () => undefined,
+        confirm: async () => {
+          events.push("confirmation");
+          return true;
+        },
+        setWorkingMessage: (message) => events.push(`working:${message ?? "<default>"}`),
+        setStatus: (key, text) => events.push(`status:${key}:${text ?? "<clear>"}`),
+      },
+    },
+  );
+
+  const working = events.indexOf("working:Decision policy: checking bash: npx ng deploy...");
+  const inference = events.indexOf("inference");
+  const restored = events.indexOf("working:<default>");
+  const confirmation = events.indexOf("confirmation");
+  assert.ok(working >= 0 && working < inference, events.join("\n"));
+  assert.ok(inference < restored && restored < confirmation, events.join("\n"));
+  const footer = events.filter((event) => event.startsWith("status:decision-policy:")).at(-1);
+  assert.match(
+    footer ?? "",
+    /^status:decision-policy:Decision policy: \? review · bash: npx ng deploy · \d+\.\d s$/,
+  );
+});
+
+void test("Pi shows no status without the status option", async () => {
+  const handler = captureToolCallHandler((pi) =>
+    decisionPolicy(pi, {
+      env: {},
+      loadPolicy: async () => ({
+        isDecisionModelTool: () => false,
+        evaluateActionPolicy: async () => ({ action: "block", reasons: ["risk: block"] }),
+      }),
+    }),
+  );
+  const result = await handler(
+    { toolName: "bash", input: { command: "rm -rf src" } },
+    {
+      hasUI: true,
+      ui: {
+        notify: () => undefined,
+        confirm: async () => assert.fail("unexpected approval prompt"),
+        setWorkingMessage: () => assert.fail("unexpected working message"),
+        setStatus: () => assert.fail("unexpected status"),
+      },
+    },
+  );
+  assert.match(JSON.stringify(result) ?? "", /"block":true/);
+});
+
+void test("Pi status reports a failed check and the configured failure mode still blocks", async () => {
+  const statuses: Array<string | undefined> = [];
+  let workingMessage: string | undefined;
+  const handler = captureToolCallHandler((pi) =>
+    decisionPolicy(pi, {
+      env: { DECISION_ACTION_POLICY_FAILURE_MODE: "block" },
+      status: true,
+      loadPolicy: async () => ({
+        isDecisionModelTool: () => false,
+        evaluateActionPolicy: async () => {
+          throw new Error("provider unreachable");
+        },
+      }),
+    }),
+  );
+  const result = await handler(
+    { toolName: "edit", input: { path: "src/environments/environment.prod.ts" } },
+    {
+      hasUI: true,
+      ui: {
+        notify: () => undefined,
+        confirm: async () => assert.fail("unexpected approval prompt"),
+        setWorkingMessage: (message) => {
+          workingMessage = message;
+        },
+        setStatus: (_key, text) => statuses.push(text),
+      },
+    },
+  );
+  assert.match(JSON.stringify(result) ?? "", /"block":true/);
+  assert.equal(workingMessage, undefined);
+  assert.match(
+    statuses.at(-1) ?? "",
+    /^Decision policy: ✗ failed \(block\) · edit: src\/environments\/environment\.prod\.ts · \d+\.\d s$/,
+  );
 });

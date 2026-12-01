@@ -78,3 +78,13 @@ Set `DECISION_ACTION_POLICY_FAILURE_MODE` in Pi's environment before starting Pi
 If `DECISION_POLICY_PROFILE` is set and the extension cannot load or apply that profile, enforcement blocks the call even in `native` mode. If no profile is set and the module is missing, the extension applies the failure setting before it can check whether a call is consequential. The decision server's own tool names still skip the check. An invalid mode or scope blocks intercepted calls with a configuration message. Pi controls tool execution if the extension itself cannot load.
 
 The MCP server remains available to Pi for agent-driven routing and decision calls. The interceptor skips the decision server's own tool names to avoid redundant evaluation. Rerun `pnpm run build` after changing the shared policy implementation.
+
+## Show each check
+
+Pi shows nothing while the policy runs, and a check takes a few seconds with a local model. To see each check, load `decision-status.ts` instead of `decision-policy.ts`. Do not load both, because then each call is checked twice.
+
+```bash
+pi --extension ./integrations/pi/decision-status.ts
+```
+
+While the model runs, Pi's working line shows the call, for example `Decision policy: checking bash: npx ng deploy...`. After the check, the footer shows the result and its duration, for example `Decision policy: ? review · bash: npx ng deploy · 2.5 s`. A failed check shows its failure action, for example `✗ failed (block)`. The status repeats the first 60 characters of the command or path that Pi already shows in its transcript. It appears only in enforce mode and only in sessions with a UI. The policy decision does not change.
