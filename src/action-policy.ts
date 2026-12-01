@@ -241,3 +241,22 @@ export function codexPreToolUseOutput(
     },
   };
 }
+
+// Allow returns no decision, because a Claude Code "allow" would skip its own permission prompt.
+export function claudeCodePreToolUseOutput(
+  result: Pick<ActionPolicyResult, "action" | "reasons">,
+): Record<string, JsonValue> {
+  if (result.action === "allow") return {};
+
+  const reason = result.reasons.join("; ") || "Decision policy requires review.";
+  return {
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: result.action === "block" ? "deny" : "ask",
+      permissionDecisionReason:
+        result.action === "block"
+          ? `Decision model policy blocked this action: ${reason}`
+          : `Decision model policy requires review: ${reason}`,
+    },
+  };
+}

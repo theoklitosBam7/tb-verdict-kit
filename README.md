@@ -22,7 +22,7 @@ To add a provider, see [Add another provider](#add-another-provider).
 - `decision_score` places state on an ordered rubric.
 - `decision_batch` runs the same questions across several states.
 - `decision_gate` applies a local advisory `allow | review | block` policy to caller-supplied answers without another model call. Missing or invalid required answers, unknown choice labels, and policies with no effective rules require `review`. A valid `block` takes precedence. Invalid policy rules, such as reversed thresholds or overlapping choice lists, return an MCP input error. Keep native host permissions enabled.
-- `decision_action_policy` evaluates a proposed engineering tool call, skips routine actions in the default `consequential` scope, and combines model answers with a versioned advisory `allow | review | block` policy. It can emit Codex `PreToolUse` hook output directly.
+- `decision_action_policy` evaluates a proposed engineering tool call, skips routine actions in the default `consequential` scope, and combines model answers with a versioned advisory `allow | review | block` policy. It can emit Codex or Claude Code `PreToolUse` hook output directly.
 - `decision_providers` lists providers and reports whether each provider and its approved models are ready. See [Provider readiness](#provider-readiness).
 - `decision_templates` lists installed template versions and their resource URIs.
 - `decision_validate` checks state against a template version locally.
@@ -51,13 +51,13 @@ Policy outputs are advisory, not an authorization boundary. Keep your MCP host's
 
 The MCP server, the [SDK, and the CLI](#sdk-and-cli) run the same decision engine. They read the same environment variables, templates, policy profiles, and routing profiles, and they return the same decision for the same input. Choose by who starts the decision.
 
-| Who starts the decision                         | Use                                                  |
-| ----------------------------------------------- | ---------------------------------------------------- |
-| An AI agent, while it works                     | MCP server                                           |
-| An agent host hook that checks tool calls       | MCP (Codex) or SDK (Pi and other in-process plugins) |
-| Your Node.js service or bot                     | SDK                                                  |
-| A script, CI job, git hook, or another language | CLI                                                  |
-| A person who wants to try a template or model   | CLI                                                  |
+| Who starts the decision                         | Use                                                               |
+| ----------------------------------------------- | ----------------------------------------------------------------- |
+| An AI agent, while it works                     | MCP server                                                        |
+| An agent host hook that checks tool calls       | MCP (Codex, Claude Code) or SDK (Pi and other in-process plugins) |
+| Your Node.js service or bot                     | SDK                                                               |
+| A script, CI job, git hook, or another language | CLI                                                               |
+| A person who wants to try a template or model   | CLI                                                               |
 
 - **MCP server.** An agent host such as Codex, Claude Code, or Pi lists the tools, and the model calls them when it needs a decision, for example to route a task or to check a tool call. It needs no code. The model decides when to call, so use the SDK or the CLI when your code must get a decision at a fixed point.
 - **SDK.** A Node.js program imports `createDecisionEngine` and calls it directly, with no extra process. Use it in a service or bot, such as a ticket router or a PR risk bot, when you want typed results, `DecisionError` codes, cancellation with `signal`, or your own provider registry in tests. The Pi extension uses the SDK because a Pi `tool_call` handler cannot make a nested MCP call.
@@ -111,9 +111,9 @@ The server reads environment variables from its process. It does not load `.env`
 
 The server validates provider configuration at startup. Restart the MCP connection after changing settings. Include the default provider in `DECISION_ALLOWED_PROVIDERS` when you set that list. Set `OLLAMA_ALLOWED_MODELS`, `TYPESAFE_ALLOWED_MODELS`, or `OPENCODE_GO_ALLOWED_MODELS` to a comma-separated list of approved model names. Each list applies to both the provider's default model and per-call overrides. Model names must be nonblank, at most 256 characters, and free of surrounding whitespace and control characters. Omit the model setting to use the built-in default.
 
-Action policy has a 25-second inference budget by default. Set `DECISION_ACTION_POLICY_TIMEOUT_MS` to adjust it. For a host hook, set this budget below the host's timeout. Set `DECISION_ACTION_POLICY_FAILURE_MODE` in the host or MCP server environment to choose `native` (the default), `review`, or `block` for failures the running integration can handle. See the [Codex guide](integrations/codex/README.md) and [Pi guide](integrations/pi/README.md) for host behavior.
+Action policy has a 25-second inference budget by default. Set `DECISION_ACTION_POLICY_TIMEOUT_MS` to adjust it. For a host hook, set this budget below the host's timeout. Set `DECISION_ACTION_POLICY_FAILURE_MODE` in the host or MCP server environment to choose `native` (the default), `review`, or `block` for failures the running integration can handle. See the [Codex guide](integrations/codex/README.md), [Claude Code guide](integrations/claude-code/README.md), [Pi guide](integrations/pi/README.md) and [compatibility matrix](docs/compatibility.md) for host behavior.
 
-The normal `decision_action_policy` result reports `status` as `evaluated`, `skipped`, or `failed`. It includes the applied profile ID and version in `profile` and a stable `reasonCode`. Codex hook results carry the same fields in MCP metadata under `decision-models/policy`. A skipped result with `local_context_required` requires review. In `native` mode, a full-context inference failure defers to host permissions unless the provider returned an invalid response. Invalid responses and reduced-context failures require review. A stricter profile or failure setting can require a block.
+The normal `decision_action_policy` result reports `status` as `evaluated`, `skipped`, or `failed`. It includes the applied profile ID and version in `profile` and a stable `reasonCode`. Codex and Claude Code hook results carry `profile` and `reasonCode` in MCP metadata under `decision-models/policy`. In enforce mode, a hook result for invalid tool input carries no metadata. In observe mode it carries the observation event. A skipped result with `local_context_required` requires review. In `native` mode, a full-context inference failure defers to host permissions unless the provider returned an invalid response. Invalid responses and reduced-context failures require review. A stricter profile or failure setting can require a block.
 
 Set `DECISION_ACTION_POLICY_SCOPE=strict` in the Codex MCP server or Pi process environment to evaluate unknown actions within the host integration’s coverage. Direct MCP callers can pass `scope: "strict"` or `scope: "all"`.
 
@@ -461,7 +461,7 @@ To load a local `.env` file instead of listing settings under `env`, copy `.env.
 
 Node.js supports `--env-file`. The project ignores `.env` in Git. Model request and provider response bodies are limited to 1 MiB, and provider redirects are rejected.
 
-The bundled Codex hook targets the MCP registration named `decision-models`. If you register the server under a different name, update the hook's `server` field to match.
+The bundled Codex and Claude Code hooks target the MCP registration named `decision-models`. If you register the server under a different name, update the hook's `server` field to match.
 
 ### Move from direct `dist` paths to the package
 
@@ -520,13 +520,14 @@ The commands are `serve` (the MCP server on stdio), `decide`, `run`, `validate`,
 
 ## Coding-agent integrations
 
-The repository includes integrations for current Codex CLI and Pi releases:
+The repository includes integrations for current Codex CLI, Claude Code and Pi releases. [docs/compatibility.md](docs/compatibility.md) lists the checked versions and how each host applies a result.
 
 - `integrations/codex/hooks.json` uses a Codex `PreToolUse` `mcp_tool` hook to send supported tool calls to `decision_action_policy`. The hook excludes the decision server itself to prevent recursion.
+- `integrations/claude-code/hooks.json` uses a Claude Code `PreToolUse` `mcp_tool` hook with `output: "claude_code_pre_tool_use"`. A `review` result asks the user to confirm and a `block` result denies the call. The matcher selects only shell and file-edit tools, so the hook cannot evaluate its own call.
 - `integrations/pi/decision-policy.ts` uses Pi's `tool_call` extension event. It blocks model-classified `block` actions and asks for confirmation on `review` when UI is available.
 - `.agents/skills/engineering-decisions/SKILL.md` is a portable Agent Skill discovered by current Pi and Codex project skill loading.
 
-See `integrations/codex/README.md` and `integrations/pi/README.md` for setup.
+See `integrations/codex/README.md`, `integrations/claude-code/README.md` and `integrations/pi/README.md` for setup.
 
 The action policy is deliberately advisory. Keep the host's native permission and sandbox controls enabled.
 

@@ -14,6 +14,10 @@ const CURL_MUTATING_METHOD = /(?:POST|PUT|PATCH|DELETE)\b/i;
 const CONSEQUENTIAL_COMMAND =
   /(?:^|[\s;&|])(?:sudo\b|rm\b|rmdir\b|chmod\b|chown\b|kill\b|pkill\b|ssh\b|scp\b|rsync\b|terraform\s+(?:apply|destroy|import|state|taint)\b|kubectl\s+(?:apply|delete|patch|replace|scale|rollout|exec)\b|docker\s+(?:push|rm|rmi|system\s+prune)\b|(?:npm|pnpm|yarn)\s+publish\b)/i;
 
+// PowerShell cmdlet and alias names are case-insensitive. Web cmdlets count only with a mutating -Method.
+const CONSEQUENTIAL_POWERSHELL =
+  /(?:^|[\s;&|])(?:(?:Remove-Item(?:Property)?|Clear-(?:Item|Content|Disk)|Stop-(?:Process|Service|Computer)|Restart-Computer|Format-Volume|Set-ExecutionPolicy|del|erase)\b|Invoke-(?:WebRequest|RestMethod)\b.*\s-Method\s+(?:POST|PUT|PATCH|DELETE)\b)/i;
+
 const CONSEQUENTIAL_GIT =
   /(?:^|[\s;&|])git\s+(?:(?:(?:-[Cc]\s+|--(?:git-dir|work-tree|namespace|config-env)(?:=|\s+))(?:"[^"]*"|'[^']*'|[^\s;&|"']+)|--(?:no-pager|paginate|no-replace-objects|no-optional-locks|bare|(?:literal|glob|noglob|icase)-pathspecs))\s+)*(?:push\b|reset\s+--hard\b|clean\b|branch\s+-D\b|checkout\s+--(?:\s|$))/i;
 
@@ -121,6 +125,7 @@ function isConsequentialCommand(command: string): boolean {
   return (
     isMutatingCurl(command) ||
     CONSEQUENTIAL_COMMAND.test(command) ||
+    CONSEQUENTIAL_POWERSHELL.test(command) ||
     SQL_MUTATION.test(command) ||
     CONSEQUENTIAL_GIT.test(command)
   );

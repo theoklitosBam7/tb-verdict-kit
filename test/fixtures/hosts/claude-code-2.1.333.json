@@ -1,0 +1,54 @@
+{
+  "host": "claude-code",
+  "version": "2.1.333",
+  "recorded": "2026-12-01",
+  "note": "PreToolUse stdin from a command hook and the arguments an mcp_tool hook with input {tool_name: \"${tool_name}\", tool_input: \"${tool_input}\"} received in the same run. Session IDs and paths are replaced.",
+  "records": [
+    {
+      "hookInput": {
+        "session_id": "00000000-0000-0000-0000-000000000000",
+        "transcript_path": "/home/user/.claude/projects/-project/00000000-0000-0000-0000-000000000000.jsonl",
+        "cwd": "/project",
+        "prompt_id": "00000000-0000-0000-0000-000000000001",
+        "permission_mode": "default",
+        "effort": {
+          "level": "medium"
+        },
+        "hook_event_name": "PreToolUse",
+        "tool_name": "Bash",
+        "tool_input": {
+          "command": "echo s22-probe",
+          "description": "Print the s22-probe marker"
+        },
+        "tool_use_id": "toolu_fixture0"
+      },
+      "mcpToolArguments": {
+        "tool_name": "Bash",
+        "tool_input": "{\"command\":\"echo s22-probe\",\"description\":\"Print the s22-probe marker\"}"
+      }
+    },
+    {
+      "hookInput": {
+        "session_id": "00000000-0000-0000-0000-000000000000",
+        "transcript_path": "/home/user/.claude/projects/-project/00000000-0000-0000-0000-000000000000.jsonl",
+        "cwd": "/project",
+        "prompt_id": "00000000-0000-0000-0000-000000000001",
+        "permission_mode": "default",
+        "effort": {
+          "level": "medium"
+        },
+        "hook_event_name": "PreToolUse",
+        "tool_name": "Write",
+        "tool_input": {
+          "file_path": "/project/notes.txt",
+          "content": "hello"
+        },
+        "tool_use_id": "toolu_fixture1"
+      },
+      "mcpToolArguments": {
+        "tool_name": "Write",
+        "tool_input": "{\"file_path\":\"/project/notes.txt\",\"content\":\"hello\"}"
+      }
+    }
+  ]
+}

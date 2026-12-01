@@ -3,7 +3,7 @@ import type { ActionPolicyResult } from "../action-policy.js";
 import type { ConsensusPolicyResult } from "../routing/consensus.js";
 
 export type PolicyAdapterMode = "disabled" | "observe" | "enforce";
-export type PolicyAdapter = "codex" | "pi";
+export type PolicyAdapter = "codex" | "claude-code" | "pi";
 export type PolicyTargetIdentity = { provider: string; model?: string };
 
 export function readPolicyAdapterMode(value = "enforce"): PolicyAdapterMode {

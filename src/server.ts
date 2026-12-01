@@ -1,6 +1,7 @@
 import { McpServer } from "@modelcontextprotocol/server";
 import type * as z from "zod/v4";
 import {
+  claudeCodePreToolUseOutput,
   codexPreToolUseOutput,
   effectiveFailureMode,
   evaluateActionPolicy,
@@ -65,6 +66,22 @@ const ok = (structuredContent: object, legacyValue: unknown = structuredContent,
   structuredContent,
   content: [{ type: "text" as const, text: JSON.stringify(legacyValue, null, indent) }],
 });
+
+// Claude Code substitutes "${tool_input}" into mcp_tool hook arguments as JSON text.
+// Its tool inputs are objects, so any other value is invalid input.
+function claudeCodeToolInput(value: unknown): unknown {
+  let parsed = value;
+  if (typeof value === "string") {
+    try {
+      parsed = JSON.parse(value);
+    } catch {
+      return undefined;
+    }
+  }
+  return typeof parsed === "object" && parsed !== null && !Array.isArray(parsed)
+    ? parsed
+    : undefined;
+}
 
 // Keep audit fields out of MCP error results and hook bodies.
 const telemetryDetails = new WeakMap<object, TelemetryDetails>();
@@ -322,13 +339,16 @@ export function createServer(
     "decision_action_policy",
     {
       description:
-        "Evaluate a proposed engineering tool call with the decision model, apply the launch-selected advisory policy profile, and return allow, review, or block. Use output=codex_pre_tool_use when called from a Codex PreToolUse MCP hook.",
+        "Evaluate a proposed engineering tool call with the decision model, apply the launch-selected advisory policy profile, and return allow, review, or block. Use output=codex_pre_tool_use when called from a Codex PreToolUse MCP hook, or output=claude_code_pre_tool_use when called from a Claude Code PreToolUse mcp_tool hook.",
       inputSchema: actionPolicyInputSchema,
       outputSchema: actionPolicyOutputSchema,
       annotations: inferenceAnnotations,
     },
     async ({ tool_name, tool_input, scope, output, provider, model }, ctx) => {
-      const hook = output === "codex_pre_tool_use";
+      const hook = output !== "result";
+      const claudeCode = output === "claude_code_pre_tool_use";
+      const adapter = claudeCode ? "claude-code" : "codex";
+      const hookOutput = claudeCode ? claudeCodePreToolUseOutput : codexPreToolUseOutput;
       if (hook && mode === "disabled") return ok({});
       const attempts: RouteAttempt[] = [];
       const audited = <T extends object>(
@@ -339,7 +359,9 @@ export function createServer(
         return response;
       };
 
-      const input = jsonValueSchema.safeParse(tool_input);
+      const input = jsonValueSchema.safeParse(
+        claudeCode ? claudeCodeToolInput(tool_input) : tool_input,
+      );
       if (!input.success) {
         if (!hook) {
           return fail(new DecisionError("invalid_request", "Invalid action policy tool input."));
@@ -355,13 +377,13 @@ export function createServer(
           reasons: ["Invalid action policy tool input"],
         };
         if (mode === "observe") {
-          const event = recordPolicyObservation("codex", {
+          const event = recordPolicyObservation(adapter, {
             ...result,
             profile: profile.definition,
           });
           return audited({ ...ok({}), _meta: { "decision-models/policy": event } }, result);
         }
-        return audited(ok(codexPreToolUseOutput(result)), result);
+        return audited(ok(hookOutput(result)), result);
       }
 
       const request: ActionPolicyRequest = {
@@ -396,13 +418,13 @@ export function createServer(
             reasonCode: result.reasonCode,
           };
           if (hook && mode === "observe") {
-            const event = recordPolicyObservation("codex", result);
+            const event = recordPolicyObservation(adapter, result);
             return audited({ ...ok({}), _meta: { "decision-models/policy": event } }, result);
           }
           if (hook) {
             return audited(
               {
-                ...ok(codexPreToolUseOutput(result)),
+                ...ok(hookOutput(result)),
                 _meta: { "decision-models/policy": policyMeta },
               },
               result,
@@ -411,7 +433,7 @@ export function createServer(
           return audited(ok(result), result);
         }
         if (hook && mode === "observe") {
-          const event = await observeActionPolicy(request, "codex", registry, profile);
+          const event = await observeActionPolicy(request, adapter, registry, profile);
           return audited(
             { ...ok({}), _meta: { "decision-models/policy": event } },
             { ...event, action: event.outcome.slice("would_".length) },
@@ -421,7 +443,7 @@ export function createServer(
         if (hook) {
           return audited(
             {
-              ...ok(codexPreToolUseOutput(result)),
+              ...ok(hookOutput(result)),
               _meta: {
                 "decision-models/policy": {
                   profile: result.profile,

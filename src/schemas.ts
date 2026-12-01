@@ -187,7 +187,7 @@ export const actionPolicyInputSchema = z
     tool_name: z.string().min(1).max(256),
     tool_input: z.unknown(),
     scope: z.enum(["consequential", "strict", "all"]).default("consequential"),
-    output: z.enum(["result", "codex_pre_tool_use"]).default("result"),
+    output: z.enum(["result", "codex_pre_tool_use", "claude_code_pre_tool_use"]).default("result"),
   })
   .refine(withinPayloadLimit, { message: "Action policy payload is too large." });
 

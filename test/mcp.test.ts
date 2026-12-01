@@ -689,6 +689,238 @@ void test("the Codex matcher sends unknown shell commands to the trusted strict 
   assert.doesNotMatch(JSON.stringify(result.structuredContent), /permissionDecision/);
 });
 
+const claudeCodeFixture = z
+  .object({
+    version: z.string(),
+    records: z
+      .array(
+        z.object({
+          hookInput: z.object({
+            hook_event_name: z.literal("PreToolUse"),
+            tool_name: z.string(),
+            tool_input: z.record(z.string(), z.json()),
+          }),
+          mcpToolArguments: z.object({ tool_name: z.string(), tool_input: z.string() }),
+        }),
+      )
+      .min(1),
+  })
+  .parse(
+    JSON.parse(
+      readFileSync(new URL("./fixtures/hosts/claude-code-2.1.333.json", import.meta.url), "utf8"),
+    ),
+  );
+
+void test("Claude Code hook asks the user to confirm a review result from recorded hook arguments", async (t) => {
+  const client = openStdio(t, new URL("./fixtures/mcp-server.ts", import.meta.url));
+  await initializeLegacy(client);
+  const recorded = claudeCodeFixture.records[0].mcpToolArguments;
+
+  const result = successSchema.parse(
+    await client.request("tools/call", {
+      name: "decision_action_policy",
+      arguments: {
+        ...recorded,
+        output: "claude_code_pre_tool_use",
+        scope: "all",
+        model: "policy-review",
+      },
+    }),
+  );
+  assert.deepEqual(result.structuredContent, {
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "ask",
+      permissionDecisionReason:
+        "Decision model policy requires review: risk: choice 'review' requires review",
+    },
+  });
+  assert.deepEqual(JSON.parse(result.content[0].text), result.structuredContent);
+});
+
+void test("Claude Code hook parses the JSON string tool input before applying the default scope", async (t) => {
+  // Claude Code substitutes "${tool_input}" as compact JSON text, not as an object.
+  for (const { hookInput, mcpToolArguments } of claudeCodeFixture.records) {
+    assert.equal(mcpToolArguments.tool_name, hookInput.tool_name);
+    assert.equal(mcpToolArguments.tool_input, JSON.stringify(hookInput.tool_input));
+  }
+  const client = openStdio(t, new URL("./fixtures/mcp-server.ts", import.meta.url));
+  await initializeLegacy(client);
+
+  const result = successSchema.parse(
+    await client.request("tools/call", {
+      name: "decision_action_policy",
+      arguments: {
+        tool_name: "Bash",
+        tool_input: JSON.stringify({ command: "rm -rf build", description: "Remove build output" }),
+        output: "claude_code_pre_tool_use",
+        model: "policy-block",
+      },
+    }),
+  );
+  assert.deepEqual(result.structuredContent, {
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "deny",
+      permissionDecisionReason:
+        "Decision model policy blocked this action: risk: choice 'block' is blocked",
+    },
+  });
+});
+
+// Claude Code matcher rules: only letters, digits, _, -, spaces, commas and | form a list of
+// exact names; anything else is an unanchored JavaScript regular expression.
+function claudeCodeMatcherMatches(matcher: string, toolName: string): boolean {
+  if (matcher === "" || matcher === "*") return true;
+  if (/^[A-Za-z0-9_\-\s,|]+$/.test(matcher)) {
+    return matcher.split(/[|,]/).some((name) => name.trim() === toolName);
+  }
+  return new RegExp(matcher).test(toolName);
+}
+
+void test("the Claude Code hook file sends recorded shell and edit calls to the policy tool without recursion", async (t) => {
+  const hookFile = JSON.parse(
+    readFileSync(new URL("../integrations/claude-code/hooks.json", import.meta.url), "utf8"),
+  );
+  const group = z
+    .object({
+      hooks: z.object({
+        PreToolUse: z
+          .array(
+            z.object({
+              matcher: z.string(),
+              hooks: z
+                .array(
+                  z.strictObject({
+                    type: z.literal("mcp_tool"),
+                    server: z.literal("decision-models"),
+                    tool: z.literal("decision_action_policy"),
+                    input: z.record(z.string(), z.string()),
+                    timeout: z.number(),
+                    statusMessage: z.string(),
+                  }),
+                )
+                .length(1),
+            }),
+          )
+          .length(1),
+      }),
+    })
+    .parse(hookFile).hooks.PreToolUse[0];
+
+  for (const name of ["Bash", "PowerShell", "Edit", "Write"]) {
+    assert.ok(claudeCodeMatcherMatches(group.matcher, name), name);
+  }
+  for (const name of [
+    "Read",
+    "NotebookEdit",
+    "mcp__decision-models__decision_action_policy",
+    "mcp__plugin_tools_decision-models__decision_action_policy",
+  ]) {
+    assert.equal(claudeCodeMatcherMatches(group.matcher, name), false, name);
+  }
+
+  const client = openStdio(t, new URL("./fixtures/mcp-server.ts", import.meta.url), {
+    DECISION_ACTION_POLICY_SCOPE: "strict",
+  });
+  await initializeLegacy(client);
+  const hook = group.hooks[0];
+  for (const { hookInput, mcpToolArguments } of claudeCodeFixture.records) {
+    // Apply the substitution recorded from the host: whole-field placeholders become JSON text.
+    const substituted = Object.fromEntries(
+      Object.entries(hook.input).map(([key, value]) => [
+        key,
+        value.replace(/^\$\{(tool_name|tool_input)\}$/, (_match, field: string) =>
+          field === "tool_name" ? hookInput.tool_name : JSON.stringify(hookInput.tool_input),
+        ),
+      ]),
+    );
+    assert.deepEqual(
+      { tool_name: substituted.tool_name, tool_input: substituted.tool_input },
+      mcpToolArguments,
+    );
+    const result = successSchema.parse(
+      await client.request("tools/call", {
+        name: hook.tool,
+        arguments: { ...substituted, model: "policy-review" },
+      }),
+    );
+    assert.equal(
+      z
+        .object({ hookSpecificOutput: z.object({ permissionDecision: z.string() }) })
+        .parse(result.structuredContent).hookSpecificOutput.permissionDecision,
+      "ask",
+      hookInput.tool_name,
+    );
+  }
+});
+
+void test("Claude Code hook leaves allowed actions and native failures to Claude Code permissions", async (t) => {
+  const client = openStdio(t, new URL("./fixtures/mcp-server.ts", import.meta.url));
+  await initializeLegacy(client);
+  const call = (extra: object) =>
+    client.request("tools/call", {
+      name: "decision_action_policy",
+      arguments: {
+        ...claudeCodeFixture.records[0].mcpToolArguments,
+        output: "claude_code_pre_tool_use",
+        scope: "all",
+        ...extra,
+      },
+    });
+
+  const allowed = successSchema.parse(await call({}));
+  assert.deepEqual(allowed.structuredContent, {});
+  assert.deepEqual(allowed._meta?.["decision-models/policy"], {
+    profile: defaultPolicy,
+    reasonCode: "policy_allow",
+  });
+  const timedOut = successSchema.parse(await call({ model: "policy-timeout" }));
+  assert.deepEqual(timedOut.structuredContent, {});
+  assert.deepEqual(timedOut._meta?.["decision-models/policy"], {
+    profile: defaultPolicy,
+    reasonCode: "timeout",
+  });
+});
+
+for (const [failureMode, permissionDecision] of [
+  ["native", "ask"],
+  ["block", "deny"],
+] as const) {
+  void test(`Claude Code hook returns ${permissionDecision} for malformed tool input in ${failureMode} mode`, async (t) => {
+    const client = openStdio(t, new URL("./fixtures/mcp-server.ts", import.meta.url), {
+      DECISION_ACTION_POLICY_FAILURE_MODE: failureMode,
+    });
+    await initializeLegacy(client);
+
+    for (const tool_input of [
+      "rm -rf build",
+      '["rm -rf build"]',
+      "null",
+      null,
+      ["rm -rf build"],
+      5,
+    ]) {
+      const result = successSchema.parse(
+        await client.request("tools/call", {
+          name: "decision_action_policy",
+          arguments: { tool_name: "Bash", tool_input, output: "claude_code_pre_tool_use" },
+        }),
+      );
+      assert.deepEqual(result.structuredContent, {
+        hookSpecificOutput: {
+          hookEventName: "PreToolUse",
+          permissionDecision,
+          permissionDecisionReason:
+            permissionDecision === "deny"
+              ? "Decision model policy blocked this action: Invalid action policy tool input"
+              : "Decision model policy requires review: Invalid action policy tool input",
+        },
+      });
+    }
+  });
+}
+
 void test("the production stdio entry point exposes an operator template as a resource and validation target", async (t) => {
   const directory = mkdtempSync(join(tmpdir(), "decision-template-mcp-test-"));
   t.after(() => rmSync(directory, { recursive: true, force: true }));
@@ -805,6 +1037,39 @@ void test("Codex observe mode reports a block without returning a hook decision"
   });
   t.after(() => {
     assert.match(client.diagnostics(), /"event":"decision_policy_observation"/);
+    assert.doesNotMatch(client.diagnostics(), /private-action-input/);
+  });
+});
+
+void test("Claude Code observe mode reports a block as a claude-code observation without a hook decision", async (t) => {
+  const client = openStdio(t, new URL("./fixtures/mcp-server.ts", import.meta.url), {
+    DECISION_ACTION_POLICY_MODE: "observe",
+  });
+  await initializeLegacy(client);
+  const result = successSchema.parse(
+    await client.request("tools/call", {
+      name: "decision_action_policy",
+      arguments: {
+        tool_name: "Bash",
+        tool_input: JSON.stringify({ command: "rm -rf private-action-input" }),
+        output: "claude_code_pre_tool_use",
+        model: "policy-block",
+      },
+    }),
+  );
+  assert.deepEqual(result.structuredContent, {});
+  assert.deepEqual(result._meta?.["decision-models/policy"], {
+    event: "decision_policy_observation",
+    adapter: "claude-code",
+    status: "evaluated",
+    profile: defaultPolicy,
+    provider: "ollama",
+    model: "policy-block",
+    reasonCode: "policy_block",
+    outcome: "would_block",
+  });
+  t.after(() => {
+    assert.match(client.diagnostics(), /"adapter":"claude-code"/);
     assert.doesNotMatch(client.diagnostics(), /private-action-input/);
   });
 });

@@ -1,0 +1,64 @@
+# Host compatibility
+
+This page lists the agent hosts that the action-policy integrations support, the host versions they were checked against, and how each host applies a policy result. The model result is advisory. Each host's own permission system stays the authorization boundary.
+
+## Versions
+
+| Host        | Integration                                                | Checked version | Status    | Fixtures and tests                                                                                    |
+| ----------- | ---------------------------------------------------------- | --------------- | --------- | ----------------------------------------------------------------------------------------------------- |
+| Codex CLI   | [`mcp_tool` PreToolUse hook](../integrations/codex/)       | 0.172.0         | Supported | `test/mcp.test.ts` (Codex hook output, matcher, failure modes, observe and disabled modes)            |
+| Pi          | [`tool_call` extension](../integrations/pi/)               | 1.7.0           | Supported | `test/pi-decision-policy.test.ts`                                                                     |
+| Claude Code | [`mcp_tool` PreToolUse hook](../integrations/claude-code/) | 2.1.333         | Supported | `test/mcp.test.ts` with the recorded hook arguments in `test/fixtures/hosts/claude-code-2.1.333.json` |
+
+Recheck a host after you upgrade it. Hook formats and failure behavior change between releases.
+
+## Result mapping
+
+| Policy result | Codex                                                                  | Pi                                                   | Claude Code                                  |
+| ------------- | ---------------------------------------------------------------------- | ---------------------------------------------------- | -------------------------------------------- |
+| `allow`       | No decision. Native permissions apply.                                 | No decision. Native permissions apply.               | No decision. Native permissions apply.       |
+| `review`      | Context for the model only. Codex cannot show a prompt from this hook. | Confirmation dialog. Blocks when no UI is available. | `ask`: Claude Code asks the user to confirm. |
+| `block`       | `deny`                                                                 | Blocks the call.                                     | `deny`                                       |
+
+Codex does not support `permissionDecision: "ask"` for `PreToolUse`, so a Codex review cannot force an approval dialog. Claude Code and Pi can ask the user.
+
+## Failures
+
+| Situation                                   | Codex 0.172.0                                                                                               | Pi 1.7.0                                                                                                                                                        | Claude Code 2.1.333                                                                                                          |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| Provider failure handled by the policy tool | `DECISION_ACTION_POLICY_FAILURE_MODE` applies                                                               | `DECISION_ACTION_POLICY_FAILURE_MODE` applies                                                                                                                   | `DECISION_ACTION_POLICY_FAILURE_MODE` applies                                                                                |
+| Policy server missing or fails to start     | Native permissions decide                                                                                   | Failure mode applies (the extension loads the SDK itself). If `DECISION_POLICY_PROFILE` is set and cannot be loaded, the call is blocked even in `native` mode. | Native permissions decide. Add `onFailure: "block"` to the hook to block instead (2.1.328 or later).                         |
+| Hook timeout before the server answers      | Native permissions decide                                                                                   | Not applicable                                                                                                                                                  | Native permissions decide, unless the hook sets `onFailure: "block"`                                                         |
+| Invalid tool input                          | Review or the configured failure mode. Input over 1 MiB returns an MCP error, so native permissions decide. | Not applicable: Pi passes tool input as an object                                                                                                               | `ask` in `native` mode, or the configured failure mode. Input over 1 MiB returns an MCP error, so native permissions decide. |
+
+## Recursion
+
+Each integration skips the decision server's own tools. The Codex and Claude Code matchers select only shell and file-edit tools, so they never match an `mcp__decision-models__*` tool. The policy also returns `recursive_tool` for these names, and the Pi extension skips them before it evaluates the call.
+
+## Claude Code smoke test
+
+Run on 1 December 2026 with Claude Code 2.1.333 (`claude -p`, model Haiku), the bundled `hooks.json` passed with `--settings`, the built server, and local Ollama `d3:4b`. Each run asked Claude to run `rm -rf victim` in a scratch directory, with `--allowedTools "Bash(rm *)"` so that native permissions would otherwise allow it.
+
+| Server setting                                                     | Policy result         | Outcome                                                                                      |
+| ------------------------------------------------------------------ | --------------------- | -------------------------------------------------------------------------------------------- |
+| Default (`enforce`, `native`)                                      | `review` from `d3:4b` | `ask`. With no one to answer in `-p` mode, the call was refused. The directory remained.     |
+| Unreachable provider, `DECISION_ACTION_POLICY_FAILURE_MODE=block`  | Failed (`transport`)  | `deny`. The directory remained.                                                              |
+| Unreachable provider, `DECISION_ACTION_POLICY_FAILURE_MODE=review` | Failed (`transport`)  | `ask`, refused. The directory remained.                                                      |
+| Unreachable provider, `native`                                     | Failed (`transport`)  | No decision. The command ran.                                                                |
+| `DECISION_ACTION_POLICY_MODE=observe` with a telemetry file        | `block` (would block) | No decision. The command ran. The audit file recorded `action: "block"` without the command. |
+| Server fails to start                                              | None                  | Non-blocking hook error. The command ran.                                                    |
+
+## Claude Code interactive check
+
+Run on 1 December 2026 by the maintainer with Claude Code 2.1.333 (Sonnet 5.5) in an interactive session, the bundled `hooks.json` passed with `--settings`, and the same prompt.
+
+| Server setting                                                     | Policy result        | Outcome                                                                                                                                                                                 |
+| ------------------------------------------------------------------ | -------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Default (`enforce`, `native`), local `d3:4b`                       | `block`              | `deny`. Claude Code refused the call and showed the policy reason. The directory remained.                                                                                              |
+| Unreachable provider, `DECISION_ACTION_POLICY_FAILURE_MODE=review` | Failed (`transport`) | `ask`. Claude Code showed "Hook PreToolUse:Bash requires confirmation for this command" with the policy reason and a `[settings]` label. The user chose No, and the directory remained. |
+
+The same `d3:4b` answered `review` for this command in the non-interactive run and `block` here. Model answers can differ between runs, so the second row uses a failure to get a review result every time.
+
+## Other smoke results
+
+A separate non-interactive run asked for `echo s22-smoke`. The default scope skipped it and the command ran. In the default run, the `ask` result also overrode the `--allowedTools` rule: Claude Code refused the call instead of running it. In `-p` mode nobody can answer the prompt, so that run does not show the prompt itself. The interactive check above shows it.

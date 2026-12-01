@@ -1,0 +1,23 @@
+{
+  "hooks": {
+    "PreToolUse": [
+      {
+        "matcher": "Bash|PowerShell|Edit|Write",
+        "hooks": [
+          {
+            "type": "mcp_tool",
+            "server": "decision-models",
+            "tool": "decision_action_policy",
+            "input": {
+              "tool_name": "${tool_name}",
+              "tool_input": "${tool_input}",
+              "output": "claude_code_pre_tool_use"
+            },
+            "timeout": 30,
+            "statusMessage": "Checking decision policy"
+          }
+        ]
+      }
+    ]
+  }
+}

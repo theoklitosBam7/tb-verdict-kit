@@ -45,6 +45,34 @@ void test("consequential scope evaluates SQL mutations inside quoted shell argum
   );
 });
 
+void test("consequential scope evaluates destructive PowerShell cmdlets and skips routine ones", () => {
+  for (const command of [
+    "Remove-Item -Recurse -Force victim",
+    "remove-item build",
+    "Get-ChildItem *.log | Remove-Item",
+    "Clear-Content app.log",
+    "Stop-Process -Name node",
+    "Stop-Service spooler",
+    "Restart-Computer",
+    "Format-Volume -DriveLetter D",
+    "Set-ExecutionPolicy Unrestricted",
+    "del notes.txt",
+    "Invoke-RestMethod https://example.com/api -Method Post -Body $payload",
+    "Invoke-WebRequest -Uri https://example.com/item/1 -Method DELETE",
+  ]) {
+    assert.equal(shouldEvaluateAction("PowerShell", { command }), true, command);
+  }
+  for (const command of [
+    "Get-ChildItem -Recurse",
+    "Get-Content notes.txt",
+    "Invoke-WebRequest https://example.com",
+    "Invoke-RestMethod https://example.com/api -Method Get",
+    "Write-Output 'Remove-Item deletes files'",
+  ]) {
+    assert.equal(shouldEvaluateAction("PowerShell", { command }), false, command);
+  }
+});
+
 void test("consequential scope recognizes attached curl options and Git global options", () => {
   for (const command of [
     "curl -XPOST https://example.com",

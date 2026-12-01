@@ -89,6 +89,14 @@ const codexHookResultSchema = z.strictObject({
   ]),
 });
 
+const claudeCodeHookResultSchema = z.strictObject({
+  hookSpecificOutput: z.strictObject({
+    hookEventName: z.literal("PreToolUse"),
+    permissionDecision: z.enum(["ask", "deny"]),
+    permissionDecisionReason: z.string(),
+  }),
+});
+
 // Returned when DECISION_ACTION_POLICY_CONSENSUS routes the call through a consensus profile.
 const consensusPolicyResultSchema = gateOutputSchema.extend({
   status: z.enum(["evaluated", "skipped"]),
@@ -119,6 +127,7 @@ export const actionPolicyOutputSchema = z
     actionPolicyResultSchema,
     consensusPolicyResultSchema,
     codexHookResultSchema,
+    claudeCodeHookResultSchema,
     z.strictObject({}),
   ])
   .meta({ type: "object" });
