@@ -91,8 +91,4 @@ Keep the Claude Code permission rules enabled for consequential actions. The dec
 
 ## Optional workflow skill
 
-The repository also includes `.agents/skills/engineering-decisions/SKILL.md`, a portable Agent Skill for applying the decision tools during engineering work. Claude Code loads project skills from `.claude/skills`, where this repository links only `tdd`. To use the engineering skill in Claude Code, link it there:
-
-```bash
-ln -s ../../.agents/skills/engineering-decisions .claude/skills/engineering-decisions
-```
+The repository also includes `.agents/skills/engineering-decisions/SKILL.md`, a portable Agent Skill that tells the agent when to ask the decision templates for task routing, verification depth and review risk. Claude Code loads it in this repository through the `.claude/skills/engineering-decisions` link. To use it in another project, copy or link the skill directory into that project's `.claude/skills` or into `~/.claude/skills`.

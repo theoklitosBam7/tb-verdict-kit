@@ -64,4 +64,4 @@ The setting applies only if the MCP tool can return a result. Arguments larger t
 
 ## Optional workflow skill
 
-The repository also includes `.agents/skills/engineering-decisions/SKILL.md`. Both Codex and Pi can use this portable Agent Skill to apply the decision tools during normal engineering work.
+The repository also includes `.agents/skills/engineering-decisions/SKILL.md`. Codex, Pi and Claude Code can use this portable Agent Skill. It tells the agent when to ask the decision templates for task routing, verification depth and review risk.

@@ -525,7 +525,7 @@ The repository includes integrations for current Codex CLI, Claude Code and Pi r
 - `integrations/codex/hooks.json` uses a Codex `PreToolUse` `mcp_tool` hook to send supported tool calls to `decision_action_policy`. The hook excludes the decision server itself to prevent recursion.
 - `integrations/claude-code/hooks.json` uses a Claude Code `PreToolUse` `mcp_tool` hook with `output: "claude_code_pre_tool_use"`. A `review` result asks the user to confirm and a `block` result denies the call. The matcher selects only shell and file-edit tools, so the hook cannot evaluate its own call.
 - `integrations/pi/decision-policy.ts` uses Pi's `tool_call` extension event. It blocks model-classified `block` actions and asks for confirmation on `review` when UI is available.
-- `.agents/skills/engineering-decisions/SKILL.md` is a portable Agent Skill discovered by current Pi and Codex project skill loading.
+- `.agents/skills/engineering-decisions/SKILL.md` is a portable Agent Skill that tells the agent when to use the decision templates. Pi and Codex discover it in `.agents/skills`, and Claude Code through the `.claude/skills` link.
 
 See `integrations/codex/README.md`, `integrations/claude-code/README.md` and `integrations/pi/README.md` for setup.
 
