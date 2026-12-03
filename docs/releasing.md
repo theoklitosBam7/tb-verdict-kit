@@ -20,20 +20,20 @@ A staged version is not public. It becomes public only after a maintainer approv
    git push origin main
    ```
 
-2. Draft the release notes from the commits that change the package:
+2. Draft the release notes. `release:notes` runs [git-cliff](https://git-cliff.org) with [`cliff.toml`](../cliff.toml). It lists the commits since the latest `v*` tag that are breaking changes, features, fixes, or performance changes and that change a shipped path (`src`, `policies`, `templates`, `config/routing`, `integrations`, or `package.json`):
 
    ```bash
-   git log --no-merges --format='- %s' v0.1.0..HEAD -- src policies templates config/routing package.json
+   pnpm --silent release:notes > .git/RELEASE_NOTES.md
    ```
 
-   Edit the list for users: keep features, fixes, and breaking changes, and say what a user must change.
-
-3. Create an annotated tag. Git opens an editor; the first line is the subject, and the rest is the release notes:
+3. Create an annotated tag from the draft. Git opens the draft in an editor. Add a first line that summarizes the release, because the first line is the tag subject. Then rewrite the entries for users, and say what a user must change for each breaking change:
 
    ```bash
-   git tag -a v0.2.0
+   git tag -a v0.2.0 -e -F .git/RELEASE_NOTES.md
    git push origin v0.2.0
    ```
+
+   Git removes lines that start with `#` from a tag message, so do not use Markdown headings. The draft uses bold group labels instead.
 
 4. Wait for the release workflow to finish, then approve the staged version with 2FA:
 
