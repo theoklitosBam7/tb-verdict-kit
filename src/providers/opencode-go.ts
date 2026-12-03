@@ -1,6 +1,7 @@
 import * as z from "zod/v4";
 import type { HostedConfig } from "../config.js";
 import { getJson } from "../http.js";
+import { packageVersion } from "../package-info.js";
 import {
   discovered,
   discoveryFailure,
@@ -22,7 +23,9 @@ export function createOpenCodeGoProvider(config: HostedConfig) {
     description: "OpenCode Go System One API for hosted decision models such as Jev",
     url: "https://opencode.ai/inference/go/systemone/v1/systemone",
     // OpenCode Go asks clients to identify themselves instead of sending a library name.
-    headers: { "User-Agent": "tb-verdict-kit/0.1.0" },
+    headers: {
+      "User-Agent": `verdict-kit/${packageVersion} (+https://github.com/theoklitosBam7/tb-verdict-kit)`,
+    },
     async discover({ defaultModel }, names) {
       let raw: unknown;
       try {

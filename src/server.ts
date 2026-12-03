@@ -26,6 +26,7 @@ import {
   type ConsensusRegistry,
 } from "./routing/consensus.js";
 import { batchDecide, failedRouteAttempts, gate } from "./decision.js";
+import { packageVersion } from "./package-info.js";
 import { readPolicyAdapterMode, recordPolicyObservation } from "./policy/events.js";
 import { loadPolicyProfile } from "./policy/registry.js";
 import { actionPolicyOutputSchema } from "./policy/schema.js";
@@ -163,7 +164,7 @@ export function createServer(
     if (routing && attempts.length > 0) meta["decision-models/routing"] = { attempts };
     return { result, meta: Object.keys(meta).length > 0 ? { _meta: meta } : {} };
   };
-  const server = new McpServer({ name: "decision-models", version: "0.1.0" });
+  const server = new McpServer({ name: "decision-models", version: packageVersion });
   if (telemetry.enabled) {
     // Inference tools record one event per call. Local tools such as templates and gate
     // make no model call and record nothing.

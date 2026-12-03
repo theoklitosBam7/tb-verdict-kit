@@ -4,7 +4,7 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -44,7 +44,7 @@ function run(command, args, cwd) {
   });
 }
 
-async function checkMcpServer(command, args, cwd) {
+async function checkMcpServer(command, args, cwd, version) {
   const child = spawn(command, args, { cwd, env: cleanEnv, stdio: ["pipe", "pipe", "pipe"] });
   const watchdog = setTimeout(() => child.kill("SIGKILL"), 15_000);
   const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
@@ -61,6 +61,7 @@ async function checkMcpServer(command, args, cwd) {
   });
   const initialized = JSON.parse((await lines.next()).value);
   assert.equal(initialized.result.serverInfo.name, "decision-models");
+  assert.equal(initialized.result.serverInfo.version, version);
   send({ method: "notifications/initialized" });
   send({ id: 2, method: "tools/list", params: {} });
   const listed = JSON.parse((await lines.next()).value);
@@ -165,11 +166,16 @@ export async function route(task: string): Promise<DecisionResponse> {
   assert.equal(invalid.status, 5, invalid.stderr);
 
   step("starting the MCP server");
-  await checkMcpServer(verdict, ["serve"], project);
+  // The server must report the version of the installed package, not a copied constant.
+  const { version } = JSON.parse(
+    readFileSync(join(project, "node_modules", name, "package.json"), "utf8"),
+  );
+  await checkMcpServer(verdict, ["serve"], project, version);
   await checkMcpServer(
     process.execPath,
     [join(project, "node_modules", name, "dist/index.js")],
     project,
+    version,
   );
 
   step("passed");

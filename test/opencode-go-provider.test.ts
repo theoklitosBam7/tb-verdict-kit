@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import test from "node:test";
 
 import { evaluateActionPolicy } from "../src/action-policy.js";
@@ -10,6 +11,9 @@ import type { DecisionRequest } from "../src/types.js";
 const SYSTEM_ONE_URL = "https://opencode.ai/inference/go/systemone/v1/systemone";
 const MODELS_URL = "https://opencode.ai/inference/go/v1/models";
 const key = "go-test-key-4f1c";
+const { version } = JSON.parse(
+  readFileSync(new URL("../package.json", import.meta.url), "utf8"),
+) as { version: string };
 
 const request: DecisionRequest = {
   state: "I was charged twice.",
@@ -35,7 +39,10 @@ void test("OpenCode Go sends the System One request with the default Jev model",
     assert.equal(outbound.url, SYSTEM_ONE_URL);
     assert.equal(outbound.method, "POST");
     assert.equal(outbound.headers.get("authorization"), `Bearer ${key}`);
-    assert.equal(outbound.headers.get("user-agent"), "tb-verdict-kit/0.1.0");
+    assert.equal(
+      outbound.headers.get("user-agent"),
+      `verdict-kit/${version} (+https://github.com/theoklitosBam7/tb-verdict-kit)`,
+    );
     assert.equal(outbound.redirect, "error");
     assert.deepEqual(await outbound.json(), { ...request, model: "jev-1.14" });
     return Response.json(answer);
