@@ -1,6 +1,8 @@
 // Packs the package, installs the tarball in a clean temporary project, and checks the
 // tarball contents, the SDK, its type declarations, the CLI and the MCP server.
 // Run with `pnpm run package:check`. It needs the npm registry for the dependencies.
+// Pass the path of an existing tarball to check it instead of packing a new one:
+// `node scripts/check-package.mjs <tarball>`. The release workflow checks the tarball it publishes.
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
@@ -11,8 +13,9 @@ import { createInterface } from "node:readline";
 import { fileURLToPath } from "node:url";
 
 const root = resolve(fileURLToPath(new URL("..", import.meta.url)));
-const work = mkdtempSync(join(tmpdir(), "tb-verdict-kit-package-"));
-const name = "tb-verdict-kit";
+const work = mkdtempSync(join(tmpdir(), "verdict-kit-package-"));
+const name = "@theoklitosbam7/verdict-kit";
+const givenTarball = process.argv[2] ? resolve(process.argv[2]) : undefined;
 // The CLI shebang needs PATH to find node. No other setting comes from this process.
 const cleanEnv = { PATH: process.env.PATH };
 
@@ -74,11 +77,16 @@ async function checkMcpServer(command, args, cwd, version) {
 }
 
 try {
-  step("packing");
-  run("pnpm", ["pack", "--pack-destination", work], root);
-  const tarball = readdirSync(work).find((file) => file.endsWith(".tgz"));
-  assert.ok(tarball, "pnpm pack wrote no tarball");
-  const tarballPath = join(work, tarball);
+  let tarballPath = givenTarball;
+  if (tarballPath) {
+    step(`using ${tarballPath}`);
+  } else {
+    step("packing");
+    run("pnpm", ["pack", "--pack-destination", work], root);
+    const tarball = readdirSync(work).find((file) => file.endsWith(".tgz"));
+    assert.ok(tarball, "pnpm pack wrote no tarball");
+    tarballPath = join(work, tarball);
+  }
 
   step("checking tarball contents");
   const files = run("tar", ["-tzf", tarballPath], work)

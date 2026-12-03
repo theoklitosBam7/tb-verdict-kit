@@ -1,6 +1,6 @@
 # Verdict Kit
 
-An MCP server, SDK, and CLI for classifier and decision models. The package is `tb-verdict-kit`, and the CLI command is `verdict`. MCP hosts see the server as `decision-models`.
+An MCP server, SDK, and CLI for classifier and decision models. The npm package is [`@theoklitosbam7/verdict-kit`](https://www.npmjs.com/package/@theoklitosbam7/verdict-kit), and the CLI command is `verdict`. MCP hosts see the server as `decision-models`.
 
 All three interfaces share one provider-neutral decision engine. See [Choose MCP, SDK, or CLI](#choose-mcp-sdk-or-cli).
 
@@ -75,23 +75,33 @@ For example, a team runs Codex with the MCP server for action-policy checks and 
 
 ## Install
 
-The package `tb-verdict-kit` is not on the npm registry. Install it from a local tarball, or build it from source.
+### From npm
+
+Install the package in your project to use the SDK, or globally to get the `verdict` command:
+
+```bash
+npm install @theoklitosbam7/verdict-kit
+# or
+npm install --global @theoklitosbam7/verdict-kit
+```
+
+Versions published by the release workflow have an npm provenance statement that links them to the workflow run.
 
 ### From a package tarball
 
-In a clone of this repository, create the tarball. `pnpm pack` builds the package first.
+To test unreleased changes, create a tarball in a clone of this repository. `pnpm pack` builds the package first.
 
 ```bash
 pnpm install --frozen-lockfile
 pnpm pack
 ```
 
-This writes `tb-verdict-kit-0.1.0.tgz`. Install it in your project to use the SDK, or globally to get the `verdict` command:
+This writes `theoklitosbam7-verdict-kit-<version>.tgz`. Install it the same way as the npm package:
 
 ```bash
-npm install /absolute/path/to/tb-verdict-kit-0.1.0.tgz
+npm install /absolute/path/to/theoklitosbam7-verdict-kit-<version>.tgz
 # or
-npm install --global /absolute/path/to/tb-verdict-kit-0.1.0.tgz
+npm install --global /absolute/path/to/theoklitosbam7-verdict-kit-<version>.tgz
 ```
 
 The package contains the compiled code, the type declarations, and the bundled templates, policy profiles, and routing profiles. `pnpm run package:check` packs the package, installs it in a clean temporary project, and checks the SDK, the CLI, and the MCP server.
@@ -425,6 +435,23 @@ With the package installed globally, start the server with `verdict serve`:
 }
 ```
 
+To run the server without a global install, use `npx`. The first start downloads the package:
+
+```json
+{
+  "mcpServers": {
+    "decision-models": {
+      "command": "npx",
+      "args": ["-y", "@theoklitosbam7/verdict-kit", "serve"],
+      "env": {
+        "DECISION_PROVIDER": "ollama",
+        "OLLAMA_DECISION_MODEL": "d3:4b"
+      }
+    }
+  }
+}
+```
+
 From a source build, point your host at `dist/index.js` and provide environment variables:
 
 ```json
@@ -465,14 +492,14 @@ The bundled Codex and Claude Code hooks target the MCP registration named `decis
 
 ### Move from direct `dist` paths to the package
 
-| Before (source build)                       | With the installed package                                                     |
-| ------------------------------------------- | ------------------------------------------------------------------------------ |
-| `node /path/to/dist/index.js`               | `verdict serve`, or `node <project>/node_modules/tb-verdict-kit/dist/index.js` |
-| `node /path/to/dist/cli.js <command>`       | `verdict <command>`                                                            |
-| `import ... from "/path/to/dist/public.js"` | `import ... from "tb-verdict-kit"`                                             |
-| Pi `DECISION_ACTION_POLICY_MODULE`          | `<project>/node_modules/tb-verdict-kit/dist/public.js` (absolute path)         |
+| Before (source build)                       | With the installed package                                                                  |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------- |
+| `node /path/to/dist/index.js`               | `verdict serve`, or `node <project>/node_modules/@theoklitosbam7/verdict-kit/dist/index.js` |
+| `node /path/to/dist/cli.js <command>`       | `verdict <command>`                                                                         |
+| `import ... from "/path/to/dist/public.js"` | `import ... from "@theoklitosbam7/verdict-kit"`                                             |
+| Pi `DECISION_ACTION_POLICY_MODULE`          | `<project>/node_modules/@theoklitosbam7/verdict-kit/dist/public.js` (absolute path)         |
 
-The package exports only its root entry point, so `import "tb-verdict-kit/dist/..."` fails. Import from `tb-verdict-kit`.
+The package exports only its root entry point, so `import "@theoklitosbam7/verdict-kit/dist/..."` fails. Import from `@theoklitosbam7/verdict-kit`.
 
 ## SDK and CLI
 
@@ -480,10 +507,10 @@ The same decision engine runs without an MCP host.
 
 ### SDK
 
-Import `tb-verdict-kit` (or `dist/public.js` from a source build). Importing it starts no server and writes nothing. The package includes type declarations.
+Import `@theoklitosbam7/verdict-kit` (or `dist/public.js` from a source build). Importing it starts no server and writes nothing. The package includes type declarations.
 
 ```ts
-import { createDecisionEngine } from "tb-verdict-kit";
+import { createDecisionEngine } from "@theoklitosbam7/verdict-kit";
 
 const engine = createDecisionEngine({ env: process.env });
 const { result } = await engine.run({
@@ -595,3 +622,5 @@ pnpm run build
 pnpm test
 pnpm run inspect
 ```
+
+To publish a new version, see [Releasing](docs/releasing.md).
