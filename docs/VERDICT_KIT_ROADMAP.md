@@ -1,6 +1,6 @@
 # Verdict Kit — Implementation roadmap
 
-> **Status:** Proposed; not approved for implementation.\
+> **Status:** Proposed. Only tasks marked Ready or later are approved for implementation.\
 > **Baseline:** `main` at commit `5f6dd59`, reviewed 2026-12-07; `package.json` version `0.1.0`.\
 > **Repository:** <https://github.com/theoklitosBam7/tb-verdict-kit>\
 > **Audience:** Maintainers and coding agents (Codex, Claude Code, Pi, or equivalent).\
@@ -292,7 +292,7 @@ flowchart TD
 
 ### VK-001 — Shared engine and SDK parity
 
-- [ ] **Status:** Proposed. **Commit:** `refactor(engine): share decision operations across interfaces`
+- [x] **Status:** Done. **Commit:** `refactor(engine): share decision operations across interfaces`
 
 **Goal:** Keep one implementation of each decision operation across MCP, SDK and CLI. Currently the SDK methods cover only part of the MCP surface, and `src/server.ts` owns some helpers. This task prevents duplicating their behavior in future adapters.
 

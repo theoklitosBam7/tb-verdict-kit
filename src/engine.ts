@@ -1,28 +1,45 @@
 import type * as z from "zod/v4";
-import { evaluateActionPolicy, type ActionPolicyRequest } from "./action-policy.js";
+import type { ActionPolicyRequest } from "./action-policy.js";
 import { createDecisionCache } from "./cache.js";
 import { readTelemetryConfig } from "./config.js";
 import { DecisionError } from "./errors.js";
 import { readPolicyAdapterMode } from "./policy/events.js";
 import { loadPolicyProfile } from "./policy/registry.js";
 import { createProviderRegistry, type ProviderRegistry } from "./providers/index.js";
-import { loadCascadeRegistry } from "./routing/cascade.js";
 import {
-  evaluateConsensusActionPolicy,
+  consensusInputSchema,
   loadActionPolicyConsensus,
   loadConsensusRegistry,
 } from "./routing/consensus.js";
-import { actionPolicyInputSchema, decideInputSchema, jsonValueSchema } from "./schemas.js";
 import {
-  createServer,
+  booleanRequest,
+  classifyRequest,
   expandTemplateRun,
   listProviderStatus,
+  runActionPolicy,
+  runBatch,
+  runCascadeProfile,
+  runConsensusProfile,
+  runGate,
+  scoreRequest,
   validateTemplateState,
-} from "./server.js";
+} from "./operations.js";
+import {
+  actionPolicyInputSchema,
+  batchInputSchema,
+  booleanInputSchema,
+  classifyInputSchema,
+  decideInputSchema,
+  gateInputSchema,
+  jsonValueSchema,
+  scoreInputSchema,
+} from "./schemas.js";
+import { cascadeInputSchema, loadCascadeRegistry } from "./routing/cascade.js";
+import { createServer } from "./server.js";
 import { createTelemetrySink, type TelemetrySink } from "./telemetry/sink.js";
 import { loadTemplateRegistry, type TemplateRegistry } from "./templates/registry.js";
 import { templateRunInputSchema, templateValidateInputSchema } from "./templates/schema.js";
-import type { JsonValue } from "./types.js";
+import type { DecisionRequest, JsonValue } from "./types.js";
 
 export type DecisionEngineOptions = {
   // Settings source. Defaults to process.env; nothing else is read from the process.
@@ -62,25 +79,51 @@ export function createDecisionEngine(options: DecisionEngineOptions = {}) {
   );
   const telemetry = options.telemetry ?? createTelemetrySink(readTelemetryConfig(env));
   const cache = createDecisionCache(registry.cache);
+  const profiles = { cascades, consensuses, templates, registry };
+  const decideCached = async (request: DecisionRequest, call: CallOptions, scope?: string) => {
+    const { result } = await cache.decide({ ...request, context: call }, registry, scope);
+    return result;
+  };
 
   return {
     async decide(input: z.input<typeof decideInputSchema>, call: CallOptions = {}) {
       const { state, questions, provider, model } = parse(decideInputSchema, input);
-      const { result } = await cache.decide(
-        { state: state as JsonValue, questions, provider, model, context: call },
-        registry,
-      );
-      return result;
+      return decideCached({ state: state as JsonValue, questions, provider, model }, call);
+    },
+
+    async classify(input: z.input<typeof classifyInputSchema>, call: CallOptions = {}) {
+      return decideCached(classifyRequest(parse(classifyInputSchema, input)), call);
+    },
+
+    async boolean(input: z.input<typeof booleanInputSchema>, call: CallOptions = {}) {
+      return decideCached(booleanRequest(parse(booleanInputSchema, input)), call);
+    },
+
+    async score(input: z.input<typeof scoreInputSchema>, call: CallOptions = {}) {
+      return decideCached(scoreRequest(parse(scoreInputSchema, input)), call);
+    },
+
+    async batch(input: z.input<typeof batchInputSchema>, call: CallOptions = {}) {
+      return runBatch(registry, parse(batchInputSchema, input), call);
+    },
+
+    gate(input: z.input<typeof gateInputSchema>) {
+      return runGate(parse(gateInputSchema, input));
+    },
+
+    async cascade(input: z.input<typeof cascadeInputSchema>, call: CallOptions = {}) {
+      return runCascadeProfile(profiles, parse(cascadeInputSchema, input), call);
+    },
+
+    async consensus(input: z.input<typeof consensusInputSchema>, call: CallOptions = {}) {
+      return runConsensusProfile(profiles, parse(consensusInputSchema, input), call);
     },
 
     async run(input: z.input<typeof templateRunInputSchema>, call: CallOptions = {}) {
       const request = parse(templateRunInputSchema, input);
       const { template } = request;
-      const { result } = await cache.decide(
-        { ...(await expandTemplateRun(templates, request)), context: call },
-        registry,
-        `${template.id}@${template.version}`,
-      );
+      const expanded = await expandTemplateRun(templates, request);
+      const result = await decideCached(expanded, call, `${template.id}@${template.version}`);
       return { template, result };
     },
 
@@ -110,10 +153,7 @@ export function createDecisionEngine(options: DecisionEngineOptions = {}) {
         model,
         context: call,
       };
-      if (actionConsensus && provider === undefined && model === undefined) {
-        return evaluateConsensusActionPolicy(request, registry, profile, actionConsensus);
-      }
-      return evaluateActionPolicy(request, registry, profile);
+      return runActionPolicy({ registry, profile, actionConsensus }, request);
     },
 
     // Each call returns a new MCP server, with its own cache, for one client connection.

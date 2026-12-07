@@ -519,7 +519,27 @@ const { result } = await engine.run({
 });
 ```
 
-`createDecisionEngine` reads its settings from `env` (default `process.env`) and fails with a `configuration` error when a setting is invalid. You can also pass a `registry`, `templates`, or `telemetry` sink. The engine has `decide`, `run`, `validate`, `templates`, `providers`, `actionPolicy`, and `createMcpServer`. Each method accepts the input of the matching MCP tool and returns the same object as the tool's `structuredContent`. Methods that call a model take an optional `{ signal }` for cancellation. Errors are `DecisionError` objects with a stable `code`.
+`createDecisionEngine` reads its settings from `env` (default `process.env`) and fails with a `configuration` error when a setting is invalid. You can also pass a `registry`, `templates`, or `telemetry` sink.
+
+Each engine method accepts the input of the matching MCP tool and returns the same object as the tool's `structuredContent`. Methods that call a model are async and take an optional second argument `{ signal }`. An aborted signal rejects the call with the `cancelled` code, with two exceptions. A `batch` with `failure_mode: "partial"` resolves, and each state that did not finish has an error result with the `cancelled` code. `actionPolicy` with a single model returns a `failed` policy result whose action follows the policy failure mode, as the MCP tool does. When `DECISION_ACTION_POLICY_CONSENSUS` selects a consensus and the call names no provider or model, `actionPolicy` rejects with `cancelled`. Invalid input rejects with `invalid_request` before any model call. Errors are `DecisionError` objects with a stable `code`.
+
+| Method                            | MCP tool                 | Returns                                                             |
+| --------------------------------- | ------------------------ | ------------------------------------------------------------------- |
+| `decide(input, { signal })`       | `decision_decide`        | `DecisionResponse`                                                  |
+| `classify(input, { signal })`     | `decision_classify`      | `DecisionResponse` with a `classification` answer                   |
+| `boolean(input, { signal })`      | `decision_boolean`       | `DecisionResponse` with a `judgement` answer                        |
+| `score(input, { signal })`        | `decision_score`         | `DecisionResponse` with a `score` answer                            |
+| `batch(input, { signal })`        | `decision_batch`         | `{ results }`, in input order. The MCP JSON text is the bare array. |
+| `gate(input)`                     | `decision_gate`          | `{ action, reasons }`. Synchronous, because it calls no model.      |
+| `run(input, { signal })`          | `decision_run`           | `{ template, result }`                                              |
+| `validate(input)`                 | `decision_validate`      | `{ template, valid, message? }`                                     |
+| `templates()`                     | `decision_templates`     | `{ templates }`                                                     |
+| `providers({ signal })`           | `decision_providers`     | `{ default, providers }`                                            |
+| `actionPolicy(input, { signal })` | `decision_action_policy` | The policy result. Hook output formats are MCP only.                |
+| `cascade(input, { signal })`      | `decision_cascade`       | `{ cascade, template, status, result?, stages }`                    |
+| `consensus(input, { signal })`    | `decision_consensus`     | `{ consensus, template, status, result?, members }`                 |
+
+`createMcpServer()` returns a new MCP server, with its own cache, for one client connection. The engine keeps one cache for its own method calls.
 
 ### CLI
 
@@ -587,6 +607,7 @@ flowchart TD
 ```
 
 - `src/server.ts` defines the MCP tools and validates their input with the schemas in `src/schemas.ts`. `src/engine.ts` loads the startup settings once and serves the SDK, the CLI, and the MCP entry point `src/index.ts`.
+- `src/operations.ts` implements each decision operation once. The MCP tools and the SDK methods both call it, and keep only their own input and output mapping.
 - `src/decision.ts` is the decision core. It applies the optional cache, the retry and fallback plan from `src/routing/router.ts`, and the per-provider queues. The cache serves only the single-decision tools and `decision_run`.
 - `src/routing/cascade.ts` and `src/routing/consensus.ts` run the trusted profiles in `config/routing`. Live action policy uses consensus only when `DECISION_ACTION_POLICY_CONSENSUS` selects a profile.
 - `src/action-policy.ts` checks the scope in `src/policy/scope.ts`, applies the profile in `policies/`, and sends a hosted provider only the reduced view from `src/policy/payload.ts`. It then evaluates the answers locally.

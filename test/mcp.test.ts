@@ -14,6 +14,7 @@ import {
   PROTOCOL_VERSION_META_KEY,
 } from "@modelcontextprotocol/server";
 import * as z from "zod/v4";
+import { fixtureEngine } from "./fixtures/engine.js";
 
 function openStdio(
   t: TestContext,
@@ -1362,4 +1363,96 @@ void test("telemetry records one bounded event per inference call without reques
       reasonCode: "out_of_scope",
     },
   ]);
+});
+
+void test("the SDK and MCP return the same result for every operation", async (t) => {
+  const client = openStdio(t, new URL("./fixtures/sdk-server.ts", import.meta.url));
+  await initializeLegacy(client);
+  const { engine } = fixtureEngine();
+  const call = (name: string, args: object) =>
+    client.request("tools/call", { name, arguments: args });
+
+  type Method = Exclude<keyof typeof engine, "createMcpServer">;
+  const sdk = (method: Method, input: unknown) =>
+    (engine[method] as (input: unknown) => unknown).call(engine, input);
+
+  // The MCP structured result is JSON, so compare the SDK result in its JSON form.
+  async function same<M extends Method>(
+    name: string,
+    method: M,
+    input: Parameters<(typeof engine)[M]>[0],
+  ) {
+    const mcp = successSchema.parse(await call(name, input ?? {}));
+    const local: unknown = JSON.parse(JSON.stringify(await sdk(method, input)));
+    assert.deepEqual(mcp.structuredContent, local, name);
+  }
+  async function sameError<M extends Method>(
+    name: string,
+    method: M,
+    input: Parameters<(typeof engine)[M]>[0],
+  ) {
+    const mcp = errorSchema.parse(await call(name, input ?? {}));
+    const expected = { name: "DecisionError", message: mcp.content[0].text };
+    await assert.rejects(async () => sdk(method, input), expected, name);
+  }
+
+  const template = { id: "engineering.task-route", version: 1 };
+  const routeQuestion = {
+    route: {
+      type: "choice" as const,
+      instructions: "Pick a route.",
+      criteria: { implement: "Write code", research: "Read first" },
+    },
+  };
+  const riskQuestion = { risky: { type: "noul" as const, instructions: "Is it risky?" } };
+
+  await same("decision_decide", "decide", { state: "Fix a typo.", questions: routeQuestion });
+  await same("decision_classify", "classify", {
+    state: "Fix a typo.",
+    labels: { implement: "Write code", research: "Read first" },
+  });
+  await same("decision_boolean", "boolean", {
+    state: "Delete the cache.",
+    question: "Is it risky?",
+    true_description: "Data loss is possible.",
+  });
+  await same("decision_score", "score", {
+    state: "Rewrite the router.",
+    instructions: "Rate the complexity.",
+    criteria: ["trivial", "small", "large"],
+  });
+  await same("decision_batch", "batch", {
+    states: ["first", "provider error", "third"],
+    questions: riskQuestion,
+    failure_mode: "partial",
+  });
+  await same("decision_gate", "gate", {
+    answers: { risk: { noul: 0.9 }, route: { choice: "migrate" } },
+    policy: {
+      noul: { risk: { block_above: 0.8 } },
+      choice: { route: { allow: ["explain"], review: ["migrate"] } },
+    },
+  });
+  await same("decision_action_policy", "actionPolicy", {
+    tool_name: "Bash",
+    tool_input: { command: "rm -rf build" },
+  });
+  await same("decision_providers", "providers", {});
+  await same("decision_templates", "templates", undefined);
+  await same("decision_validate", "validate", { template, state: { task: 42 } });
+  await same("decision_run", "run", { template, state: { task: "Fix a typo." } });
+  await same("decision_cascade", "cascade", {
+    cascade: { id: "engineering.task-route.cascade", version: 1 },
+    state: { task: "Fix a typo." },
+  });
+  await same("decision_consensus", "consensus", {
+    consensus: { id: "engineering.action-risk.consensus", version: 1 },
+    state: { tool_name: "Bash", tool_input: { command: "rm -rf build" } },
+  });
+
+  await sameError("decision_run", "run", { template, state: { task: 42 } });
+  await sameError("decision_decide", "decide", {
+    state: "provider error",
+    questions: routeQuestion,
+  });
 });

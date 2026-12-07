@@ -1,10 +1,8 @@
 import { McpServer } from "@modelcontextprotocol/server";
-import type * as z from "zod/v4";
 import {
   claudeCodePreToolUseOutput,
   codexPreToolUseOutput,
   effectiveFailureMode,
-  evaluateActionPolicy,
   observeActionPolicy,
   type ActionPolicyRequest,
 } from "./action-policy.js";
@@ -13,19 +11,30 @@ import {
   cascadeInputSchema,
   cascadeOutputSchema,
   loadCascadeRegistry,
-  runCascade,
   type CascadeRegistry,
 } from "./routing/cascade.js";
 import {
   consensusInputSchema,
   consensusOutputSchema,
-  evaluateConsensusActionPolicy,
   loadActionPolicyConsensus,
   loadConsensusRegistry,
-  runConsensus,
   type ConsensusRegistry,
 } from "./routing/consensus.js";
-import { batchDecide, failedRouteAttempts, gate } from "./decision.js";
+import { failedRouteAttempts } from "./decision.js";
+import {
+  booleanRequest,
+  classifyRequest,
+  expandTemplateRun,
+  listProviderStatus,
+  runActionPolicy,
+  runBatch,
+  runCascadeProfile,
+  runConsensusProfile,
+  runGate,
+  scoreRequest,
+  usesActionConsensus,
+  validateTemplateState,
+} from "./operations.js";
 import { packageVersion } from "./package-info.js";
 import { readPolicyAdapterMode, recordPolicyObservation } from "./policy/events.js";
 import { loadPolicyProfile } from "./policy/registry.js";
@@ -97,48 +106,6 @@ const fail = (error: unknown, attempts = failedRouteAttempts(error)) => {
   return result;
 };
 
-const invalidState = "State does not match the template schema.";
-
-// The MCP tools and the public engine share these helpers, so both return the same results.
-export async function expandTemplateRun(
-  templates: TemplateRegistry,
-  { template, state, provider, model }: z.infer<typeof templateRunInputSchema>,
-): Promise<DecisionRequest> {
-  if (!(await templates.validateState(template, state))) {
-    throw new DecisionError("invalid_request", invalidState);
-  }
-  const { questions } = templates.get(template);
-  const expanded = decideInputSchema.safeParse({ state, questions, provider, model });
-  if (!expanded.success) {
-    throw new DecisionError(
-      "invalid_request",
-      "Expanded decision request is too large or invalid.",
-    );
-  }
-  return { ...expanded.data, state: expanded.data.state as JsonValue };
-}
-
-export async function validateTemplateState(
-  templates: TemplateRegistry,
-  { template, state }: z.infer<typeof templateValidateInputSchema>,
-) {
-  const valid = await templates.validateState(template, state);
-  return valid ? { template, valid } : { template, valid, message: invalidState };
-}
-
-export async function listProviderStatus(registry: ProviderRegistry, signal?: AbortSignal) {
-  const providers = await Promise.all(
-    registry.listProviders().map(async (provider) => ({
-      id: provider.id,
-      description: provider.description,
-      // Providers that cannot prove model readiness report it as unknown.
-      readiness: "unknown" as const,
-      ...(await provider.available(signal)),
-    })),
-  );
-  return { default: registry.defaultProvider, providers };
-}
-
 export function createServer(
   registry: ProviderRegistry,
   templates: TemplateRegistry = loadTemplateRegistry(),
@@ -157,6 +124,7 @@ export function createServer(
   // One cache per server instance keeps cached results inside one client connection.
   const cache = createDecisionCache(registry.cache);
   const routing = registry.routing.retryAttempts > 0 || registry.routing.fallback.length > 0;
+  const profiles = { cascades, consensuses, templates, registry };
   const runDecision = async (request: DecisionRequest, scope?: string) => {
     const { result, cache: status, attempts } = await cache.decide(request, registry, scope);
     const meta: Record<string, JsonValue> = {};
@@ -224,14 +192,11 @@ export function createServer(
       outputSchema: decisionOutputSchema,
       annotations: inferenceAnnotations,
     },
-    async ({ state, labels, instructions, provider, model }, ctx) => {
+    async (input, ctx) => {
       try {
         const { result, meta } = await runDecision({
-          state: state as JsonValue,
-          provider,
-          model,
+          ...classifyRequest(input),
           context: { signal: ctx.mcpReq.signal },
-          questions: { classification: { type: "choice", instructions, criteria: labels } },
         });
         return { ...ok(result), ...meta };
       } catch (error) {
@@ -249,18 +214,11 @@ export function createServer(
       outputSchema: decisionOutputSchema,
       annotations: inferenceAnnotations,
     },
-    async ({ state, question, true_description, false_description, provider, model }, ctx) => {
+    async (input, ctx) => {
       try {
-        const criteria =
-          true_description || false_description
-            ? { true: true_description, false: false_description }
-            : undefined;
         const { result, meta } = await runDecision({
-          state: state as JsonValue,
-          provider,
-          model,
+          ...booleanRequest(input),
           context: { signal: ctx.mcpReq.signal },
-          questions: { judgement: { type: "noul", instructions: question, criteria } },
         });
         return { ...ok(result), ...meta };
       } catch (error) {
@@ -277,14 +235,11 @@ export function createServer(
       outputSchema: decisionOutputSchema,
       annotations: inferenceAnnotations,
     },
-    async ({ state, instructions, criteria, provider, model }, ctx) => {
+    async (input, ctx) => {
       try {
         const { result, meta } = await runDecision({
-          state: state as JsonValue,
-          provider,
-          model,
+          ...scoreRequest(input),
           context: { signal: ctx.mcpReq.signal },
-          questions: { score: { type: "score", instructions, criteria } },
         });
         return { ...ok(result), ...meta };
       } catch (error) {
@@ -302,15 +257,9 @@ export function createServer(
       outputSchema: batchOutputSchema,
       annotations: inferenceAnnotations,
     },
-    async ({ states, questions, provider, model, concurrency, failure_mode }, ctx) => {
+    async (input, ctx) => {
       try {
-        const results = await batchDecide(
-          states as JsonValue[],
-          { questions, provider, model, context: { signal: ctx.mcpReq.signal } },
-          concurrency,
-          registry,
-          failure_mode,
-        );
+        const { results } = await runBatch(registry, input, { signal: ctx.mcpReq.signal });
         return ok({ results }, results, 0);
       } catch (error) {
         return fail(error);
@@ -327,9 +276,9 @@ export function createServer(
       outputSchema: gateOutputSchema,
       annotations: { readOnlyHint: true, openWorldHint: false },
     },
-    async ({ answers, policy }) => {
+    async (input) => {
       try {
-        return ok(gate(answers as Record<string, JsonValue>, policy));
+        return ok(runGate(input));
       } catch (error) {
         return fail(error);
       }
@@ -403,55 +352,29 @@ export function createServer(
             : undefined,
         },
       };
+      const policy = { registry, profile, actionConsensus };
       try {
-        // An opted-in consensus profile replaces the default model, but an explicit
-        // provider or model from the caller keeps the single-model path.
-        if (actionConsensus && provider === undefined && model === undefined) {
-          const result = await evaluateConsensusActionPolicy(
-            request,
-            registry,
-            profile,
-            actionConsensus,
-          );
-          const policyMeta = {
-            profile: result.profile,
-            consensus: result.consensus,
-            reasonCode: result.reasonCode,
-          };
-          if (hook && mode === "observe") {
-            const event = recordPolicyObservation(adapter, result);
-            return audited({ ...ok({}), _meta: { "decision-models/policy": event } }, result);
-          }
-          if (hook) {
-            return audited(
-              {
-                ...ok(hookOutput(result)),
-                _meta: { "decision-models/policy": policyMeta },
-              },
-              result,
-            );
-          }
-          return audited(ok(result), result);
-        }
-        if (hook && mode === "observe") {
+        // A single-model observation records its own event, including for failures.
+        if (hook && mode === "observe" && !usesActionConsensus(policy, request)) {
           const event = await observeActionPolicy(request, adapter, registry, profile);
           return audited(
             { ...ok({}), _meta: { "decision-models/policy": event } },
             { ...event, action: event.outcome.slice("would_".length) },
           );
         }
-        const result = await evaluateActionPolicy(request, registry, profile);
+        const result = await runActionPolicy(policy, request);
+        if (hook && mode === "observe") {
+          const event = recordPolicyObservation(adapter, result);
+          return audited({ ...ok({}), _meta: { "decision-models/policy": event } }, result);
+        }
         if (hook) {
+          const policyMeta = {
+            profile: result.profile,
+            ...("consensus" in result ? { consensus: result.consensus } : {}),
+            reasonCode: result.reasonCode,
+          };
           return audited(
-            {
-              ...ok(hookOutput(result)),
-              _meta: {
-                "decision-models/policy": {
-                  profile: result.profile,
-                  reasonCode: result.reasonCode,
-                },
-              },
-            },
+            { ...ok(hookOutput(result)), _meta: { "decision-models/policy": policyMeta } },
             result,
           );
         }
@@ -562,17 +485,9 @@ export function createServer(
       outputSchema: cascadeOutputSchema,
       annotations: inferenceAnnotations,
     },
-    async ({ cascade, state }, ctx) => {
+    async (input, ctx) => {
       try {
-        const resolved = cascades.get(cascade);
-        const { template } = resolved.definition;
-        if (!(await templates.validateState(template, state))) {
-          throw new DecisionError("invalid_request", invalidState);
-        }
-        const outcome = await runCascade(resolved, state as JsonValue, registry, {
-          signal: ctx.mcpReq.signal,
-        });
-        return ok({ cascade, template, ...outcome });
+        return ok(await runCascadeProfile(profiles, input, { signal: ctx.mcpReq.signal }));
       } catch (error) {
         return fail(error);
       }
@@ -588,17 +503,9 @@ export function createServer(
       outputSchema: consensusOutputSchema,
       annotations: inferenceAnnotations,
     },
-    async ({ consensus, state }, ctx) => {
+    async (input, ctx) => {
       try {
-        const resolved = consensuses.get(consensus);
-        const { template } = resolved.definition;
-        if (!(await templates.validateState(template, state))) {
-          throw new DecisionError("invalid_request", invalidState);
-        }
-        const outcome = await runConsensus(resolved, state as JsonValue, registry, {
-          signal: ctx.mcpReq.signal,
-        });
-        return ok({ consensus, template, ...outcome });
+        return ok(await runConsensusProfile(profiles, input, { signal: ctx.mcpReq.signal }));
       } catch (error) {
         return fail(error);
       }

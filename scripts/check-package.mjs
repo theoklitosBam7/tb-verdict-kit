@@ -116,13 +116,21 @@ try {
 const engine = createDecisionEngine({ env: {} });
 const template = { id: "engineering.task-route", version: 1 };
 const valid = await engine.validate({ template, state: { task: "x" } });
-console.log(JSON.stringify({ count: engine.templates().templates.length, valid: valid.valid, tool: isDecisionModelTool("mcp__decision-models__decision_run") }));`,
+const methods = ["decide", "classify", "boolean", "score", "batch", "gate", "run", "validate", "templates", "providers", "actionPolicy", "cascade", "consensus", "createMcpServer"].filter((method) => typeof engine[method] === "function");
+const gate = engine.gate({ answers: { risk: { noul: 0.9 } }, policy: { noul: { risk: { block_above: 0.8 } } } });
+console.log(JSON.stringify({ count: engine.templates().templates.length, valid: valid.valid, tool: isDecisionModelTool("mcp__decision-models__decision_run"), methods: methods.length, gate: gate.action }));`,
     ],
     { cwd: project, env: cleanEnv, encoding: "utf8" },
   );
   assert.equal(sdk.status, 0, sdk.stderr);
   assert.equal(sdk.stderr, "");
-  assert.deepEqual(JSON.parse(sdk.stdout), { count: 6, valid: true, tool: true });
+  assert.deepEqual(JSON.parse(sdk.stdout), {
+    count: 6,
+    valid: true,
+    tool: true,
+    methods: 14,
+    gate: "block",
+  });
 
   step("type-checking a consumer against the declarations");
   writeFileSync(
@@ -132,6 +140,16 @@ const engine: DecisionEngine = createDecisionEngine({ env: {} });
 export async function route(task: string): Promise<DecisionResponse> {
   const { result } = await engine.run({ template: { id: "engineering.task-route", version: 1 }, state: { task } });
   return result;
+}
+export async function assess(signal: AbortSignal) {
+  const labels: DecisionResponse = await engine.classify({ state: "x", labels: { a: "A", b: "B" } }, { signal });
+  const judged: DecisionResponse = await engine.boolean({ state: "x", question: "Is it risky?" });
+  const scored: DecisionResponse = await engine.score({ state: "x", instructions: "Rate it.", criteria: ["low", "high"] });
+  const { results } = await engine.batch({ states: ["x"], questions: { risky: { type: "noul", instructions: "Is it risky?" } }, failure_mode: "partial" });
+  const gated: "allow" | "review" | "block" = engine.gate({ answers: {} }).action;
+  const cascade: "accepted" | "abstained" = (await engine.cascade({ cascade: { id: "engineering.task-route.cascade", version: 1 }, state: { task: "x" } })).status;
+  const consensus = await engine.consensus({ consensus: { id: "engineering.action-risk.consensus", version: 1 }, state: {} }, { signal });
+  return [labels, judged, scored, results.length, gated, cascade, consensus.status] as const;
 }
 `,
   );
