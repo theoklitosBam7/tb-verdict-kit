@@ -56,6 +56,8 @@ The server reads `process.env` and does not load `.env` itself. When diagnosing 
 
 For every task that adds or changes executable behavior, load the `tdd` skill (`.agents/skills/tdd/SKILL.md`) and follow it before implementation. Each change starts with a test that goes red for the right reason. If the skill is unavailable or a meaningful executable test is blocked, stop and report the blocker.
 
+A test that pins behavior the code already has, such as a characterization test for a refactor or a documented contract, passes on its first run. Make it go red with a hand-made mutant: change the covered code so that the behavior breaks, confirm that the test fails, then restore the file from a copy and confirm that `git diff` shows no leftover change. Report each mutant and the test that killed it.
+
 Discovery, documentation, compatibility audits, and repository maintenance that do not change executable behavior skip TDD and run the checks that fit the work.
 
 ## Verification and completion
