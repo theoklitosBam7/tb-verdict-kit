@@ -5,7 +5,15 @@
 - Keep changes within the requested scope. Preserve unrelated staged and unstaged work.
 - Use pnpm at the version in `package.json` (`packageManager`). Its `scripts` are the source of truth for commands.
 - When changing setup, MCP host configuration, provider integration, or public SDK and CLI behavior, read `README.md`. Verify its claims against the implementation before editing the documentation.
+- Work lands as direct commits on `main`, without pull requests, so CI reports a failure only after the push. Run the checks in "Verification and completion" again immediately before each commit.
 - Write commit messages in the style of `git log`: a Conventional Commit subject, a short wrapped body, and the trailers that earlier commits use.
+- `docs/VERDICT_KIT_ROADMAP.md` is the backlog of planned tasks, VK-001 to VK-025. When a request names a VK task, follow the roadmap's §3 operating instructions and read that task's section.
+
+## Domain language and decisions
+
+- `GLOSSARY.md` is the project vocabulary. Name domain concepts in code, docs, and commit messages with its terms. When a change adds a domain concept or gives a term a new meaning, update `GLOSSARY.md` in the same change.
+- `docs/adr/` records decisions that are hard to reverse, with their reasons. Before you change behavior, scan the ADR titles and read each one that covers it. Reverse an ADR only when the request asks for it: write a new numbered ADR that lists the old approach under "Considered options", and delete the old file.
+- Write a new ADR when a change makes a decision that is hard to reverse, surprising without context, and the result of a real trade-off.
 
 ## Module ownership
 
@@ -21,6 +29,7 @@ Before changing runtime behavior, read the modules that own it. The [Architectur
 - Preserve per-call provider and model overrides. Check fallback behavior when changing environment configuration.
 - Preserve batch result order regardless of completion order, and honor the requested concurrency limit.
 - Keep gate evaluation local. Preserve the priority of `block` over `review` over `allow`.
+- Keep action-policy outcomes advisory. `allow` grants no permission, and the host's native permissions stay the authorization boundary. [ADR 0001](docs/adr/0001-advisory-action-policy.md) gives the reasons.
 - Send raw action-policy input only to approved local models. A hosted or unverified target receives only the reduced view from `src/policy/payload.ts`.
 - Reserve stdout for MCP protocol traffic in the server and for the JSON result in the CLI. Send diagnostics to stderr and redact credentials and sensitive payloads.
 - Use `.js` extensions for relative imports, consistent with the NodeNext configuration.
