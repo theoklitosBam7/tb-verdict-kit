@@ -76,49 +76,6 @@ void test("the CLI help names the verdict command", () => {
   assert.match(help.stdout, /^Usage: verdict <command>/);
 });
 
-void test("--version and command help work without provider settings", () => {
-  // An invalid setting proves that these paths never load the engine.
-  const broken = { DECISION_PROVIDER: "missing", DECISION_POLICY_PROFILE: "missing@1" };
-  const { version } = JSON.parse(readFileSync(file("../package.json"), "utf8")) as {
-    version: string;
-  };
-  const shown = cli(["--version"], "", broken);
-  assert.equal(shown.status, 0, shown.stderr);
-  assert.equal(shown.stdout, `${version}\n`);
-
-  for (const command of [
-    "classify",
-    "boolean",
-    "score",
-    "batch",
-    "gate",
-    "cascade",
-    "consensus",
-    "action-policy",
-    "decide",
-    "run",
-    "validate",
-  ]) {
-    const help = cli([command, "--help"], "", broken);
-    assert.equal(help.status, 0, `${command}: ${help.stderr}`);
-    assert.match(help.stdout, new RegExp(`^Usage: verdict ${command} \\[--input <file>\\]`));
-  }
-  for (const command of ["serve", "providers", "templates"]) {
-    const help = cli([command, "--help"], "", broken);
-    assert.equal(help.status, 0, `${command}: ${help.stderr}`);
-    assert.match(help.stdout, new RegExp(`^Usage: verdict ${command}\\n`));
-  }
-  // Any other --help still prints the general usage and succeeds, as it did before.
-  for (const args of [
-    ["unknown", "--help"],
-    ["run", "extra", "--help"],
-  ]) {
-    const help = cli(args, "", broken);
-    assert.equal(help.status, 0, `${args.join(" ")}: ${help.stderr}`);
-    assert.match(help.stdout, /^Usage: verdict <command>/);
-  }
-});
-
 void test("validate exits 0 for valid state and 5 for invalid state with the same JSON shape", () => {
   const valid = cli(["validate"], JSON.stringify({ template, state: { task: "x" } }));
   assert.equal(valid.status, 0, valid.stderr);
@@ -350,5 +307,50 @@ void test("each decision command returns the MCP tool result and exits 0", async
     const result = JSON.parse(fromCli.stdout);
     assert.deepEqual(outcome(result), expected, label);
     assert.deepEqual(result, await mcpCall(tool, input, extraEnv), label);
+  }
+});
+
+// decide, run and validate have their own tests above; the table covers the rest.
+const requestCommandsTested = new Set([
+  ...commands.map(([command]) => command),
+  "decide",
+  "run",
+  "validate",
+]);
+const otherCommandsTested = new Set(["serve", "providers", "templates"]);
+
+void test("--version and command help work without provider settings", () => {
+  // An invalid setting proves that these paths never load the engine.
+  const broken = { DECISION_PROVIDER: "missing", DECISION_POLICY_PROFILE: "missing@1" };
+  const { version } = JSON.parse(readFileSync(file("../package.json"), "utf8")) as {
+    version: string;
+  };
+  const shown = cli(["--version"], "", broken);
+  assert.equal(shown.status, 0, shown.stderr);
+  assert.equal(shown.stdout, `${version}\n`);
+
+  // The general usage lists every command; each one needs a test above.
+  const usage = cli(["--help"], "", broken).stdout;
+  const listed = usage
+    .split("Commands:\n")[1]
+    .split("\n\n")[0]
+    .split("\n")
+    .map((line) => line.trim().split(" ")[0]);
+  assert.deepEqual(new Set(listed), new Set([...requestCommandsTested, ...otherCommandsTested]));
+
+  for (const command of listed) {
+    const help = cli([command, "--help"], "", broken);
+    assert.equal(help.status, 0, `${command}: ${help.stderr}`);
+    const synopsis = requestCommandsTested.has(command) ? " [--input <file>]" : "";
+    assert.ok(help.stdout.startsWith(`Usage: verdict ${command}${synopsis}\n`), command);
+  }
+  // Any other --help still prints the general usage and succeeds, as it did before.
+  for (const args of [
+    ["unknown", "--help"],
+    ["run", "extra", "--help"],
+  ]) {
+    const help = cli(args, "", broken);
+    assert.equal(help.status, 0, `${args.join(" ")}: ${help.stderr}`);
+    assert.match(help.stdout, /^Usage: verdict <command>/);
   }
 });

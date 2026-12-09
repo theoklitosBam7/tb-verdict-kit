@@ -3,7 +3,7 @@ import { readFile } from "node:fs/promises";
 import { addAbortSignal } from "node:stream";
 import { parseArgs } from "node:util";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
-import { createDecisionEngine, type DecisionEngine } from "./engine.js";
+import { createDecisionEngine, type CallOptions, type DecisionEngine } from "./engine.js";
 import { DecisionError, type DecisionErrorCode } from "./errors.js";
 import { packageVersion } from "./package-info.js";
 
@@ -12,24 +12,67 @@ const exitCodeHelp = `Exit codes: 0 success, 1 internal error, 2 usage or invali
 143 cancelled by SIGTERM.`;
 
 // Every command, in help order. A command with a tool reads one JSON request in the
-// input shape of that MCP tool.
-type CommandHelp = { summary: string; tool?: string };
+// input shape of that MCP tool. A command with an answer writes what the answer returns
+// and exits 0; execute() handles the others.
+type Command = {
+  summary: string;
+  tool?: string;
+  // The engine validates the request, so the CLI passes the parsed JSON through.
+  answer?: (engine: DecisionEngine, request: never, call: CallOptions) => unknown;
+};
 
-const commands: Record<string, CommandHelp> = {
+const commands: Record<string, Command> = {
   serve: { summary: "Start the MCP server on stdio." },
-  decide: { tool: "decision_decide", summary: "Ask typed questions about a state." },
-  classify: { tool: "decision_classify", summary: "Choose one label for a state." },
-  boolean: { tool: "decision_boolean", summary: "Answer a yes or no question about a state." },
-  score: { tool: "decision_score", summary: "Score a state against ordered criteria." },
-  batch: { tool: "decision_batch", summary: "Ask the same questions about several states." },
-  gate: { tool: "decision_gate", summary: "Apply a local allow, review or block policy." },
-  run: { tool: "decision_run", summary: "Run a template with a state." },
+  decide: {
+    tool: "decision_decide",
+    summary: "Ask typed questions about a state.",
+    answer: (engine, request, call) => engine.decide(request, call),
+  },
+  classify: {
+    tool: "decision_classify",
+    summary: "Choose one label for a state.",
+    answer: (engine, request, call) => engine.classify(request, call),
+  },
+  boolean: {
+    tool: "decision_boolean",
+    summary: "Answer a yes or no question about a state.",
+    answer: (engine, request, call) => engine.boolean(request, call),
+  },
+  score: {
+    tool: "decision_score",
+    summary: "Score a state against ordered criteria.",
+    answer: (engine, request, call) => engine.score(request, call),
+  },
+  batch: {
+    tool: "decision_batch",
+    summary: "Ask the same questions about several states.",
+    answer: (engine, request, call) => engine.batch(request, call),
+  },
+  gate: {
+    tool: "decision_gate",
+    summary: "Apply a local allow, review or block policy.",
+    answer: (engine, request) => engine.gate(request),
+  },
+  run: {
+    tool: "decision_run",
+    summary: "Run a template with a state.",
+    answer: (engine, request, call) => engine.run(request, call),
+  },
   validate: { tool: "decision_validate", summary: "Check a state against a template." },
-  cascade: { tool: "decision_cascade", summary: "Run a cascade routing profile." },
-  consensus: { tool: "decision_consensus", summary: "Run a consensus routing profile." },
+  cascade: {
+    tool: "decision_cascade",
+    summary: "Run a cascade routing profile.",
+    answer: (engine, request, call) => engine.cascade(request, call),
+  },
+  consensus: {
+    tool: "decision_consensus",
+    summary: "Run a consensus routing profile.",
+    answer: (engine, request, call) => engine.consensus(request, call),
+  },
   "action-policy": {
     tool: "decision_action_policy",
     summary: "Evaluate a proposed tool call with the action policy.",
+    answer: (engine, request, call) => engine.actionPolicy(request, call),
   },
   providers: { summary: "Report provider readiness." },
   templates: { summary: "List installed templates." },
@@ -49,7 +92,7 @@ as JSON, and diagnostics go to stderr.
 
 ${exitCodeHelp}`;
 
-function commandUsage(name: string, { tool, summary }: CommandHelp) {
+function commandUsage(name: string, { tool, summary }: Command) {
   if (tool === undefined) return `Usage: verdict ${name}\n\n${summary}\n\n${exitCodeHelp}`;
   return `Usage: verdict ${name} [--input <file>]
 
@@ -72,10 +115,11 @@ const exitCodes = {
   terminated: 143,
 } as const;
 
-const errorExitCodes: Record<DecisionErrorCode, number> = {
+// A cancelled call exits with the code of the signal that cancelled it, so main() maps
+// the cancelled code itself.
+const errorExitCodes: Record<Exclude<DecisionErrorCode, "cancelled">, number> = {
   invalid_request: exitCodes.usage,
   configuration: exitCodes.configuration,
-  cancelled: exitCodes.cancelled,
   timeout: exitCodes.provider,
   transport: exitCodes.provider,
   http: exitCodes.provider,
@@ -122,37 +166,12 @@ async function execute(
     if (signal.aborted) throw cancelled();
     process.stdout.write(JSON.stringify(value, null, 2) + "\n");
   };
+  const answer = Object.hasOwn(commands, command) ? commands[command].answer : undefined;
+  if (answer !== undefined) {
+    write(await answer(engine, (await readInput(input, signal)) as never, { signal }));
+    return exitCodes.ok;
+  }
   switch (command) {
-    case "decide":
-      write(await engine.decide((await readInput(input, signal)) as never, { signal }));
-      return exitCodes.ok;
-    case "classify":
-      write(await engine.classify((await readInput(input, signal)) as never, { signal }));
-      return exitCodes.ok;
-    case "boolean":
-      write(await engine.boolean((await readInput(input, signal)) as never, { signal }));
-      return exitCodes.ok;
-    case "score":
-      write(await engine.score((await readInput(input, signal)) as never, { signal }));
-      return exitCodes.ok;
-    case "batch":
-      write(await engine.batch((await readInput(input, signal)) as never, { signal }));
-      return exitCodes.ok;
-    case "gate":
-      write(engine.gate((await readInput(input, signal)) as never));
-      return exitCodes.ok;
-    case "cascade":
-      write(await engine.cascade((await readInput(input, signal)) as never, { signal }));
-      return exitCodes.ok;
-    case "consensus":
-      write(await engine.consensus((await readInput(input, signal)) as never, { signal }));
-      return exitCodes.ok;
-    case "action-policy":
-      write(await engine.actionPolicy((await readInput(input, signal)) as never, { signal }));
-      return exitCodes.ok;
-    case "run":
-      write(await engine.run((await readInput(input, signal)) as never, { signal }));
-      return exitCodes.ok;
     case "validate": {
       const result = await engine.validate((await readInput(input, signal)) as never);
       write(result);
