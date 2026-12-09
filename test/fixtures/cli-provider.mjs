@@ -1,4 +1,32 @@
 // Replaces the loopback Ollama API for CLI and MCP process tests.
+// Markers in the state select the behavior: the task "fail" or "hang", or the text
+// "fixture-fail", "fixture-hang", "fixture-danger" or "fixture-disagree" anywhere in it.
+function answer(question, model, text) {
+  switch (question.type) {
+    case "choice": {
+      const labels = Object.keys(question.criteria);
+      let choice = labels.includes("implement") ? "implement" : labels[0];
+      if (text.includes("fixture-danger") && labels.includes("block")) choice = "block";
+      if (text.includes("fixture-disagree") && model === "d3:4b") choice = labels[1];
+      return { type: "choice", choice, confidence: 0.9 };
+    }
+    case "noul":
+      return { type: "noul", noul: text.includes("fixture-danger") ? 0.95 : 0.1 };
+    case "score":
+      return { type: "score", score: 0 };
+    default:
+      throw new Error("Unexpected fixture question type.");
+  }
+}
+
+// The CLI adds its SIGTERM handler after its SIGINT handler and before it reads input, so
+// tests can send a signal on this marker. The microtask runs after the handler is added.
+process.on("newListener", (event) => {
+  if (event === "SIGTERM") {
+    queueMicrotask(() => process.stderr.write("fixture: signal handlers ready\n"));
+  }
+});
+
 globalThis.fetch = async (url, request = {}) => {
   if (url === "http://127.0.0.1:11434/api/tags") {
     return Response.json({
@@ -10,16 +38,16 @@ globalThis.fetch = async (url, request = {}) => {
   }
   const { state, model, questions } = JSON.parse(request.body);
   const task = typeof state === "object" && state !== null ? state.task : state;
-  if (task === "fail") return new Response("", { status: 503 });
-  if (task === "hang") {
+  const text = JSON.stringify(state);
+  if (task === "fail" || text.includes("fixture-fail")) return new Response("", { status: 503 });
+  if (task === "hang" || text.includes("fixture-hang")) {
     process.stderr.write("fixture: request started\n");
     return new Promise((_, reject) => {
       request.signal?.addEventListener("abort", () => reject(request.signal.reason));
     });
   }
-  const [name] = Object.keys(questions);
-  return Response.json({
-    model,
-    answers: { [name]: { type: "choice", choice: "implement", confidence: 0.9 } },
-  });
+  const answers = Object.fromEntries(
+    Object.entries(questions).map(([name, question]) => [name, answer(question, model, text)]),
+  );
+  return Response.json({ model, answers });
 };

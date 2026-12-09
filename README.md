@@ -551,7 +551,34 @@ echo '{"template":{"id":"engineering.task-route","version":1},"state":{"task":"x
 
 From a source build, run `node dist/cli.js` in place of `verdict`.
 
-The commands are `serve` (the MCP server on stdio), `decide`, `run`, `validate`, `providers`, and `templates`. `decide`, `run`, and `validate` read a JSON request from `--input <file>` or stdin, in the same shape as the MCP tool input. The CLI writes the result as JSON to stdout and diagnostics to stderr. It reads the same environment variables as the MCP server.
+Each decision command reads one JSON request from `--input <file>` or stdin, in the same shape as the input of its MCP tool, and writes the same object as the matching SDK method to stdout. Diagnostics go to stderr. The CLI reads the same environment variables as the MCP server.
+
+| Command         | MCP tool                 |
+| --------------- | ------------------------ |
+| `decide`        | `decision_decide`        |
+| `classify`      | `decision_classify`      |
+| `boolean`       | `decision_boolean`       |
+| `score`         | `decision_score`         |
+| `batch`         | `decision_batch`         |
+| `gate`          | `decision_gate`          |
+| `run`           | `decision_run`           |
+| `validate`      | `decision_validate`      |
+| `cascade`       | `decision_cascade`       |
+| `consensus`     | `decision_consensus`     |
+| `action-policy` | `decision_action_policy` |
+
+`serve` starts the MCP server on stdio. `providers` and `templates` take no request. `batch` writes `{ results }`, the `structuredContent` shape, not the bare array from the MCP text. `action-policy` writes the policy result; the hook output formats are MCP only.
+
+```bash
+verdict classify --input request.json
+verdict batch --input requests.json
+verdict gate --input policy.json
+verdict action-policy --input action.json
+verdict --version
+verdict gate --help
+```
+
+`--version` and `<command> --help` do not load settings, so they work without a provider.
 
 | Exit code | Meaning                                                                                              |
 | --------- | ---------------------------------------------------------------------------------------------------- |
@@ -562,8 +589,11 @@ The commands are `serve` (the MCP server on stdio), `decide`, `run`, `validate`,
 | 4         | Provider or decision failure: timeout, transport, HTTP, invalid response, overload, or output limit. |
 | 5         | `validate` found that the state does not match the template. The JSON reports `valid: false`.        |
 | 130       | Cancelled with SIGINT.                                                                               |
+| 143       | Cancelled with SIGTERM. Windows does not send SIGTERM.                                               |
 
-`decide` and `run` exit 0 for every decision, including a `block` answer.
+A decision is a result, not a failure, so these exit 0: a `block` answer, a `block` or `review` gate or action policy, a `failed` action-policy result, an abstained cascade, a disagreeing consensus or one without quorum, and a `partial` batch with failed items. Read the JSON to act on them.
+
+A cancelled call writes no result and exits 130 or 143, also while it waits for stdin. This applies even to a `partial` batch and to an action policy, which the SDK returns as a result with cancelled items or a `failed` status.
 
 ## Coding-agent integrations
 

@@ -20,11 +20,11 @@ _Avoid_: Prompt, query
 
 **Choice question**:
 A **Question** that the model answers with exactly one label from its **Criteria**.
-_Avoid_: Classification, category question, except in the `decision_classify` tool and the SDK `classify` method, which keep their names
+_Avoid_: Classification, category question, except in the `decision_classify` tool, the SDK `classify` method and the CLI `classify` command, which keep their names
 
 **Noul question**:
 A yes/no **Question** that the model answers with the probability that the answer is yes.
-_Avoid_: Boolean question, binary question, except in the `decision_boolean` tool and the SDK `boolean` method, which keep their names
+_Avoid_: Boolean question, binary question, except in the `decision_boolean` tool, the SDK `boolean` method and the CLI `boolean` command, which keep their names
 
 **Score question**:
 A **Question** that the model answers with a position on an ordered rubric given by its **Criteria**.

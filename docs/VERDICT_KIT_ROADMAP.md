@@ -324,7 +324,7 @@ flowchart LR
 
 ### VK-002 — CLI parity and evaluation packaging
 
-- [ ] **Status:** Proposed. **Commit A:** `feat(cli): expose all decision engine capabilities`.
+- [ ] **Status:** In progress. Commit A is done; Commit B waits for VK-010. **Commit A:** `feat(cli): expose all decision engine capabilities`.
 - [ ] **Commit B:** `feat(eval): publish evaluation runner through the cli` (after VK-010 report contract is stable).
 
 **Inspect:** `src/cli.ts`, `src/engine.ts`, `src/public.ts`, `eval/cli.ts`, `eval/runner.ts`, `package.json`, `scripts/check-package.mjs`, `test/cli.test.ts`, `test/eval.test.ts`.

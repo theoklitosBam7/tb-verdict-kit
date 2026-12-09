@@ -191,11 +191,136 @@ export async function assess(signal: AbortSignal) {
   });
   assert.equal(invalid.status, 5, invalid.stderr);
 
-  step("starting the MCP server");
-  // The server must report the version of the installed package, not a copied constant.
+  step("checking CLI help and version without settings");
   const { version } = JSON.parse(
     readFileSync(join(project, "node_modules", name, "package.json"), "utf8"),
   );
+  const shown = spawnSync(verdict, ["--version"], {
+    cwd: project,
+    env: cleanEnv,
+    encoding: "utf8",
+  });
+  assert.equal(shown.status, 0, shown.stderr);
+  assert.equal(shown.stdout, `${version}\n`);
+  const commands = [
+    "decide",
+    "classify",
+    "boolean",
+    "score",
+    "batch",
+    "gate",
+    "run",
+    "validate",
+    "cascade",
+    "consensus",
+    "action-policy",
+  ];
+  for (const command of commands) {
+    const help = spawnSync(verdict, [command, "--help"], {
+      cwd: project,
+      env: cleanEnv,
+      encoding: "utf8",
+    });
+    assert.equal(help.status, 0, `${command}: ${help.stderr}`);
+    assert.ok(help.stdout.startsWith(`Usage: verdict ${command} [--input <file>]`), command);
+  }
+  for (const command of ["serve", "providers", "templates"]) {
+    const help = spawnSync(verdict, [command, "--help"], {
+      cwd: project,
+      env: cleanEnv,
+      encoding: "utf8",
+    });
+    assert.equal(help.status, 0, `${command}: ${help.stderr}`);
+    assert.ok(help.stdout.startsWith(`Usage: verdict ${command}\n`), command);
+  }
+
+  step("running every CLI command with a fake provider");
+  // The fixture replaces the loopback Ollama API, so no real model is called.
+  const fixture = join(root, "test/fixtures/cli-provider.mjs");
+  const cliPath = join(project, "node_modules", name, "dist/cli.js");
+  const fakeEnv = {
+    ...cleanEnv,
+    DECISION_PROVIDER: "ollama",
+    OLLAMA_DECISION_MODEL: "fixture:1b",
+    OLLAMA_ALLOWED_MODELS: "fixture:1b,d1-omni:600m,d3:4b,strands-decider:2b",
+  };
+  const fake = (args, input = "") =>
+    spawnSync(process.execPath, ["--import", fixture, cliPath, ...args], {
+      cwd: project,
+      env: fakeEnv,
+      input,
+      encoding: "utf8",
+      timeout: 15_000,
+    });
+  const template = { id: "engineering.task-route", version: 1 };
+  const bash = { tool_name: "Bash", tool_input: { command: "git status" } };
+  const requests = {
+    decide: {
+      state: "x",
+      questions: { route: { type: "choice", instructions: "Pick.", criteria: { a: "A", b: "B" } } },
+    },
+    classify: { state: "x", labels: { small: "S", large: "L" } },
+    boolean: { state: "x", question: "Is it risky?" },
+    score: { state: "x", instructions: "Rate it.", criteria: ["low", "high"] },
+    batch: {
+      states: ["a", "b"],
+      questions: { risky: { type: "noul", instructions: "Is it risky?" } },
+    },
+    gate: { answers: { risk: { noul: 0.9 } }, policy: { noul: { risk: { block_above: 0.8 } } } },
+    run: { template, state: { task: "Fix a typo." } },
+    validate: { template, state: { task: "x" } },
+    cascade: {
+      cascade: { id: "engineering.task-route.cascade", version: 1 },
+      state: { task: "x" },
+    },
+    consensus: { consensus: { id: "engineering.action-risk.consensus", version: 1 }, state: bash },
+    "action-policy": bash,
+  };
+  for (const command of commands) {
+    const result = fake([command], JSON.stringify(requests[command]));
+    assert.equal(result.status, 0, `${command}: ${result.stderr}`);
+    assert.equal(typeof JSON.parse(result.stdout), "object", command);
+  }
+  assert.equal(JSON.parse(fake(["gate"], JSON.stringify(requests.gate)).stdout).action, "block");
+  const providers = fake(["providers"]);
+  assert.equal(providers.status, 0, providers.stderr);
+  assert.equal(JSON.parse(providers.stdout).default, "ollama");
+  const malformed = fake(["classify"], "{not json");
+  assert.equal(malformed.status, 2);
+  assert.equal(malformed.stdout, "");
+  assert.notEqual(malformed.stderr, "");
+  const badFlag = fake(["classify", "--bogus"]);
+  assert.equal(badFlag.status, 2);
+  assert.equal(badFlag.stdout, "");
+  const failed = fake(["run"], JSON.stringify({ template, state: { task: "fail" } }));
+  assert.equal(failed.status, 4, failed.stderr);
+  assert.equal(failed.stdout, "");
+
+  step("cancelling a CLI decision");
+  for (const [signal, expected] of [
+    ["SIGINT", 130],
+    ["SIGTERM", 143],
+  ]) {
+    const child = spawn(process.execPath, ["--import", fixture, cliPath, "run"], {
+      cwd: project,
+      env: fakeEnv,
+      stdio: ["pipe", "pipe", "pipe"],
+    });
+    const watchdog = setTimeout(() => child.kill("SIGKILL"), 15_000);
+    let stdout = "";
+    child.stdout.setEncoding("utf8").on("data", (chunk) => (stdout += chunk));
+    child.stderr.setEncoding("utf8").on("data", (chunk) => {
+      if (chunk.includes("fixture: request started")) child.kill(signal);
+    });
+    child.stdin.end(JSON.stringify({ template, state: { task: "hang" } }));
+    const [code] = await once(child, "close");
+    clearTimeout(watchdog);
+    assert.equal(code, expected, signal);
+    assert.equal(stdout, "", signal);
+  }
+
+  step("starting the MCP server");
+  // The server must report the version of the installed package, not a copied constant.
   await checkMcpServer(verdict, ["serve"], project, version);
   await checkMcpServer(
     process.execPath,
