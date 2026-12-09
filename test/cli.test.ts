@@ -317,7 +317,24 @@ const requestCommandsTested = new Set([
   "run",
   "validate",
 ]);
-const otherCommandsTested = new Set(["serve", "providers", "templates"]);
+// The diagnostic commands have their tests in test/diagnostics.test.ts.
+const otherCommandsTested = new Set([
+  "serve",
+  "providers",
+  "templates",
+  "doctor",
+  "config show",
+  "models list",
+]);
+
+// The commands that the general usage lists.
+function listedCommands(settings: NodeJS.ProcessEnv = {}): string[] {
+  return cli(["--help"], "", settings)
+    .stdout.split("Commands:\n")[1]
+    .split("\n\n")[0]
+    .split("\n")
+    .map((line) => line.trim().split(/\s{2,}/)[0]);
+}
 
 void test("--version and command help work without provider settings", () => {
   // An invalid setting proves that these paths never load the engine.
@@ -330,19 +347,17 @@ void test("--version and command help work without provider settings", () => {
   assert.equal(shown.stdout, `${version}\n`);
 
   // The general usage lists every command; each one needs a test above.
-  const usage = cli(["--help"], "", broken).stdout;
-  const listed = usage
-    .split("Commands:\n")[1]
-    .split("\n\n")[0]
-    .split("\n")
-    .map((line) => line.trim().split(" ")[0]);
+  const listed = listedCommands(broken);
   assert.deepEqual(new Set(listed), new Set([...requestCommandsTested, ...otherCommandsTested]));
 
   for (const command of listed) {
-    const help = cli([command, "--help"], "", broken);
+    const help = cli([...command.split(" "), "--help"], "", broken);
     assert.equal(help.status, 0, `${command}: ${help.stderr}`);
-    const synopsis = requestCommandsTested.has(command) ? " [--input <file>]" : "";
-    assert.ok(help.stdout.startsWith(`Usage: verdict ${command}${synopsis}\n`), command);
+    // A request command takes --input; the others show only their own options.
+    const synopsis = requestCommandsTested.has(command)
+      ? " \\[--input <file>\\]"
+      : "( \\[--[a-z-]+\\])*";
+    assert.match(help.stdout, new RegExp(`^Usage: verdict ${command}${synopsis}\n`), command);
   }
   // Any other --help still prints the general usage and succeeds, as it did before.
   for (const args of [
@@ -352,5 +367,21 @@ void test("--version and command help work without provider settings", () => {
     const help = cli(args, "", broken);
     assert.equal(help.status, 0, `${args.join(" ")}: ${help.stderr}`);
     assert.match(help.stdout, /^Usage: verdict <command>/);
+  }
+});
+
+// A command that takes no request rejects --input like any other option it does not take.
+// providers and templates still ignore it, as they did in 0.1.0.
+void test("commands that take no request reject --input", () => {
+  const ignoring = new Set(["providers", "templates"]);
+  for (const command of listedCommands()) {
+    if (requestCommandsTested.has(command) || ignoring.has(command)) continue;
+    const result = cli([...command.split(" "), "--input", "request.json"]);
+    assert.equal(result.status, 2, `${command}: ${result.stderr}`);
+    assert.equal(result.stdout, "", command);
+    assert.match(result.stderr, /^Usage: verdict <command>/, command);
+  }
+  for (const command of ignoring) {
+    assert.equal(cli([command, "--input", "request.json"]).status, 0, command);
   }
 });

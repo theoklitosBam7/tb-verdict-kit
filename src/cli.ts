@@ -4,22 +4,42 @@ import { addAbortSignal } from "node:stream";
 import { parseArgs } from "node:util";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
 import { createDecisionEngine, type CallOptions, type DecisionEngine } from "./engine.js";
+import {
+  formatConfigReport,
+  formatDoctorReport,
+  formatModelsReport,
+  inspectConfig,
+  listModels,
+  runDoctor,
+} from "./diagnostics.js";
 import { DecisionError, type DecisionErrorCode } from "./errors.js";
 import { packageVersion } from "./package-info.js";
 
 const exitCodeHelp = `Exit codes: 0 success, 1 internal error, 2 usage or invalid input, 3 configuration error,
-4 provider or decision failure, 5 validate found invalid state, 130 cancelled by SIGINT,
-143 cancelled by SIGTERM.`;
+4 provider or decision failure, 5 validate found invalid state, 6 doctor found a failed
+check, 130 cancelled by SIGINT, 143 cancelled by SIGTERM.`;
 
 // Every command, in help order. A command with a tool reads one JSON request in the
 // input shape of that MCP tool. A command with an answer writes what the answer returns
-// and exits 0; execute() handles the others.
+// and exits 0. main() runs a command with diagnose before it loads the engine, and
+// execute() handles the others.
 type Command = {
   summary: string;
   tool?: string;
   // The engine validates the request, so the CLI passes the parsed JSON through.
   answer?: (engine: DecisionEngine, request: never, call: CallOptions) => unknown;
+  // A diagnostic command loads the settings itself, so it can report invalid ones, and
+  // returns its exit code.
+  diagnose?: (options: DiagnoseOptions) => number | Promise<number>;
+  // The options a diagnostic command accepts, as its help shows them.
+  options?: Array<"--json" | "--no-discovery">;
 };
+
+type DiagnoseOptions = { json: boolean; discovery: boolean; signal: AbortSignal };
+
+function writeJson(value: unknown) {
+  process.stdout.write(JSON.stringify(value, null, 2) + "\n");
+}
 
 const commands: Record<string, Command> = {
   serve: { summary: "Start the MCP server on stdio." },
@@ -76,6 +96,40 @@ const commands: Record<string, Command> = {
   },
   providers: { summary: "Report provider readiness." },
   templates: { summary: "List installed templates." },
+  "config show": {
+    summary: "Show each setting, its source and its redacted value.",
+    options: ["--json"],
+    diagnose: ({ json }) => {
+      const report = inspectConfig(process.env);
+      if (json) writeJson(report);
+      else process.stdout.write(formatConfigReport(report) + "\n");
+      return report.valid ? exitCodes.ok : exitCodes.configuration;
+    },
+  },
+  doctor: {
+    summary: "Check the runtime, the settings and each provider's readiness.",
+    options: ["--json", "--no-discovery"],
+    diagnose: async ({ json, discovery, signal }) => {
+      const report = await runDoctor({ env: process.env, discovery, signal });
+      if (json) writeJson(report);
+      else process.stdout.write(formatDoctorReport(report) + "\n");
+      const invalid = report.checks.some(
+        ({ name, status }) => name === "configuration" && status === "fail",
+      );
+      if (invalid) return exitCodes.configuration;
+      return report.ok ? exitCodes.ok : exitCodes.unhealthy;
+    },
+  },
+  "models list": {
+    summary: "List the models each provider reports, with their readiness.",
+    options: ["--json"],
+    diagnose: async ({ json, signal }) => {
+      const report = await listModels(createDecisionEngine(), signal);
+      if (json) writeJson(report);
+      else process.stdout.write(formatModelsReport(report) + "\n");
+      return exitCodes.ok;
+    },
+  },
 };
 
 const usage = `Usage: verdict <command> [--input <file>]
@@ -92,8 +146,11 @@ as JSON, and diagnostics go to stderr.
 
 ${exitCodeHelp}`;
 
-function commandUsage(name: string, { tool, summary }: Command) {
-  if (tool === undefined) return `Usage: verdict ${name}\n\n${summary}\n\n${exitCodeHelp}`;
+function commandUsage(name: string, { tool, summary, options = [] }: Command) {
+  if (tool === undefined) {
+    const synopsis = options.map((option) => ` [${option}]`).join("");
+    return `Usage: verdict ${name}${synopsis}\n\n${summary}\n\n${exitCodeHelp}`;
+  }
   return `Usage: verdict ${name} [--input <file>]
 
 ${summary}
@@ -111,6 +168,7 @@ const exitCodes = {
   configuration: 3,
   provider: 4,
   invalid: 5,
+  unhealthy: 6,
   cancelled: 130,
   terminated: 143,
 } as const;
@@ -191,6 +249,7 @@ async function execute(
 async function main(): Promise<number> {
   let command: string | undefined;
   let input: string | undefined;
+  let diagnoseOptions = { json: false, discovery: true };
   try {
     const { values, positionals } = parseArgs({
       allowPositionals: true,
@@ -198,6 +257,8 @@ async function main(): Promise<number> {
         input: { type: "string" },
         help: { type: "boolean" },
         version: { type: "boolean" },
+        json: { type: "boolean" },
+        "no-discovery": { type: "boolean" },
       },
     });
     // Help and the version need no settings, so they never load the engine.
@@ -205,17 +266,27 @@ async function main(): Promise<number> {
       process.stdout.write(packageVersion + "\n");
       return exitCodes.ok;
     }
+    // A command name can have two words, such as `config show`.
+    const name = positionals.join(" ");
+    const known = Object.hasOwn(commands, name);
     if (values.help) {
       // One known command gets its own help; anything else gets the general usage.
-      const [name] = positionals;
-      const known = positionals.length === 1 && Object.hasOwn(commands, name);
       process.stdout.write((known ? commandUsage(name, commands[name]) : usage) + "\n");
       return exitCodes.ok;
     }
-    if (positionals.length !== 1) throw new UsageError(usage);
-    if (values.version) throw new UsageError(usage);
-    [command] = positionals;
+    if (!known || values.version) throw new UsageError(usage);
+    const accepted = commands[name].options ?? [];
+    // A diagnostic command takes no request, so --input is an unknown option for it.
+    if (
+      (values.input !== undefined && commands[name].diagnose !== undefined) ||
+      (values.json && !accepted.includes("--json")) ||
+      (values["no-discovery"] && !accepted.includes("--no-discovery"))
+    ) {
+      throw new UsageError(usage);
+    }
+    command = name;
     input = values.input;
+    diagnoseOptions = { json: values.json === true, discovery: values["no-discovery"] !== true };
   } catch (error) {
     console.error(error instanceof UsageError ? error.message : usage);
     return exitCodes.usage;
@@ -230,6 +301,12 @@ async function main(): Promise<number> {
       controller.abort();
     });
   try {
+    const { diagnose } = commands[command];
+    if (diagnose !== undefined) {
+      cancelOn("SIGINT", exitCodes.cancelled);
+      cancelOn("SIGTERM", exitCodes.terminated);
+      return await diagnose({ ...diagnoseOptions, signal: controller.signal });
+    }
     const engine = createDecisionEngine();
     if (command === "serve") {
       if (input !== undefined) throw new UsageError(usage);

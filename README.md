@@ -588,12 +588,28 @@ verdict gate --help
 | 3         | Configuration error.                                                                                 |
 | 4         | Provider or decision failure: timeout, transport, HTTP, invalid response, overload, or output limit. |
 | 5         | `validate` found that the state does not match the template. The JSON reports `valid: false`.        |
+| 6         | `doctor` found a failed check.                                                                       |
 | 130       | Cancelled with SIGINT.                                                                               |
 | 143       | Cancelled with SIGTERM. Windows does not send SIGTERM.                                               |
 
 A decision is a result, not a failure, so these exit 0: a `block` answer, a `block` or `review` gate or action policy, a `failed` action-policy result, an abstained cascade, a disagreeing consensus or one without quorum, and a `partial` batch with failed items. Read the JSON to act on them.
 
 A cancelled call writes no result and exits 130 or 143, also while it waits for stdin. This applies even to a `partial` batch and to an action policy, which the SDK returns as a result with cancelled items or a `failed` status.
+
+### Diagnostics
+
+Three commands check a setup without running inference. They write text for a terminal, or JSON with `--json`. They read the same environment variables as the MCP server and do not load a `.env` file, so run them with the environment that your MCP host passes to the server. They take no request, so they reject `--input` with exit 2.
+
+```bash
+verdict doctor
+verdict doctor --no-discovery --json
+verdict config show
+verdict models list --json
+```
+
+- `verdict doctor` checks the Node.js version, the configuration, local-only mode, telemetry, and each allowed provider. For a provider it checks the settings first: the API key of a hosted provider, the model allowlist, and local-only mode. It then uses one discovery request to check that the provider is reachable, accepts the credentials, has the default model, and that the model supports decisions. For Ollama it also reports the model revision. After the first failed step, the later steps show `skip`. A failure on the default provider is `fail`. A failure on another allowed provider is `warn`. `--no-discovery` skips every discovery request, so `doctor` makes no network request and checks only the settings. It is not local-only mode, which limits where decisions run. `doctor` exits 3 for an invalid configuration, 6 when a check failed, and 0 otherwise, also with warnings.
+- `verdict config show` lists each setting with its source, `environment` or `default`, and its value. It shows `[redacted]` in place of an API key and of credentials in a URL. It lists names with a `DECISION_`, `TYPESAFE_` or `OPENCODE_GO_` prefix that the package does not read, without their values, so you can find a typo. It exits 3 when the configuration is invalid.
+- `verdict models list` lists the models that each provider reports, with readiness, locality and revision, and the providers that report no models with their readiness. It uses the same discovery request as `providers`.
 
 ## Coding-agent integrations
 
@@ -643,6 +659,7 @@ flowchart TD
 - `src/action-policy.ts` checks the scope in `src/policy/scope.ts`, applies the profile in `policies/`, and sends a hosted provider only the reduced view from `src/policy/payload.ts`. It then evaluates the answers locally.
 - `src/providers/index.ts` selects the adapter and applies the provider and model allowlists. Each adapter sends requests to its own endpoint. TypeSafe and OpenCode Go share `src/providers/system-one.ts`.
 - `src/telemetry/` appends one event per inference call when `DECISION_TELEMETRY_FILE` is set.
+- `src/diagnostics.ts` builds the reports of the CLI `doctor`, `config show` and `models list` commands from the settings and provider discovery. It never runs inference.
 
 ## Add another provider
 

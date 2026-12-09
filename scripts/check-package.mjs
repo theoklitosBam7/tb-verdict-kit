@@ -84,7 +84,6 @@ const fakeEnv = {
   OLLAMA_DECISION_MODEL: "fixture:1b",
   OLLAMA_ALLOWED_MODELS: "fixture:1b,d1-omni:600m,d3:4b,strands-decider:2b",
 };
-const commandsWithoutRequest = ["serve", "providers", "templates"];
 const template = { id: "engineering.task-route", version: 1 };
 
 function runFakeCli(project, args, input = "") {
@@ -111,14 +110,17 @@ function checkCliHelp(verdict, project, version) {
     .split("Commands:\n")[1]
     .split("\n\n")[0]
     .split("\n")
-    .map((line) => line.trim().split(" ")[0]);
+    .map((line) => line.trim().split(/\s{2,}/)[0]);
+  const requestCommands = [];
   for (const command of listed) {
-    const help = run([command, "--help"]);
+    const help = run([...command.split(" "), "--help"]);
     assert.equal(help.status, 0, `${command}: ${help.stderr}`);
-    const synopsis = commandsWithoutRequest.includes(command) ? "" : " [--input <file>]";
-    assert.ok(help.stdout.startsWith(`Usage: verdict ${command}${synopsis}\n`), command);
+    assert.ok(help.stdout.startsWith(`Usage: verdict ${command}`), command);
+    if (help.stdout.startsWith(`Usage: verdict ${command} [--input <file>]\n`)) {
+      requestCommands.push(command);
+    }
   }
-  return listed.filter((command) => !commandsWithoutRequest.includes(command));
+  return requestCommands;
 }
 
 // Runs each request command once, and providers, with the fake provider.
@@ -172,6 +174,31 @@ function checkCliCommands(project, requestCommands) {
   );
   assert.equal(failed.status, 4, failed.stderr);
   assert.equal(failed.stdout, "");
+}
+
+// The diagnostic commands work without settings, never print a secret, and doctor
+// --no-discovery makes no request. models list uses the fake provider.
+function checkCliDiagnostics(verdict, project) {
+  const run = (args, env = cleanEnv) =>
+    spawnSync(verdict, args, { cwd: project, env, encoding: "utf8" });
+  const settingsOnly = run(["doctor", "--no-discovery", "--json"]);
+  assert.equal(settingsOnly.status, 0, settingsOnly.stderr);
+  const report = JSON.parse(settingsOnly.stdout);
+  assert.equal(report.ok, true);
+  assert.equal(report.checks.find(({ name }) => name === "ollama reachable").status, "skip");
+  const shown = run(["config", "show", "--json"], {
+    ...cleanEnv,
+    TYPESAFE_API_KEY: "package-secret",
+  });
+  assert.equal(shown.status, 0, shown.stderr);
+  assert.doesNotMatch(shown.stdout, /package-secret/);
+  assert.equal(JSON.parse(shown.stdout).valid, true);
+  const models = runFakeCli(project, ["models", "list", "--json"]);
+  assert.equal(models.status, 0, models.stderr);
+  assert.ok(JSON.parse(models.stdout).models.some(({ name }) => name === "fixture:1b"));
+  const doctor = runFakeCli(project, ["doctor"]);
+  assert.equal(doctor.status, 0, doctor.stderr);
+  assert.match(doctor.stdout, /^PASS\s+ollama capability/m);
 }
 
 // SIGINT and SIGTERM cancel an in-flight decision with exit codes 130 and 143.
@@ -324,6 +351,8 @@ export async function assess(signal: AbortSignal) {
   checkCliCommands(project, requestCommands);
   step("cancelling a CLI decision");
   await checkCliCancellation(project);
+  step("running the CLI diagnostics");
+  checkCliDiagnostics(verdict, project);
 
   step("starting the MCP server");
   // The server must report the version of the installed package, not a copied constant.

@@ -30,8 +30,19 @@ process.on("newListener", (event) => {
 globalThis.fetch = async (url, request = {}) => {
   if (url === "http://127.0.0.1:11434/api/tags") {
     return Response.json({
-      models: [{ name: "fixture:1b", digest: "a".repeat(64), capabilities: ["decision"] }],
+      models: [
+        { name: "fixture:1b", digest: "a".repeat(64), capabilities: ["decision"] },
+        { name: "plain:1b", capabilities: ["completion"] },
+      ],
     });
+  }
+  // A second Ollama address whose model list returns an HTTP error.
+  if (url === "http://127.0.0.1:11435/api/tags") return new Response("", { status: 404 });
+  // TypeSafe discovery accepts any key except "bad-key".
+  if (url === "https://api.typesafe.ai/v1/models") {
+    const authorization = new Headers(request.headers).get("authorization");
+    if (authorization === "Bearer bad-key") return new Response("", { status: 401 });
+    return Response.json({ models: [{ name: "jev-latest" }] });
   }
   if (url !== "http://127.0.0.1:11434/v1/systemone") {
     throw new Error("Unexpected fixture endpoint.");
