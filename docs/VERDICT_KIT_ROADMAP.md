@@ -226,7 +226,9 @@ Priority is proposed user value and urgency, not an instruction to bypass prereq
 | VK-024 | Experimental semantic cache                    | P3       | L      | VK-009, VK-011, VK-014         | Post-1.0 candidate |
 | VK-025 | Stable contracts and 1.0 release audit         | P1       | L      | All approved 1.0-scope tasks   | 1.0                |
 
-VK-002 includes an early CLI parity subtask and a later evaluation packaging subtask; do not hold CLI parity until evaluation improvements are complete. VK-009 and VK-010 can proceed in parallel with v0.2 engineering work; no held-out runs without maintainer approval. VK-010 builds its report format and comparator on the v1 datasets, so it does not wait for VK-009; it extends to v2 datasets when they exist. VK-018 uses only the four PR templates that already exist; templates from VK-017 can be added to it later. VK-022 can show feedback in the VK-015 dashboard when that exists, but does not need it. VK-012 is P1 because it depends on calibrated evidence from VK-009 and VK-011, and the recorded v1 evidence is too small to support automatic selection (see §2.2). VK-024 is not required for 1.0. VK-023 and other optional integrations can be excluded from 1.0 by an explicit scope decision.
+VK-002 includes an early CLI parity subtask and a later evaluation packaging subtask; do not hold CLI parity until evaluation improvements are complete. VK-009 and VK-010 can proceed in parallel with v0.2 engineering work; no held-out runs without maintainer approval. VK-010 builds its report format and comparator on the v1 datasets, so it does not wait for VK-009; it extends to v2 datasets when they exist. VK-018 uses only the four PR templates that already exist; templates from VK-017 can be added to it later. VK-022 can show feedback in the VK-015 dashboard when that exists, but does not need it. VK-012 is P1 because it depends on calibrated evidence from VK-009 and VK-011, and the recorded v1 evidence is too small to support automatic selection (see §2.2). VK-024 is not required for 1.0. VK-023 and other optional integrations can be excluded from 1.0 by an explicit scope decision. VK-004 closes in a follow-up commit after VK-008, because its acceptance item 5 needs the OS matrix.
+
+The version commit and the tag of a release are not part of any VK task. When a release passes its exit gate in §10, the maintainer decides to release it and follows `docs/releasing.md`: a `chore(release): X.Y.Z` version commit, then an annotated `vX.Y.Z` tag. VK-025 is different: its own commit audits the contracts before the 1.0 release, and it does not set the version.
 
 ```mermaid
 flowchart LR
@@ -369,7 +371,8 @@ verdict eval --help
 
 ### VK-004 — Interactive setup, diagnostics and config inspection
 
-- [ ] **Status:** Proposed. **Commit:** `feat(cli): add interactive setup and environment diagnostics`
+- [ ] **Status:** In progress. Commits 1–3 are done; acceptance item 5 waits for VK-008. **Commits:** `feat(cli): add doctor, config show and models list`; `feat(cli): add init for environment examples`; `feat(cli): add host setup preview and apply`.
+- [ ] **Follow-up commit** (after VK-008): verify VK-004 on each supported OS, fix what the matrix finds, and tick this task.
 
 **Inspect:** `.env.example`, `src/config.ts`, `src/providers/discovery.ts`, `src/cli.ts`, `integrations/*/README.md`, `docs/compatibility.md`, `README.md`.
 
