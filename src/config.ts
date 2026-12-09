@@ -55,11 +55,14 @@ export type ProviderConfig = Readonly<{
   opencodeGo: HostedConfig;
 }>;
 
+export function isProviderId(value: string): value is ProviderId {
+  return providerIds.some((id) => id === value);
+}
+
 function parseProviderId(value: string, setting: string): ProviderId {
-  const provider = providerIds.find((id) => id === value);
-  if (!provider)
+  if (!isProviderId(value))
     throw new DecisionError("configuration", `${setting} must name a supported provider.`);
-  return provider;
+  return value;
 }
 
 function parseList(value: string): readonly string[] {
@@ -98,10 +101,14 @@ function parseTimeout(value: string | undefined, fallback: number, name: string)
   return timeout;
 }
 
+// The Ollama defaults, which `verdict init` also writes into its example.
+export const ollamaDefaultBaseUrl = "http://127.0.0.1:11434";
+export const ollamaDefaultModel = "d3:4b";
+
 function readOllama(env: NodeJS.ProcessEnv, localOnly: boolean): OllamaConfig {
   let url: URL;
   try {
-    url = new URL(env.OLLAMA_BASE_URL ?? "http://127.0.0.1:11434");
+    url = new URL(env.OLLAMA_BASE_URL ?? ollamaDefaultBaseUrl);
   } catch {
     throw new DecisionError(
       "configuration",
@@ -134,7 +141,10 @@ function readOllama(env: NodeJS.ProcessEnv, localOnly: boolean): OllamaConfig {
     baseUrl: url.href.replace(/\/+$/, ""),
     loopback,
     localOnly,
-    defaultModel: validateModelName(env.OLLAMA_DECISION_MODEL ?? "d3:4b", "OLLAMA_DECISION_MODEL"),
+    defaultModel: validateModelName(
+      env.OLLAMA_DECISION_MODEL ?? ollamaDefaultModel,
+      "OLLAMA_DECISION_MODEL",
+    ),
     allowedModels:
       env.OLLAMA_ALLOWED_MODELS === undefined ? undefined : parseList(env.OLLAMA_ALLOWED_MODELS),
     timeoutMs: parseTimeout(env.OLLAMA_TIMEOUT_MS, 120_000, "OLLAMA_TIMEOUT_MS"),
@@ -144,7 +154,7 @@ function readOllama(env: NodeJS.ProcessEnv, localOnly: boolean): OllamaConfig {
 
 type HostedSpec = Readonly<{ id: ProviderId; prefix: string; label: string; defaultModel: string }>;
 
-const hostedSpecs = [
+export const hostedSpecs = [
   { id: "typesafe", prefix: "TYPESAFE", label: "TypeSafe", defaultModel: "jev-latest" },
   { id: "opencode-go", prefix: "OPENCODE_GO", label: "OpenCode Go", defaultModel: "jev-1.14" },
 ] as const satisfies readonly HostedSpec[];

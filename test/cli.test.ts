@@ -323,6 +323,7 @@ const otherCommandsTested = new Set([
   "providers",
   "templates",
   "doctor",
+  "init",
   "config show",
   "models list",
 ]);
@@ -353,10 +354,11 @@ void test("--version and command help work without provider settings", () => {
   for (const command of listed) {
     const help = cli([...command.split(" "), "--help"], "", broken);
     assert.equal(help.status, 0, `${command}: ${help.stderr}`);
-    // A request command takes --input; the others show only their own options.
+    // A request command takes --input; the others show only their own options. Only
+    // --provider takes a value.
     const synopsis = requestCommandsTested.has(command)
       ? " \\[--input <file>\\]"
-      : "( \\[--[a-z-]+\\])*";
+      : "( \\[--[a-z-]+\\]| \\[--provider <id>\\])*";
     assert.match(help.stdout, new RegExp(`^Usage: verdict ${command}${synopsis}\n`), command);
   }
   // Any other --help still prints the general usage and succeeds, as it did before.

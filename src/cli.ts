@@ -13,6 +13,7 @@ import {
   runDoctor,
 } from "./diagnostics.js";
 import { DecisionError, type DecisionErrorCode } from "./errors.js";
+import { chooseProvider, envExample } from "./init.js";
 import { packageVersion } from "./package-info.js";
 
 const exitCodeHelp = `Exit codes: 0 success, 1 internal error, 2 usage or invalid input, 3 configuration error,
@@ -21,21 +22,26 @@ check, 130 cancelled by SIGINT, 143 cancelled by SIGTERM.`;
 
 // Every command, in help order. A command with a tool reads one JSON request in the
 // input shape of that MCP tool. A command with an answer writes what the answer returns
-// and exits 0. main() runs a command with diagnose before it loads the engine, and
+// and exits 0. main() runs a standalone command before it loads the engine, and
 // execute() handles the others.
 type Command = {
   summary: string;
   tool?: string;
   // The engine validates the request, so the CLI passes the parsed JSON through.
   answer?: (engine: DecisionEngine, request: never, call: CallOptions) => unknown;
-  // A diagnostic command loads the settings itself, so it can report invalid ones, and
-  // returns its exit code.
-  diagnose?: (options: DiagnoseOptions) => number | Promise<number>;
-  // The options a diagnostic command accepts, as its help shows them.
-  options?: Array<"--json" | "--no-discovery">;
+  // A standalone command loads only what it needs, so a diagnostic command can report
+  // invalid settings, and returns its exit code.
+  standalone?: (options: StandaloneOptions) => number | Promise<number>;
+  // The options a standalone command accepts, as its help shows them.
+  options?: Array<"--json" | "--no-discovery" | "--provider <id>">;
 };
 
-type DiagnoseOptions = { json: boolean; discovery: boolean; signal: AbortSignal };
+type StandaloneOptions = {
+  json: boolean;
+  discovery: boolean;
+  provider?: string;
+  signal: AbortSignal;
+};
 
 function writeJson(value: unknown) {
   process.stdout.write(JSON.stringify(value, null, 2) + "\n");
@@ -99,7 +105,7 @@ const commands: Record<string, Command> = {
   "config show": {
     summary: "Show each setting, its source and its redacted value.",
     options: ["--json"],
-    diagnose: ({ json }) => {
+    standalone: ({ json }) => {
       const report = inspectConfig(process.env);
       if (json) writeJson(report);
       else process.stdout.write(formatConfigReport(report) + "\n");
@@ -109,7 +115,7 @@ const commands: Record<string, Command> = {
   doctor: {
     summary: "Check the runtime, the settings and each provider's readiness.",
     options: ["--json", "--no-discovery"],
-    diagnose: async ({ json, discovery, signal }) => {
+    standalone: async ({ json, discovery, signal }) => {
       const report = await runDoctor({ env: process.env, discovery, signal });
       if (json) writeJson(report);
       else process.stdout.write(formatDoctorReport(report) + "\n");
@@ -120,10 +126,18 @@ const commands: Record<string, Command> = {
       return report.ok ? exitCodes.ok : exitCodes.unhealthy;
     },
   },
+  init: {
+    summary: "Write an example environment for one provider to stdout.",
+    options: ["--provider <id>"],
+    standalone: async ({ provider, signal }) => {
+      process.stdout.write(envExample(await chooseProvider(provider, signal)) + "\n");
+      return exitCodes.ok;
+    },
+  },
   "models list": {
     summary: "List the models each provider reports, with their readiness.",
     options: ["--json"],
-    diagnose: async ({ json, signal }) => {
+    standalone: async ({ json, signal }) => {
       const report = await listModels(createDecisionEngine(), signal);
       if (json) writeJson(report);
       else process.stdout.write(formatModelsReport(report) + "\n");
@@ -249,7 +263,7 @@ async function execute(
 async function main(): Promise<number> {
   let command: string | undefined;
   let input: string | undefined;
-  let diagnoseOptions = { json: false, discovery: true };
+  let standaloneOptions: Omit<StandaloneOptions, "signal"> = { json: false, discovery: true };
   try {
     const { values, positionals } = parseArgs({
       allowPositionals: true,
@@ -259,6 +273,7 @@ async function main(): Promise<number> {
         version: { type: "boolean" },
         json: { type: "boolean" },
         "no-discovery": { type: "boolean" },
+        provider: { type: "string" },
       },
     });
     // Help and the version need no settings, so they never load the engine.
@@ -276,17 +291,22 @@ async function main(): Promise<number> {
     }
     if (!known || values.version) throw new UsageError(usage);
     const accepted = commands[name].options ?? [];
-    // A diagnostic command takes no request, so --input is an unknown option for it.
+    // A standalone command takes no request, so --input is an unknown option for it.
     if (
-      (values.input !== undefined && commands[name].diagnose !== undefined) ||
+      (values.input !== undefined && commands[name].standalone !== undefined) ||
       (values.json && !accepted.includes("--json")) ||
-      (values["no-discovery"] && !accepted.includes("--no-discovery"))
+      (values["no-discovery"] && !accepted.includes("--no-discovery")) ||
+      (values.provider !== undefined && !accepted.includes("--provider <id>"))
     ) {
       throw new UsageError(usage);
     }
     command = name;
     input = values.input;
-    diagnoseOptions = { json: values.json === true, discovery: values["no-discovery"] !== true };
+    standaloneOptions = {
+      json: values.json === true,
+      discovery: values["no-discovery"] !== true,
+      provider: values.provider,
+    };
   } catch (error) {
     console.error(error instanceof UsageError ? error.message : usage);
     return exitCodes.usage;
@@ -301,11 +321,11 @@ async function main(): Promise<number> {
       controller.abort();
     });
   try {
-    const { diagnose } = commands[command];
-    if (diagnose !== undefined) {
+    const { standalone } = commands[command];
+    if (standalone !== undefined) {
       cancelOn("SIGINT", exitCodes.cancelled);
       cancelOn("SIGTERM", exitCodes.terminated);
-      return await diagnose({ ...diagnoseOptions, signal: controller.signal });
+      return await standalone({ ...standaloneOptions, signal: controller.signal });
     }
     const engine = createDecisionEngine();
     if (command === "serve") {

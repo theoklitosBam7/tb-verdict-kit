@@ -176,7 +176,7 @@ function checkCliCommands(project, requestCommands) {
   assert.equal(failed.stdout, "");
 }
 
-// The diagnostic commands work without settings, never print a secret, and doctor
+// The diagnostic commands and init work without settings, never print a secret, and doctor
 // --no-discovery makes no request. models list uses the fake provider.
 function checkCliDiagnostics(verdict, project) {
   const run = (args, env = cleanEnv) =>
@@ -196,6 +196,12 @@ function checkCliDiagnostics(verdict, project) {
   const models = runFakeCli(project, ["models", "list", "--json"]);
   assert.equal(models.status, 0, models.stderr);
   assert.ok(JSON.parse(models.stdout).models.some(({ name }) => name === "fixture:1b"));
+  const example = run(["init", "--provider", "ollama"]);
+  assert.equal(example.status, 0, example.stderr);
+  assert.match(example.stdout, /^DECISION_PROVIDER=ollama$/m);
+  const unchosen = run(["init"]);
+  assert.equal(unchosen.status, 2);
+  assert.equal(unchosen.stdout, "");
   const doctor = runFakeCli(project, ["doctor"]);
   assert.equal(doctor.status, 0, doctor.stderr);
   assert.match(doctor.stdout, /^PASS\s+ollama capability/m);

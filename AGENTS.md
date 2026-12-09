@@ -31,7 +31,7 @@ Before changing runtime behavior, read the modules that own it. The [Architectur
 - Keep gate evaluation local. Preserve the priority of `block` over `review` over `allow`.
 - Keep action-policy outcomes advisory. `allow` grants no permission, and the host's native permissions stay the authorization boundary. [ADR 0001](docs/adr/0001-advisory-action-policy.md) gives the reasons.
 - Send raw action-policy input only to approved local models. A hosted or unverified target receives only the reduced view from `src/policy/payload.ts`.
-- Reserve stdout for MCP protocol traffic in the server and for the JSON result in the CLI. Send diagnostics to stderr and redact credentials and sensitive payloads.
+- Reserve stdout for MCP protocol traffic in the server and for the result in the CLI: JSON for request commands and for diagnostic commands with `--json`, otherwise the text report or `verdict init` example. Send diagnostics to stderr and redact credentials and sensitive payloads.
 - Use `.js` extensions for relative imports, consistent with the NodeNext configuration.
 - Validate external data before relying on its structure. Use the existing Zod schemas and explicit narrowing.
 - Treat `dist/` as generated output. Make implementation changes in `src/` and run the build.
