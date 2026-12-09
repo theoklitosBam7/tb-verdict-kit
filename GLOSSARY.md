@@ -137,6 +137,14 @@ The minimum number of **Members** that must give a valid **Answer** before a **C
 The agent application, such as Codex, Claude Code or Pi, that runs a coding agent and owns the native permissions.
 _Avoid_: Client, IDE
 
+**Hook file**:
+A JSON file where a **Host** reads its hooks, such as `~/.codex/hooks.json` or `.claude/settings.json`. `verdict setup` adds the **Action policy** hook to it, and `verdict doctor --host` checks it.
+_Avoid_: Host config, settings, for the file that setup edits
+
+**Hook scope**:
+Where a **Hook file** applies: user (every project), project (one project, shared through the repository) or local (one project, on this machine only). `verdict setup --scope` selects it.
+_Avoid_: Bare "scope" in code, which is the **Scope** of a **Policy profile**
+
 **Action**:
 A tool call that a coding agent proposes and its **Host** has not run yet.
 _Avoid_: Operation, command; "action" for the result, which is the **Policy outcome**

@@ -14,6 +14,21 @@ import {
 } from "./diagnostics.js";
 import { DecisionError, type DecisionErrorCode } from "./errors.js";
 import { chooseProvider, envExample } from "./init.js";
+import {
+  applyHook,
+  formatApplied,
+  formatPiPreview,
+  formatPreview,
+  chooseHookFile,
+  hostIds,
+  hostSpecs,
+  isHostId,
+  piCommands,
+  planHook,
+  readHostVersion,
+  setupReport,
+  type HostId,
+} from "./setup.js";
 import { packageVersion } from "./package-info.js";
 
 const exitCodeHelp = `Exit codes: 0 success, 1 internal error, 2 usage or invalid input, 3 configuration error,
@@ -33,18 +48,55 @@ type Command = {
   // invalid settings, and returns its exit code.
   standalone?: (options: StandaloneOptions) => number | Promise<number>;
   // The options a standalone command accepts, as its help shows them.
-  options?: Array<"--json" | "--no-discovery" | "--provider <id>">;
+  options?: Option[];
 };
+
+// Every option of a standalone command, as help shows it.
+const optionFlags = {
+  json: "--json",
+  "no-discovery": "--no-discovery",
+  provider: "--provider <id>",
+  scope: "--scope <scope>",
+  file: "--file <path>",
+  apply: "--apply",
+  host: "--host <host>",
+} as const;
+
+type Option = (typeof optionFlags)[keyof typeof optionFlags];
 
 type StandaloneOptions = {
   json: boolean;
   discovery: boolean;
   provider?: string;
+  hookScope?: string;
+  file?: string;
+  apply: boolean;
+  host?: string;
   signal: AbortSignal;
 };
 
 function writeJson(value: unknown) {
   process.stdout.write(JSON.stringify(value, null, 2) + "\n");
+}
+
+// `verdict setup codex` and `verdict setup claude-code`. --file overrides --scope.
+function setupHook(host: HostId): Command {
+  return {
+    summary: `Preview or apply the action-policy hook for ${hostSpecs[host].label}.`,
+    options: ["--scope <scope>", "--file <path>", "--apply", "--json"],
+    standalone: ({ hookScope, file, apply, json }) => {
+      const version = readHostVersion(host);
+      const plan = planHook(host, chooseHookFile(host, { hookScope, file }, process.cwd()));
+      const applied = apply && !plan.present ? applyHook(plan) : undefined;
+      if (json) writeJson(setupReport(plan, version, applied));
+      else {
+        const report =
+          applied === undefined ? formatPreview(plan, version) : formatApplied(host, applied);
+        process.stdout.write(report + "\n");
+      }
+      return exitCodes.ok;
+    },
+  };
 }
 
 const commands: Record<string, Command> = {
@@ -114,9 +166,12 @@ const commands: Record<string, Command> = {
   },
   doctor: {
     summary: "Check the runtime, the settings and each provider's readiness.",
-    options: ["--json", "--no-discovery"],
-    standalone: async ({ json, discovery, signal }) => {
-      const report = await runDoctor({ env: process.env, discovery, signal });
+    options: ["--json", "--no-discovery", "--host <host>"],
+    standalone: async ({ json, discovery, host, signal }) => {
+      if (host !== undefined && !isHostId(host)) {
+        throw new DecisionError("invalid_request", `Choose --host ${hostIds.join(", ")}.`);
+      }
+      const report = await runDoctor({ env: process.env, discovery, signal, host });
       if (json) writeJson(report);
       else process.stdout.write(formatDoctorReport(report) + "\n");
       const invalid = report.checks.some(
@@ -134,6 +189,18 @@ const commands: Record<string, Command> = {
       return exitCodes.ok;
     },
   },
+  "setup codex": setupHook("codex"),
+  "setup claude-code": setupHook("claude-code"),
+  "setup pi": {
+    summary: "Preview the MCP server and policy extension commands for Pi.",
+    options: ["--json"],
+    standalone: ({ json }) => {
+      const version = readHostVersion("pi");
+      if (json) writeJson({ host: "pi", ...version, commands: piCommands() });
+      else process.stdout.write(formatPiPreview(version) + "\n");
+      return exitCodes.ok;
+    },
+  },
   "models list": {
     summary: "List the models each provider reports, with their readiness.",
     options: ["--json"],
@@ -146,13 +213,16 @@ const commands: Record<string, Command> = {
   },
 };
 
+// Two spaces separate the longest command name from its summary.
+const nameWidth = Math.max(...Object.keys(commands).map((name) => name.length)) + 2;
+
 const usage = `Usage: verdict <command> [--input <file>]
        verdict <command> --help
        verdict --version
 
 Commands:
 ${Object.entries(commands)
-  .map(([name, { summary }]) => `  ${name.padEnd(15)}${summary}`)
+  .map(([name, { summary }]) => `  ${name.padEnd(nameWidth)}${summary}`)
   .join("\n")}
 
 Commands that take a request read JSON from --input or from stdin. Results go to stdout
@@ -263,7 +333,11 @@ async function execute(
 async function main(): Promise<number> {
   let command: string | undefined;
   let input: string | undefined;
-  let standaloneOptions: Omit<StandaloneOptions, "signal"> = { json: false, discovery: true };
+  let standaloneOptions: Omit<StandaloneOptions, "signal"> = {
+    json: false,
+    discovery: true,
+    apply: false,
+  };
   try {
     const { values, positionals } = parseArgs({
       allowPositionals: true,
@@ -274,6 +348,10 @@ async function main(): Promise<number> {
         json: { type: "boolean" },
         "no-discovery": { type: "boolean" },
         provider: { type: "string" },
+        scope: { type: "string" },
+        file: { type: "string" },
+        apply: { type: "boolean" },
+        host: { type: "string" },
       },
     });
     // Help and the version need no settings, so they never load the engine.
@@ -292,13 +370,14 @@ async function main(): Promise<number> {
     if (!known || values.version) throw new UsageError(usage);
     const accepted = commands[name].options ?? [];
     // A standalone command takes no request, so --input is an unknown option for it.
-    if (
-      (values.input !== undefined && commands[name].standalone !== undefined) ||
-      (values.json && !accepted.includes("--json")) ||
-      (values["no-discovery"] && !accepted.includes("--no-discovery")) ||
-      (values.provider !== undefined && !accepted.includes("--provider <id>"))
-    ) {
+    if (values.input !== undefined && commands[name].standalone !== undefined) {
       throw new UsageError(usage);
+    }
+    for (const [option, flag] of Object.entries(optionFlags)) {
+      const given = values[option as keyof typeof optionFlags];
+      if (given !== undefined && given !== false && !accepted.includes(flag)) {
+        throw new UsageError(usage);
+      }
     }
     command = name;
     input = values.input;
@@ -306,6 +385,10 @@ async function main(): Promise<number> {
       json: values.json === true,
       discovery: values["no-discovery"] !== true,
       provider: values.provider,
+      hookScope: values.scope,
+      file: values.file,
+      apply: values.apply === true,
+      host: values.host,
     };
   } catch (error) {
     console.error(error instanceof UsageError ? error.message : usage);

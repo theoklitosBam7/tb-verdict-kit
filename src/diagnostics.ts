@@ -13,6 +13,7 @@ import { DecisionError } from "./errors.js";
 import { nodeRequirement } from "./package-info.js";
 import { approvedModels } from "./providers/discovery.js";
 import { createProviderRegistry, type ProviderRegistry } from "./providers/index.js";
+import { hostCheckSteps, hostChecks, type HostId } from "./setup.js";
 import type { ModelReadiness, ProviderReadiness, ProviderStatus } from "./types.js";
 
 // Reports for `verdict config show`, `verdict doctor` and `verdict models list`. They read
@@ -180,6 +181,8 @@ export type DoctorOptions = {
   signal?: AbortSignal;
   // Defaults to the running Node.js version.
   nodeVersion?: string;
+  // The host whose hook configuration doctor also checks.
+  host?: HostId;
 };
 
 // The readiness steps of one provider, in the order discovery proves them. Only Ollama
@@ -280,6 +283,7 @@ export async function runDoctor({
   discovery,
   signal,
   nodeVersion = process.versions.node,
+  host,
 }: DoctorOptions): Promise<DoctorReport> {
   const checks = [runtimeCheck(nodeVersion)];
   const finish = (): DoctorReport => ({
@@ -299,7 +303,9 @@ export async function runDoctor({
   } catch (error) {
     if (!(error instanceof DecisionError)) throw error;
     checks.push({ name: "configuration", status: "fail", detail: error.message });
-    for (const name of ["local-only", "telemetry", ...providerIds.map((id) => `${id} settings`)]) {
+    const skipped = ["local-only", "telemetry", ...providerIds.map((id) => `${id} settings`)];
+    if (host !== undefined) skipped.push(...hostCheckSteps(host).map((step) => `${host} ${step}`));
+    for (const name of skipped) {
       checks.push({ name, status: "skip", detail: "The configuration is invalid." });
     }
     return finish();
@@ -339,6 +345,9 @@ export async function runDoctor({
     }
     const status = await registry.getProvider(id).available(signal);
     checks.push(...readinessChecks(id, status, failure));
+  }
+  if (host !== undefined) {
+    checks.push(...hostChecks(host, registry.actionPolicyTimeoutMs, process.cwd()));
   }
   return finish();
 }

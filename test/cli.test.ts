@@ -324,6 +324,9 @@ const otherCommandsTested = new Set([
   "templates",
   "doctor",
   "init",
+  "setup codex",
+  "setup claude-code",
+  "setup pi",
   "config show",
   "models list",
 ]);
@@ -355,10 +358,11 @@ void test("--version and command help work without provider settings", () => {
     const help = cli([...command.split(" "), "--help"], "", broken);
     assert.equal(help.status, 0, `${command}: ${help.stderr}`);
     // A request command takes --input; the others show only their own options. Only
-    // --provider takes a value.
+    // these options take a value.
+    const valued = ["--provider <id>", "--scope <scope>", "--file <path>", "--host <host>"];
     const synopsis = requestCommandsTested.has(command)
       ? " \\[--input <file>\\]"
-      : "( \\[--[a-z-]+\\]| \\[--provider <id>\\])*";
+      : `( \\[--[a-z-]+\\]|${valued.map((option) => ` \\[${option}\\]`).join("|")})*`;
     assert.match(help.stdout, new RegExp(`^Usage: verdict ${command}${synopsis}\n`), command);
   }
   // Any other --help still prints the general usage and succeeds, as it did before.
