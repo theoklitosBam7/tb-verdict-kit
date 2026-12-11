@@ -5,7 +5,9 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 const file = (path: string) => fileURLToPath(new URL(path, import.meta.url));
-const providerFixture = ["--import", "tsx", "--import", file("./fixtures/cli-provider.mjs")];
+// --import takes a URL, because Node.js on Windows rejects an absolute path.
+const fixtureUrl = (path: string) => new URL(path, import.meta.url).href;
+const providerFixture = ["--import", "tsx", "--import", fixtureUrl("./fixtures/cli-provider.mjs")];
 const env = {
   DECISION_PROVIDER: "ollama",
   OLLAMA_DECISION_MODEL: "fixture:1b",
@@ -226,7 +228,7 @@ void test("doctor --no-discovery makes no network request", () => {
     DECISION_ALLOWED_PROVIDERS: "ollama,typesafe",
     TYPESAFE_API_KEY: "key",
   };
-  const loader = ["--import", "tsx", "--import", file("./fixtures/no-network.mjs")];
+  const loader = ["--import", "tsx", "--import", fixtureUrl("./fixtures/no-network.mjs")];
   const { check, report, ...result } = doctor(settings, ["--no-discovery"], loader);
   assert.equal(result.status, 0, result.stderr);
   assert.doesNotMatch(result.stderr, /network used/);

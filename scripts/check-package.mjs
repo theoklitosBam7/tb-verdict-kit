@@ -77,7 +77,8 @@ async function checkMcpServer(command, args, cwd, version) {
 }
 
 // The fixture replaces the loopback Ollama API, so the CLI checks call no real model.
-const fixture = join(root, "test/fixtures/cli-provider.mjs");
+// --import takes a URL, because Node.js on Windows rejects an absolute path.
+const fixture = new URL("../test/fixtures/cli-provider.mjs", import.meta.url).href;
 const fakeEnv = {
   ...cleanEnv,
   DECISION_PROVIDER: "ollama",

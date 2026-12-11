@@ -356,7 +356,7 @@ void test("the CLI writes an exclusive machine-readable report through the provi
         "--import",
         "tsx",
         "--import",
-        file("./fixtures/eval-provider.mjs"),
+        new URL("./fixtures/eval-provider.mjs", import.meta.url).href,
         file("../eval/cli.ts"),
         "--dataset",
         file("../eval/fixtures/smoke.v1.jsonl"),

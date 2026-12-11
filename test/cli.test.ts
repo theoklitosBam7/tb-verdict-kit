@@ -14,7 +14,13 @@ const env = {
   OLLAMA_DECISION_MODEL: "fixture:1b",
   OLLAMA_ALLOWED_MODELS: "fixture:1b",
 };
-const loader = ["--import", "tsx", "--import", file("./fixtures/cli-provider.mjs")];
+// --import takes a URL, because Node.js on Windows rejects an absolute path.
+const loader = [
+  "--import",
+  "tsx",
+  "--import",
+  new URL("./fixtures/cli-provider.mjs", import.meta.url).href,
+];
 const template = { id: "engineering.task-route", version: 1 };
 
 function cli(args: string[], input = "", extraEnv: NodeJS.ProcessEnv = {}) {
