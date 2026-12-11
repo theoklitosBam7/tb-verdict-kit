@@ -1,6 +1,6 @@
 # Pi integration
 
-Compatibility target: Pi 1.7.0 (`@earendil-works/pi-coding-agent`).
+Compatibility target: Pi 1.9.1 (`@earendil-works/pi-coding-agent`).
 
 ## Prerequisites
 

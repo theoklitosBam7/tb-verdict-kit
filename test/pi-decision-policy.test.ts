@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
 import { dirname, resolve } from "node:path";
 import test from "node:test";
 import { fileURLToPath, pathToFileURL } from "node:url";
 
 import type { ExtensionAPI } from "@earendil-works/pi-coding-agent";
+import * as z from "zod/v4";
 
 import {
   ACTION_POLICY_MODULE_ENV,
@@ -579,4 +581,51 @@ void test("Pi status reports a failed check and the configured failure mode stil
     statuses.at(-1) ?? "",
     /^Decision policy: ✗ failed \(block\) · edit: src\/environments\/environment\.prod\.ts · \d+\.\d s$/,
   );
+});
+
+// Strict, so a field that Pi renames, adds or drops fails here and prompts a new recording.
+const piFixture = z
+  .object({
+    host: z.literal("pi"),
+    version: z.string(),
+    records: z
+      .array(
+        z.strictObject({
+          type: z.literal("tool_call"),
+          toolName: z.string(),
+          toolCallId: z.string(),
+          input: z.record(z.string(), z.json()),
+        }),
+      )
+      .min(1),
+  })
+  .parse(
+    JSON.parse(readFileSync(new URL("./fixtures/hosts/pi-1.9.1.json", import.meta.url), "utf8")),
+  );
+
+void test("recorded Pi tool calls reach the policy unchanged and a block stops each one", async () => {
+  for (const event of piFixture.records) {
+    const requests: Array<{ toolName: string; toolInput: unknown }> = [];
+    const handler = captureToolCallHandler((pi) =>
+      decisionPolicy(pi, {
+        env: {},
+        loadPolicy: async () => ({
+          isDecisionModelTool: () => false,
+          async evaluateActionPolicy(request) {
+            requests.push({ toolName: request.toolName, toolInput: request.toolInput });
+            return { action: "block" as const, reasons: ["recorded"] };
+          },
+        }),
+      }),
+    );
+    const result = await handler(event, {
+      hasUI: true,
+      ui: { notify() {}, confirm: async () => assert.fail("a block must not prompt") },
+    });
+    assert.deepEqual(requests, [{ toolName: event.toolName, toolInput: event.input }]);
+    assert.deepEqual(result, {
+      block: true,
+      reason: "Decision model policy blocked this tool call: recorded",
+    });
+  }
 });

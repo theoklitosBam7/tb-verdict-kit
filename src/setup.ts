@@ -66,7 +66,7 @@ export const hostSpecs: Record<HostId, HostSpec> = {
   codex: {
     label: "Codex",
     program: "codex",
-    checkedVersion: "0.172.0",
+    checkedVersion: "0.177.1",
     files: {
       user: () => join(process.env.CODEX_HOME ?? join(homedir(), ".codex"), "hooks.json"),
       project: (cwd) => join(cwd, ".codex", "hooks.json"),
@@ -89,7 +89,7 @@ export const hostSpecs: Record<HostId, HostSpec> = {
   pi: {
     label: "Pi",
     program: "pi",
-    checkedVersion: "1.7.0",
+    checkedVersion: "1.9.1",
     files: {},
     readme: "integrations/pi/README.md",
   },

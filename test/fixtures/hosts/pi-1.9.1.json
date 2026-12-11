@@ -1,0 +1,25 @@
+{
+  "host": "pi",
+  "version": "1.9.1",
+  "recorded": "2026-12-11",
+  "note": "tool_call events that an extension received in `pi -p` with opencode-go/deepseek-v4.1-flash. Tool call IDs are replaced.",
+  "records": [
+    {
+      "type": "tool_call",
+      "toolName": "bash",
+      "toolCallId": "call_fixture0",
+      "input": {
+        "command": "echo s22-probe"
+      }
+    },
+    {
+      "type": "tool_call",
+      "toolName": "write",
+      "toolCallId": "call_fixture1",
+      "input": {
+        "path": "notes.txt",
+        "content": "hello\n"
+      }
+    }
+  ]
+}

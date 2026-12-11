@@ -450,7 +450,7 @@ flowchart TD
 
 ### VK-008 — Cross-platform CI and host compatibility tests
 
-- [ ] **Status:** In progress. Commit 1 is done; commit 2 adds the Codex and Pi host fixtures, the contract tests and the host upgrade procedure. macOS and Windows run Node.js 24 only, to limit the use of queued runners; the pinned development version stays on Linux. Windows is tested, not supported. **Commits:** `ci: run tests on macOS and Windows`; `ci: verify supported operating systems and host contracts`.
+- [x] **Status:** Done. Codex 0.177.1 and Pi 1.9.1 are recorded as host fixtures. macOS and Windows run Node.js 24 only, to limit the use of queued runners; the pinned development version stays on Linux. Windows is tested, not supported, and a release does not wait for macOS ([ADR 0003](adr/0003-limit-macos-and-windows-ci.md)). **Commits:** `ci: run tests on macOS and Windows`; `ci: verify supported operating systems and host contracts`.
 
 **Inspect:** `.github/workflows/ci.yml`, `.github/workflows/os-matrix.yml`, `.github/workflows/release.yml`, `.node-version`, `package.json`, `test/fixtures/hosts/`, `test/mcp.test.ts`, `test/pi-decision-policy.test.ts`, `docs/compatibility.md`.
 

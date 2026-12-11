@@ -29,7 +29,7 @@ function sandbox(t: TestContext, versions: Record<string, string> = {}): Sandbox
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const box = { home: join(root, "home"), project: join(root, "project"), bin: join(root, "bin") };
   for (const directory of Object.values(box)) mkdirSync(directory);
-  const output = { claude: "2.1.333 (Claude Code)", codex: "codex-cli 0.172.0", ...versions };
+  const output = { claude: "2.1.333 (Claude Code)", codex: "codex-cli 0.177.1", ...versions };
   for (const [program, version] of Object.entries(output)) {
     const path = join(box.bin, program);
     writeFileSync(path, `#!/bin/sh\necho '${version}'\n`);
@@ -279,7 +279,7 @@ void test("setup warns about a newer host and needs an explicit file", (t) => {
 });
 
 void test("setup pi only previews the commands", (t) => {
-  const box = sandbox(t, { pi: "1.7.0" });
+  const box = sandbox(t, { pi: "1.9.1" });
   const shown = verdict(box, ["setup", "pi"]);
   assert.equal(shown.status, 0, shown.stderr);
   assert.match(shown.stdout, /^ {2}pi mcp add decision-models --exposure codemode/m);
@@ -289,7 +289,7 @@ void test("setup pi only previews the commands", (t) => {
   assert.equal(json.status, 0, json.stderr);
   const report = JSON.parse(json.stdout) as { host: string; version: string; commands: string[] };
   assert.equal(report.host, "pi");
-  assert.equal(report.version, "1.7.0");
+  assert.equal(report.version, "1.9.1");
   assert.match(report.commands[0], /^pi mcp add decision-models /);
   assert.match(report.commands[1], /^ln -s .+decision-policy\.ts /);
   assert.deepEqual(filesUnder(box.home), []);
@@ -325,6 +325,20 @@ void test("setup checks the host versions in docs/compatibility.md", async () =>
       "m",
     );
     assert.match(table, row, label);
+  }
+});
+
+// Each checked host version has a fixture recorded from that version, so an upgrade
+// records the host again before it moves the checked version.
+void test("each checked host version has a recorded host fixture", async () => {
+  const { hostSpecs } = await import("../src/setup.js");
+  for (const [host, { checkedVersion }] of Object.entries(hostSpecs)) {
+    const path = file(`./fixtures/hosts/${host}-${checkedVersion}.json`);
+    const fixture = JSON.parse(readFileSync(path, "utf8")) as { host: string; version: string };
+    assert.deepEqual(
+      { host: fixture.host, version: fixture.version },
+      { host, version: checkedVersion },
+    );
   }
 });
 

@@ -23,13 +23,21 @@ Windows differs from Linux and macOS in ways that the tests and the CLI do not h
 
 ## Versions
 
-| Host        | Integration                                                | Checked version | Status    | Fixtures and tests                                                                                    |
-| ----------- | ---------------------------------------------------------- | --------------- | --------- | ----------------------------------------------------------------------------------------------------- |
-| Codex CLI   | [`mcp_tool` PreToolUse hook](../integrations/codex/)       | 0.172.0         | Supported | `test/mcp.test.ts` (Codex hook output, matcher, failure modes, observe and disabled modes)            |
-| Pi          | [`tool_call` extension](../integrations/pi/)               | 1.7.0           | Supported | `test/pi-decision-policy.test.ts`                                                                     |
-| Claude Code | [`mcp_tool` PreToolUse hook](../integrations/claude-code/) | 2.1.333         | Supported | `test/mcp.test.ts` with the recorded hook arguments in `test/fixtures/hosts/claude-code-2.1.333.json` |
+| Host        | Integration                                                | Checked version | Status    | Fixtures and tests                                                                                            |
+| ----------- | ---------------------------------------------------------- | --------------- | --------- | ------------------------------------------------------------------------------------------------------------- |
+| Codex CLI   | [`mcp_tool` PreToolUse hook](../integrations/codex/)       | 0.177.1         | Supported | `test/mcp.test.ts` with the recorded hook input and arguments in `test/fixtures/hosts/codex-0.177.1.json`     |
+| Pi          | [`tool_call` extension](../integrations/pi/)               | 1.9.1           | Supported | `test/pi-decision-policy.test.ts` with the recorded `tool_call` events in `test/fixtures/hosts/pi-1.9.1.json` |
+| Claude Code | [`mcp_tool` PreToolUse hook](../integrations/claude-code/) | 2.1.333         | Supported | `test/mcp.test.ts` with the recorded hook arguments in `test/fixtures/hosts/claude-code-2.1.333.json`         |
 
-Recheck a host after you upgrade it. Hook formats and failure behavior change between releases.
+Hook formats and failure behavior change between host releases. The failure table below was checked with the versions in its header, which can be older than the checked versions.
+
+### Upgrade a host
+
+1. Record the new version in a scratch home, so your own configuration stays unchanged: for Codex, a `CODEX_HOME` with a command hook that saves the `PreToolUse` stdin and an `mcp_tool` hook that saves its arguments; for Pi, an `--agent-dir` with an extension that saves each `tool_call` event; for Claude Code, a `--settings` file with the same two hooks. Ask the host to run `echo s22-probe` and to write `notes.txt`.
+2. Save the records as `test/fixtures/hosts/<host>-<version>.json`. Replace session, turn and tool call IDs and local paths, as the existing fixtures do.
+3. Change the checked version in `src/setup.ts`, the fixture path in the host's contract test, the fake host version in `test/setup.test.ts`, the compatibility target in `integrations/<host>/README.md` where the README states one, and the row above. Leave a README line that says a behavior was verified with a version until step 5 rechecks it. The setup tests fail with "older than … the version Verdict Kit checked" when a fake host version stays behind. Tests fail when a fixture is missing for a checked version, or when the host renames, adds or drops a field.
+4. Run `pnpm test`. When a contract test fails, update the integration and its hook file, not only the fixture.
+5. To recheck the failure table, repeat the smoke runs in the sections below and update the table header.
 
 ## Result mapping
 
@@ -40,6 +48,10 @@ Recheck a host after you upgrade it. Hook formats and failure behavior change be
 | `block`       | `deny`                                                                 | Blocks the call.                                     | `deny`                                       |
 
 Codex does not support `permissionDecision: "ask"` for `PreToolUse`, so a Codex review cannot force an approval dialog. Claude Code and Pi can ask the user.
+
+Codex passes `${tool_input}` to an `mcp_tool` hook as an object, and Claude Code passes it as JSON text. The policy tool accepts both.
+
+The Pi extension does not read `DECISION_ACTION_POLICY_CONSENSUS`, so Pi always uses one model. Codex and Claude Code use the consensus profile when the server sets it.
 
 ## Failures
 

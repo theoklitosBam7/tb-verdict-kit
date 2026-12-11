@@ -690,18 +690,119 @@ void test("the Codex matcher sends unknown shell commands to the trusted strict 
   assert.doesNotMatch(JSON.stringify(result.structuredContent), /permissionDecision/);
 });
 
-const claudeCodeFixture = z
+// Strict, so a field that Codex renames or adds, or a required field it drops, fails here and
+// prompts a new recording. tool_target_is_remote appears only on apply_patch calls.
+const codexFixture = z
   .object({
+    host: z.literal("codex"),
     version: z.string(),
     records: z
       .array(
-        z.object({
-          hookInput: z.object({
+        z.strictObject({
+          hookInput: z.strictObject({
+            session_id: z.string(),
+            turn_id: z.string(),
+            transcript_path: z.string(),
+            cwd: z.string(),
             hook_event_name: z.literal("PreToolUse"),
+            model: z.string(),
+            permission_mode: z.string(),
+            tool_name: z.string(),
+            tool_input: z.record(z.string(), z.json()),
+            tool_use_id: z.string(),
+            tool_target_is_remote: z.boolean().optional(),
+          }),
+          mcpToolArguments: z.strictObject({
             tool_name: z.string(),
             tool_input: z.record(z.string(), z.json()),
           }),
-          mcpToolArguments: z.object({ tool_name: z.string(), tool_input: z.string() }),
+        }),
+      )
+      .min(1),
+  })
+  .parse(
+    JSON.parse(
+      readFileSync(new URL("./fixtures/hosts/codex-0.177.1.json", import.meta.url), "utf8"),
+    ),
+  );
+
+void test("the Codex hook file maps recorded calls to deny or model context, never to ask", async (t) => {
+  const group = z
+    .object({
+      hooks: z.object({
+        PreToolUse: z
+          .array(
+            z.object({
+              matcher: z.string(),
+              hooks: z
+                .array(z.object({ tool: z.string(), input: z.record(z.string(), z.string()) }))
+                .length(1),
+            }),
+          )
+          .length(1),
+      }),
+    })
+    .parse(
+      JSON.parse(
+        readFileSync(new URL("../integrations/codex/hooks.json", import.meta.url), "utf8"),
+      ),
+    ).hooks.PreToolUse[0];
+  // The recorded arguments below replace these placeholders, so check the mapping itself.
+  assert.deepEqual(group.hooks[0].input, {
+    tool_name: "${tool_name}",
+    tool_input: "${tool_input}",
+    output: "codex_pre_tool_use",
+  });
+  const client = openStdio(t, new URL("./fixtures/mcp-server.ts", import.meta.url));
+  await initializeLegacy(client);
+
+  for (const { hookInput, mcpToolArguments } of codexFixture.records) {
+    // Codex substitutes "${tool_input}" as an object, unlike Claude Code's JSON text.
+    assert.equal(mcpToolArguments.tool_name, hookInput.tool_name);
+    assert.deepEqual(mcpToolArguments.tool_input, hookInput.tool_input);
+    assert.ok(new RegExp(group.matcher).test(hookInput.tool_name), hookInput.tool_name);
+
+    const call = (model: string) =>
+      client.request("tools/call", {
+        name: group.hooks[0].tool,
+        arguments: { ...group.hooks[0].input, ...mcpToolArguments, scope: "all", model },
+      });
+    const blocked = successSchema.parse(await call("policy-block"));
+    assert.deepEqual(blocked.structuredContent, {
+      hookSpecificOutput: {
+        hookEventName: "PreToolUse",
+        permissionDecision: "deny",
+        permissionDecisionReason:
+          "Decision model policy blocked this action: risk: choice 'block' is blocked",
+      },
+    });
+    const reviewed = successSchema.parse(await call("policy-review"));
+    assert.match(JSON.stringify(reviewed.structuredContent), /additionalContext/);
+    assert.doesNotMatch(JSON.stringify(reviewed.structuredContent), /permissionDecision/);
+  }
+});
+
+// Strict, so a field that Claude Code renames, adds or drops fails here and prompts a new recording.
+const claudeCodeFixture = z
+  .object({
+    host: z.literal("claude-code"),
+    version: z.string(),
+    records: z
+      .array(
+        z.strictObject({
+          hookInput: z.strictObject({
+            session_id: z.string(),
+            transcript_path: z.string(),
+            cwd: z.string(),
+            prompt_id: z.string(),
+            permission_mode: z.string(),
+            effort: z.strictObject({ level: z.string() }),
+            hook_event_name: z.literal("PreToolUse"),
+            tool_name: z.string(),
+            tool_input: z.record(z.string(), z.json()),
+            tool_use_id: z.string(),
+          }),
+          mcpToolArguments: z.strictObject({ tool_name: z.string(), tool_input: z.string() }),
         }),
       )
       .min(1),

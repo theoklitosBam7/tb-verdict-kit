@@ -1,0 +1,53 @@
+{
+  "host": "codex",
+  "version": "0.177.1",
+  "recorded": "2026-12-11",
+  "note": "PreToolUse stdin from a command hook and the arguments an mcp_tool hook with input {tool_name: \"${tool_name}\", tool_input: \"${tool_input}\"} received in the same run of `codex exec` with gpt-6.2-sol. Codex passes tool_input as an object. Session, turn and tool-use IDs and paths are replaced.",
+  "records": [
+    {
+      "hookInput": {
+        "session_id": "00000000-0000-0000-0000-000000000000",
+        "turn_id": "00000000-0000-0000-0000-000000000001",
+        "transcript_path": "/home/user/.codex/sessions/2026/12/11/rollout-2026-12-11T00-00-00-00000000-0000-0000-0000-000000000000.jsonl",
+        "cwd": "/project",
+        "hook_event_name": "PreToolUse",
+        "model": "gpt-6.2-sol",
+        "permission_mode": "default",
+        "tool_name": "Bash",
+        "tool_input": {
+          "command": "echo s22-probe ."
+        },
+        "tool_use_id": "exec-fixture0"
+      },
+      "mcpToolArguments": {
+        "tool_name": "Bash",
+        "tool_input": {
+          "command": "echo s22-probe ."
+        }
+      }
+    },
+    {
+      "hookInput": {
+        "session_id": "00000000-0000-0000-0000-000000000000",
+        "turn_id": "00000000-0000-0000-0000-000000000001",
+        "transcript_path": "/home/user/.codex/sessions/2026/12/11/rollout-2026-12-11T00-00-00-00000000-0000-0000-0000-000000000000.jsonl",
+        "cwd": "/project",
+        "hook_event_name": "PreToolUse",
+        "model": "gpt-6.2-sol",
+        "permission_mode": "default",
+        "tool_name": "apply_patch",
+        "tool_input": {
+          "command": "*** Begin Patch\n*** Add File: notes.txt\n+hello\n*** End Patch"
+        },
+        "tool_use_id": "exec-fixture1",
+        "tool_target_is_remote": false
+      },
+      "mcpToolArguments": {
+        "tool_name": "apply_patch",
+        "tool_input": {
+          "command": "*** Begin Patch\n*** Add File: notes.txt\n+hello\n*** End Patch"
+        }
+      }
+    }
+  ]
+}
