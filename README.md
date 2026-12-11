@@ -67,7 +67,7 @@ For example, a team runs Codex with the MCP server for action-policy checks and 
 
 ## Requirements
 
-- [Node.js](https://nodejs.org) 24 or later (`engines` in `package.json`). CI tests the package with Node.js 24 and the development version pinned in `.node-version`, on Linux.
+- [Node.js](https://nodejs.org) 24 or later (`engines` in `package.json`). CI tests the package with Node.js 24 and the development version pinned in `.node-version` on Linux, and with Node.js 24 on macOS. Windows is tested, not supported. See [operating systems](docs/compatibility.md#operating-systems).
 - To build from source: [pnpm](https://pnpm.io) (pinned in `packageManager` in `package.json`)
 - For Ollama: Ollama and a decision model
 - For official TypeSafe AI: a `TYPESAFE_API_KEY`

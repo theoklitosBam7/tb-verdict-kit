@@ -450,9 +450,9 @@ flowchart TD
 
 ### VK-008 — Cross-platform CI and host compatibility tests
 
-- [ ] **Status:** Proposed. **Commit:** `ci: verify supported operating systems and host contracts`
+- [ ] **Status:** In progress. Commit 1 is done; commit 2 adds the Codex and Pi host fixtures, the contract tests and the host upgrade procedure. macOS and Windows run Node.js 24 only, to limit the use of queued runners; the pinned development version stays on Linux. Windows is tested, not supported. **Commits:** `ci: run tests on macOS and Windows`; `ci: verify supported operating systems and host contracts`.
 
-**Inspect:** `.github/workflows/ci.yml`, `.github/workflows/release.yml`, `.node-version`, `package.json`, `test/fixtures/hosts/`, `test/mcp.test.ts`, `test/pi-decision-policy.test.ts`, `docs/compatibility.md`.
+**Inspect:** `.github/workflows/ci.yml`, `.github/workflows/os-matrix.yml`, `.github/workflows/release.yml`, `.node-version`, `package.json`, `test/fixtures/hosts/`, `test/mcp.test.ts`, `test/pi-decision-policy.test.ts`, `docs/compatibility.md`.
 
 **Implementation:** Add macOS and Windows jobs with Node.js 24 and the pinned development version where supported. Start with deterministic tests for package installation, paths, permissions, CLI pipes and shutdown; keep Linux full checks. Use pinned action revisions, least privileges and frozen lockfile. Add sanitized versioned host fixtures for Codex, Claude Code and Pi; verify exact hook envelopes, matcher coverage, observe/disable semantics, error behavior, recursion and timeout mapping. Automate fixture/schema checks; live-host smoke tests are opt-in and separate. Update compatibility documentation with tested versions and caveats, including Codex review limitation and Pi consensus gap.
 

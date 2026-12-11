@@ -1,6 +1,24 @@
 # Host compatibility
 
-This page lists the agent hosts that the action-policy integrations support, the host versions they were checked against, and how each host applies a policy result. The model result is advisory. Each host's own permission system stays the authorization boundary.
+This page lists the operating systems that CI tests, the agent hosts that the action-policy integrations support, the host versions they were checked against, and how each host applies a policy result. The model result is advisory. Each host's own permission system stays the authorization boundary.
+
+## Operating systems
+
+| Operating system | Node.js                | Status                | CI                                                                                                               |
+| ---------------- | ---------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------- |
+| Linux            | 24 and `.node-version` | Supported             | Every push to `main` and every pull request: format, lint, types, build, tests and the package check             |
+| macOS            | 24                     | Supported             | Pushes to `main` that change files the checks read, manual runs and releases: build, tests and the package check |
+| Windows          | 24                     | Tested, not supported | Same triggers and checks as macOS, but a failure does not block a push or a release                              |
+
+The [OS matrix workflow](../.github/workflows/os-matrix.yml) runs the macOS and Windows jobs. A push to `main` starts it only when the push changes a file that the install, the build, the tests or the package check read, or the workflow itself. Manual runs and releases also start it. A commit that changes only other documentation does not start it. Start it by hand with `gh workflow run os-matrix.yml` when you need a result for such a commit.
+
+Windows differs from Linux and macOS in ways that the tests and the CLI do not handle. This list comes from reading the code, so it can be incomplete. The Windows job stops at its first failing step, so it does not show every failure either:
+
+- On Windows, a SIGINT or SIGTERM from another process ends the CLI without a signal that it can handle, so the exit codes 130 and 143 do not apply.
+- `verdict setup` sets file modes such as `0600`, which Windows does not apply.
+- `verdict setup` prints its rollback as an `mv` or `rm` command, which `cmd` does not have.
+- The setup tests start fake host programs as `sh` scripts, build `PATH` with `:`, and run the rollback with `/bin/sh`. They also set `HOME`, but on Windows the CLI finds the home directory from `USERPROFILE`.
+- The package check starts `pnpm`, `npm`, `mkdir` and `node_modules/.bin/verdict` by name without a shell. On Windows, `pnpm` and `npm` are `.cmd` shims, `mkdir` is a shell builtin, and `node_modules/.bin/verdict` is a `sh` script, so none of them start.
 
 ## Versions
 

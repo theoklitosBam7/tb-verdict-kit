@@ -1,0 +1,84 @@
+name: OS matrix
+
+# Builds, tests and checks the package on macOS and Windows with Node.js 24. Linux runs
+# the full checks in ci.yml on every push to main and every pull request. macOS and
+# Windows runners can wait in a queue, so this workflow runs only when a push to main
+# changes a file that the install, the build, the tests or the package check read, or
+# this workflow itself, on manual dispatch, and before each release. Windows is tested,
+# not supported: its result does not block.
+# See docs/compatibility.md.
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "src/**"
+      - "scripts/**"
+      - "integrations/**"
+      - "test/**"
+      - "policies/**"
+      - "templates/**"
+      - "config/**"
+      - "eval/**"
+      - "vendor/**"
+      - ".env.example"
+      - "docs/compatibility.md"
+      - "package.json"
+      - "pnpm-lock.yaml"
+      - "pnpm-workspace.yaml"
+      - "tsconfig.json"
+      - ".github/workflows/os-matrix.yml"
+  workflow_dispatch:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: test (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [macos-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    continue-on-error: ${{ matrix.os == 'windows-latest' }}
+    timeout-minutes: 20
+    # A newer run on the same ref cancels the previous one, whether it waits for a runner
+    # or runs. The newer commit contains the older one. timeout-minutes does not count
+    # the time in the queue.
+    concurrency:
+      group: os-matrix-${{ github.ref }}-${{ matrix.os }}
+      cancel-in-progress: true
+    steps:
+      # Keep LF line endings, so the tests read the same fixtures as on Linux.
+      - name: Keep LF line endings
+        if: runner.os == 'Windows'
+        run: git config --global core.autocrlf false
+
+      - name: Check out repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+
+      - name: Set up Node.js
+        uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: "24"
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install dependencies
+        run: pnpm install --frozen-lockfile
+
+      - name: Build
+        run: pnpm build
+
+      - name: Run tests
+        run: pnpm test
+
+      - name: Pack, install, and check the package
+        run: pnpm run package:check
