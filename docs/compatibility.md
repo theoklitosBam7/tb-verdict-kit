@@ -8,7 +8,7 @@ This page lists the operating systems that CI tests, the agent hosts that the ac
 | ---------------- | ---------------------- | --------------------- | ---------------------------------------------------------------------------------------------------------------- |
 | Linux            | 24 and `.node-version` | Supported             | Every push to `main` and every pull request: format, lint, types, build, tests and the package check             |
 | macOS            | 24                     | Supported             | Pushes to `main` that change files the checks read, manual runs and releases: build, tests and the package check |
-| Windows          | 24                     | Tested, not supported | Same triggers and checks as macOS, but a failure does not block a push or a release                              |
+| Windows          | 24                     | Tested, not supported | Same triggers and checks as macOS, but a failure does not fail the run                                           |
 
 The [OS matrix workflow](../.github/workflows/os-matrix.yml) runs the macOS and Windows jobs. A push to `main` starts it only when the push changes a file that the install, the build, the tests or the package check read, or the workflow itself. Manual runs and releases also start it. A commit that changes only other documentation does not start it. Start it by hand with `gh workflow run os-matrix.yml` when you need a result for such a commit.
 

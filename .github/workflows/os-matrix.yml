@@ -4,8 +4,8 @@ name: OS matrix
 # the full checks in ci.yml on every push to main and every pull request. macOS and
 # Windows runners can wait in a queue, so this workflow runs only when a push to main
 # changes a file that the install, the build, the tests or the package check read, or
-# this workflow itself, on manual dispatch, and before each release. Windows is tested,
-# not supported: its result does not block.
+# this workflow itself, on manual dispatch, and with each release, which does not wait
+# for it. Windows is tested, not supported: its failure does not fail the run.
 # See docs/compatibility.md.
 
 on:

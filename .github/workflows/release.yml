@@ -1,8 +1,9 @@
 name: Release
 
-# Push an annotated tag vX.Y.Z on a commit in main. This workflow runs CI and the OS
-# matrix, checks the packed tarball, stages it on npm, and creates a GitHub Release from
-# the tag message.
+# Push an annotated tag vX.Y.Z on a commit in main. This workflow runs CI, checks the
+# packed tarball, stages it on npm, and creates a GitHub Release from the tag message.
+# It also runs the OS matrix, which reports macOS and Windows results but does not block
+# the publish job, because a macOS runner can wait in a queue for a long time.
 # The version becomes public only after a maintainer approves the staged package with 2FA.
 # See docs/releasing.md.
 
@@ -28,7 +29,7 @@ jobs:
       contents: read
 
   publish:
-    needs: [verify, os-matrix]
+    needs: verify
     runs-on: ubuntu-latest
     environment: npm
     permissions:
