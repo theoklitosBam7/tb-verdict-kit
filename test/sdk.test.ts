@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import test from "node:test";
-import { fileURLToPath } from "node:url";
 import { fixtureEngine } from "./fixtures/engine.js";
 
 const template = { id: "engineering.task-route", version: 1 };
@@ -14,7 +13,8 @@ void test("importing the SDK starts no server and writes nothing", () => {
       "tsx",
       "--input-type=module",
       "-e",
-      `await import(${JSON.stringify(fileURLToPath(new URL("../src/public.ts", import.meta.url)))});`,
+      // import() takes a URL, because Node.js on Windows rejects an absolute path.
+      `await import(${JSON.stringify(new URL("../src/public.ts", import.meta.url).href)});`,
     ],
     { env: {}, input: "", encoding: "utf8", timeout: 5_000 },
   );

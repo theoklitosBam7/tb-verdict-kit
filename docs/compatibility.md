@@ -16,6 +16,7 @@ Windows differs from Linux and macOS in ways that the tests and the CLI do not h
 
 - On Windows, a SIGINT or SIGTERM from another process ends the CLI without a signal that it can handle, so the exit codes 130 and 143 do not apply.
 - `verdict setup` sets file modes such as `0600`, which Windows does not apply.
+- The telemetry tests expect `/dev/stdout` and `/dev/null` to be rejected as devices. On Windows these paths are not devices.
 - `verdict setup` prints its rollback as an `mv` or `rm` command, which `cmd` does not have.
 - The setup tests start fake host programs as `sh` scripts, build `PATH` with `:`, and run the rollback with `/bin/sh`. They also set `HOME`, but on Windows the CLI finds the home directory from `USERPROFILE`.
 - The package check starts `pnpm`, `npm`, `mkdir` and `node_modules/.bin/verdict` by name without a shell. On Windows, `pnpm` and `npm` are `.cmd` shims, `mkdir` is a shell builtin, and `node_modules/.bin/verdict` is a `sh` script, so none of them start.
