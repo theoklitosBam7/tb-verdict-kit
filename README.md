@@ -313,6 +313,8 @@ The operator owns these directories, and the server trusts their profiles as muc
 - A file that breaks a rule, fails its schema, or names an unknown template stops startup with a configuration error, and no profile from the directory becomes active. The error names the setting, not the file path or its content.
 - External profiles get the same checks as bundled ones on each call: the provider and model allowlists, local-only mode, the model revision of each stage or member, and the profile's own non-local limits.
 
+The [example profiles](docs/examples/profiles) show a policy for production, database, release and front-end work, and a security consensus. Nobody has evaluated them, so measure one before you rely on it.
+
 To check what loaded, call `decision_profiles`, `engine.profiles()`, or `verdict profiles`. Each entry has `source: "bundled"` or `source: "external"`.
 
 To roll back, unset the setting or remove the file, then restart. Profiles that you keep must use a new version for each change, as bundled profiles do.

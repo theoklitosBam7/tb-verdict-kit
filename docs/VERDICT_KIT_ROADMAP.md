@@ -402,7 +402,7 @@ flowchart TD
 
 ### VK-005 — External trusted profiles
 
-- [ ] **Status:** Proposed. **Commit:** `feat(config): support external policy and routing profiles`
+- [x] **Status:** Done. External profiles load from `DECISION_POLICY_DIR` and `DECISION_ROUTING_DIR`, and `decision_profiles`, `verdict profiles` and `engine.profiles()` list them. The example profiles are in `docs/examples/profiles/`; nobody has evaluated them. **Commits:** `feat(config): support external policy and routing profiles`; `feat(cli): list installed policy and routing profiles`; `docs(examples): add example external profiles`.
 
 **Inspect:** `src/templates/registry.ts`, `src/policy/registry.ts`, `src/policy/schema.ts`, `src/routing/cascade.ts`, `src/routing/consensus.ts`, `src/config.ts`, `src/engine.ts`, `policies/`, `config/routing/`.
 

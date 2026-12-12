@@ -1,0 +1,24 @@
+{
+  "id": "example.security.consensus",
+  "version": 1,
+  "template": {
+    "id": "engineering.security-sensitivity",
+    "version": 1
+  },
+  "members": [
+    {
+      "provider": "ollama",
+      "model": "d3:4b"
+    },
+    {
+      "provider": "ollama",
+      "model": "d1-omni:600m"
+    }
+  ],
+  "quorum": 2,
+  "max_calls": 2,
+  "agreement": "unanimous",
+  "noul_threshold": 0.4,
+  "score_tolerance": 0,
+  "allow_non_local": false
+}

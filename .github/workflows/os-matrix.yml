@@ -23,6 +23,7 @@ on:
       - "vendor/**"
       - ".env.example"
       - "docs/compatibility.md"
+      - "docs/examples/**"
       - "package.json"
       - "pnpm-lock.yaml"
       - "pnpm-workspace.yaml"

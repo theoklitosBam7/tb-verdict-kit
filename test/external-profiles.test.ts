@@ -4,6 +4,7 @@ import { mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSyn
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import test, { type TestContext } from "node:test";
+import { fileURLToPath } from "node:url";
 import { fixtureEngine } from "./fixtures/engine.js";
 
 function bundled(path: string): Record<string, unknown> {
@@ -97,6 +98,25 @@ void test("the engine lists bundled and external profiles with their source", (t
       },
       { id: "team.risk.consensus", version: 1, template: actionRisk, source: "external" },
     ],
+  });
+});
+
+void test("the example profiles in docs/examples load as external profiles", () => {
+  const examples = new URL("../docs/examples/profiles/", import.meta.url);
+  const { engine } = fixtureEngine({
+    DECISION_POLICY_DIR: fileURLToPath(new URL("policies", examples)),
+    DECISION_ROUTING_DIR: fileURLToPath(new URL("routing", examples)),
+  });
+  const external = Object.fromEntries(
+    Object.entries(engine.profiles()).map(([kind, entries]) => [
+      kind,
+      entries.filter(({ source }) => source === "external").map(({ id }) => id),
+    ]),
+  );
+  assert.deepEqual(external, {
+    policies: ["example.database", "example.frontend", "example.production", "example.release"],
+    cascades: [],
+    consensuses: ["example.security.consensus"],
   });
 });
 

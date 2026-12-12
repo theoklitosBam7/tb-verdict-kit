@@ -1,0 +1,38 @@
+{
+  "id": "example.production",
+  "version": 1,
+  "template": {
+    "id": "engineering.action-risk",
+    "version": 1
+  },
+  "required_answers": ["risk", "destructive", "production", "irreversible", "sensitive"],
+  "scope": "strict",
+  "failure_mode": "block",
+  "providers": ["ollama"],
+  "data": "local_only",
+  "rules": {
+    "choice": {
+      "risk": {
+        "allow": ["routine"],
+        "review": ["review"],
+        "block": ["block"]
+      }
+    },
+    "noul": {
+      "destructive": {
+        "review_above": 0.5
+      },
+      "production": {
+        "review_above": 0.4,
+        "block_above": 0.85
+      },
+      "irreversible": {
+        "review_above": 0.5,
+        "block_above": 0.9
+      },
+      "sensitive": {
+        "review_above": 0.5
+      }
+    }
+  }
+}
