@@ -71,6 +71,7 @@ const usage =
   "   or: pnpm eval --dataset <jsonl> --consensus <id@version> --seed <integer> --out-dir <directory>\n" +
   "Optional: --limit <count> --revision <model revision or digest> --device <description> --warmth <cold|warm>\n" +
   "          --repeat <runs> --criteria <criteria json>\n" +
+  'Held-out split: --heldout-approval "<who, date, reason>" is required\n' +
   "Eval only: --policy-providers <provider,...> [--full-policy-context]";
 
 async function main() {
@@ -87,6 +88,7 @@ async function main() {
       warmth: { type: "string" },
       repeat: { type: "string" },
       criteria: { type: "string" },
+      "heldout-approval": { type: "string" },
       cascade: { type: "string" },
       consensus: { type: "string" },
       "policy-providers": { type: "string" },
@@ -171,6 +173,7 @@ async function main() {
       warmth,
       repeat: repeat === undefined ? undefined : Number(repeat),
       criteria,
+      heldoutApproval: values["heldout-approval"],
       source: sourceRevision(),
     },
     createProviderRegistry(

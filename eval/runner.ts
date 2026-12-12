@@ -44,7 +44,24 @@ export type EvaluationOptions = {
   source?: { commit: string | null; dirty: boolean | null };
   // Runs the same sample this many times to show run-to-run variability.
   repeat?: number;
+  // Who approved a run on a held-out split, when, and why. A held-out split needs it.
+  heldoutApproval?: string;
 };
+
+const MAX_APPROVAL_LENGTH = 500;
+
+// A held-out split is for one final comparison, so every run on it needs a recorded approval.
+function checkHeldoutApproval(datasetVersion: string, approval: string | undefined) {
+  if (!/\.holdout@\d+$/.test(datasetVersion)) return null;
+  const text = approval?.trim() ?? "";
+  if (text.length === 0 || text.length > MAX_APPROVAL_LENGTH) {
+    throw new Error(
+      `${datasetVersion} is a held-out split. Record the maintainer's approval with ` +
+        `--heldout-approval "<who, date, reason>" (at most ${MAX_APPROVAL_LENGTH} characters).`,
+    );
+  }
+  return text;
+}
 
 const MAX_REPEAT = 20;
 
@@ -345,6 +362,7 @@ export async function runEvaluation(
     throw new Error("Full policy context needs a policy provider override.");
   }
   const dataset = parseDataset(text);
+  const heldoutApproval = checkHeldoutApproval(dataset.version, options.heldoutApproval);
   const items = await prepare(dataset, options, policyProviders);
   const ranked = items
     .map((item) => ({
@@ -424,6 +442,7 @@ export async function runEvaluation(
   return {
     reportVersion: 2,
     dataset: { version: dataset.version, sha256: digest(text), records: items.length },
+    heldoutApproval,
     criteria: options.criteria === undefined ? null : { sha256: digest(options.criteria) },
     source: options.source ?? { commit: null, dirty: null },
     templates: sortedIdentities(templates),

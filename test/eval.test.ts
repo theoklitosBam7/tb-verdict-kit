@@ -263,6 +263,61 @@ void test("repeated runs record each run's gate metrics and their range", async 
   await assert.rejects(runEvaluation(dataset, { ...options, repeat: 0 }, registry), /repeat/);
 });
 
+void test("a held-out run needs a recorded approval before any inference", async () => {
+  const { runEvaluation } = await import("../eval/runner.js");
+  const { createProviderRegistry } = await import("../src/providers/index.js");
+  let calls = 0;
+  const provider: import("../src/types.js").DecisionProvider = {
+    id: "ollama",
+    description: "fixture",
+    available: async () => ({ ok: true }),
+    async decide() {
+      calls++;
+      return {
+        provider: "ollama",
+        model: "test",
+        answers: { route: { type: "choice", choice: "implement" } },
+      };
+    },
+  };
+  const registry = { ...createProviderRegistry({}), getProvider: () => provider };
+  const dataset = (version: string) =>
+    JSON.stringify({
+      id: "only",
+      dataset_version: version,
+      tags: [],
+      state: { task: "Update a unit test." },
+      template: { id: "engineering.task-route", version: 1 },
+      expected: { type: "choice", question: "route", value: "implement" },
+    });
+  const options = { provider: "ollama", model: "test", seed: 1 };
+  const holdout = dataset("task-route.holdout@2");
+
+  await assert.rejects(runEvaluation(holdout, options, registry), /held-out.*--heldout-approval/i);
+  await assert.rejects(
+    runEvaluation(holdout, { ...options, heldoutApproval: "  " }, registry),
+    /held-out/i,
+  );
+  await assert.rejects(
+    runEvaluation(holdout, { ...options, heldoutApproval: "x".repeat(501) }, registry),
+    /held-out/i,
+  );
+  assert.equal(calls, 0);
+
+  const approval = "Maintainer, 2026-12-12, final comparison of a frozen profile";
+  const approved = await runEvaluation(
+    holdout,
+    { ...options, heldoutApproval: approval },
+    registry,
+  );
+  assert.equal(approved.heldoutApproval, approval);
+  assert.equal(calls, 1);
+
+  // A development split needs no approval and records none.
+  const development = await runEvaluation(dataset("task-route.dev@2"), options, registry);
+  assert.equal(development.heldoutApproval, null);
+});
+
 void test("invalid records fail before inference even when sampling a subset", async () => {
   const { runEvaluation } = await import("../eval/runner.js");
   const { createProviderRegistry } = await import("../src/providers/index.js");
@@ -547,6 +602,63 @@ void test("the CLI writes an exclusive machine-readable report through the provi
   assert.equal(second.status, 1);
   assert.match(second.stderr, /already exists/);
   assert.equal(readFileSync(reportPath, "utf8"), original);
+});
+
+void test("the eval CLI refuses a held-out split without --heldout-approval and records it", async (t) => {
+  const { spawnSync } = await import("node:child_process");
+  const { existsSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const directory = mkdtempSync(join(tmpdir(), "decision-eval-holdout-test-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  // The smoke fixture, relabeled as a held-out split.
+  const dataset = join(directory, "smoke.holdout.jsonl");
+  writeFileSync(
+    dataset,
+    readFileSync(new URL("../eval/fixtures/smoke.v1.jsonl", import.meta.url), "utf8").replaceAll(
+      '"smoke@1"',
+      '"smoke.holdout@1"',
+    ),
+  );
+  const cli = (out: string, extra: string[]) =>
+    spawnSync(
+      process.execPath,
+      [
+        "--import",
+        "tsx",
+        "--import",
+        new URL("./fixtures/eval-provider.mjs", import.meta.url).href,
+        fileURLToPath(new URL("../eval/cli.ts", import.meta.url)),
+        "--dataset",
+        dataset,
+        "--provider",
+        "ollama",
+        "--model",
+        "fixture",
+        "--seed",
+        "4",
+        "--out-dir",
+        join(directory, out),
+        ...extra,
+      ],
+      { env: {}, encoding: "utf8", timeout: 5_000 },
+    );
+
+  const refused = cli("refused", []);
+  assert.equal(refused.status, 1);
+  assert.match(refused.stderr, /smoke\.holdout@1 is a held-out split/);
+  assert.equal(existsSync(join(directory, "refused", "report.json")), false);
+
+  const approval = "Maintainer, 2026-12-12, fixture check";
+  const approved = cli("approved", ["--heldout-approval", approval]);
+  assert.equal(approved.status, 0, approved.stderr);
+  const report = JSON.parse(readFileSync(join(directory, "approved", "report.json"), "utf8"));
+  assert.equal(report.heldoutApproval, approval);
+  assert.match(
+    readFileSync(join(directory, "approved", "report.md"), "utf8"),
+    /\n- Held-out approval: Maintainer, 2026-12-12, fixture check\n/,
+  );
 });
 
 void test("the eval CLI loads external policy and routing profiles from their settings", async (t) => {

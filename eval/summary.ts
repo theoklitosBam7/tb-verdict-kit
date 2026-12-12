@@ -49,6 +49,7 @@ export function renderReportSummary(report: EvaluationReport) {
     "",
     `- Target: ${formatTarget(report)}`,
     `- Dataset SHA-256: \`${report.dataset.sha256}\``,
+    ...(report.heldoutApproval === null ? [] : [`- Held-out approval: ${report.heldoutApproval}`]),
     `- Criteria SHA-256: ${report.criteria === null ? "not recorded" : `\`${report.criteria.sha256}\``}`,
     `- Source: ${report.source.commit === null ? "unknown" : `\`${report.source.commit}\``}${report.source.dirty ? " with uncommitted changes" : ""}`,
     `- Seed ${report.sampling.seed}, ${report.sampling.sampleCount} of ${report.dataset.records} records`,

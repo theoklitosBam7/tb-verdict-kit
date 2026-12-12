@@ -492,7 +492,7 @@ Define the sampling plan and criteria before evaluating models. As an initial ta
 
 ### VK-010 — Evaluation regression reports and CI gates
 
-- [ ] **Status:** Proposed. **Commit:** `feat(eval): add model comparison and regression checks`
+- [x] **Status:** Done. Reports have version 2 with a `report.md` summary, `pnpm eval compare` applies the rules of each task in `criteria.v1.json`, and a held-out run needs `--heldout-approval`. The comparator recomputes metrics from the items of version 1 reports, so the frozen baselines needed no new run. Deterministic fixture tests run in `pnpm test`; there is no live benchmark job. **Commits:** `feat(eval): add report version 2 metrics and Markdown summary`; `feat(eval): add model comparison and regression checks`; `feat(eval): require recorded approval for held-out runs`.
 
 **Inspect:** `eval/runner.ts`, `eval/metrics.ts`, `eval/cli.ts`, `eval/schema.ts`, `eval/datasets/criteria.v1.json`, `test/eval.test.ts`, `docs/evaluation.md`.
 

@@ -42,6 +42,7 @@ All records were written for this repository. They contain no customer data, rea
 4. Before you accept a baseline, review each high-risk false allow and each questionable label.
 5. Increase the dataset version when you change, remove, or relabel a record. Keep reports for the version they used.
 6. Do not tune thresholds, prompts, or model choices on held-out results. If you must change a held-out record, create a new held-out version and record why.
+7. Run a held-out split only after the maintainer approves that run. `pnpm eval` refuses a dataset whose version is `<task>.holdout@<version>` unless `--heldout-approval "<who, date, reason>"` records the approval. The report keeps the text in `heldoutApproval`, and `report.md` shows it. Add the flag to the held-out commands in this guide. The reports from 30 November 2026 predate the flag, so they have no approval field.
 
 ## Acceptance criteria
 

@@ -67,7 +67,14 @@ void test("records resolve their templates and profiles before inference", async
   for (const { name, text, parsed } of datasets) {
     const report = await runEvaluation(
       text,
-      { provider: "ollama", model: "fixture", seed: 0, limit: 1 },
+      {
+        provider: "ollama",
+        model: "fixture",
+        seed: 0,
+        limit: 1,
+        // The registry above has no provider, so no model sees a held-out record.
+        heldoutApproval: "CI integrity check of record references; no provider is called",
+      },
       registry,
     ).catch((error: unknown) => assert.fail(`${name}: ${String(error)}`));
     assert.equal(report.dataset.records, parsed.records.length, name);
