@@ -1,5 +1,6 @@
+import { execFileSync } from "node:child_process";
 import { link, lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { resolve } from "node:path";
+import { basename, resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { createProviderRegistry } from "../src/providers/index.js";
 import { loadCascadeRegistry } from "../src/routing/cascade.js";
@@ -7,12 +8,32 @@ import { readRoutingDirectory } from "../src/routing/directory.js";
 import { loadConsensusRegistry } from "../src/routing/consensus.js";
 import { loadTemplateRegistry } from "../src/templates/registry.js";
 import { runEvaluation } from "./runner.js";
+import { renderReportSummary } from "./summary.js";
+
+// The commit that the eval CLI runs from. Outside a Git checkout, both values are unknown.
+function sourceRevision() {
+  const git = (args: string[]) =>
+    execFileSync("git", args, {
+      cwd: import.meta.dirname,
+      encoding: "utf8",
+      stdio: ["ignore", "pipe", "ignore"],
+    });
+  try {
+    return {
+      commit: git(["rev-parse", "HEAD"]).trim(),
+      dirty: git(["status", "--porcelain"]).trim() !== "",
+    };
+  } catch {
+    return { commit: null, dirty: null };
+  }
+}
 
 const usage =
   "Usage: pnpm eval --dataset <jsonl> --provider <provider> --model <model> --seed <integer> --out-dir <directory>\n" +
   "   or: pnpm eval --dataset <jsonl> --cascade <id@version> --seed <integer> --out-dir <directory>\n" +
   "   or: pnpm eval --dataset <jsonl> --consensus <id@version> --seed <integer> --out-dir <directory>\n" +
   "Optional: --limit <count> --revision <model revision or digest> --device <description> --warmth <cold|warm>\n" +
+  "          --repeat <runs> --criteria <criteria json>\n" +
   "Eval only: --policy-providers <provider,...> [--full-policy-context]";
 
 async function main() {
@@ -27,6 +48,8 @@ async function main() {
       revision: { type: "string" },
       device: { type: "string" },
       warmth: { type: "string" },
+      repeat: { type: "string" },
+      criteria: { type: "string" },
       cascade: { type: "string" },
       consensus: { type: "string" },
       "policy-providers": { type: "string" },
@@ -59,13 +82,28 @@ async function main() {
   }
   if (limit !== undefined && !/^\d+$/.test(limit))
     throw new Error("--limit must be a positive integer.");
+  const { repeat } = values;
+  if (repeat !== undefined && !/^\d+$/.test(repeat))
+    throw new Error("--repeat must be a positive integer.");
 
   const destination = resolve(directory, "report.json");
-  try {
-    await lstat(destination);
-    throw new Error("report.json already exists. Select a new output directory.");
-  } catch (error) {
-    if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
+  const summaryDestination = resolve(directory, "report.md");
+  for (const path of [destination, summaryDestination]) {
+    try {
+      await lstat(path);
+      throw new Error(`${basename(path)} already exists. Select a new output directory.`);
+    } catch (error) {
+      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
+    }
+  }
+
+  let criteria: string | undefined;
+  if (values.criteria !== undefined) {
+    try {
+      criteria = await readFile(resolve(values.criteria), "utf8");
+    } catch {
+      throw new Error("Could not read the criteria file.");
+    }
   }
 
   let text: string;
@@ -103,6 +141,9 @@ async function main() {
       revision,
       device,
       warmth,
+      repeat: repeat === undefined ? undefined : Number(repeat),
+      criteria,
+      source: sourceRevision(),
     },
     createProviderRegistry(
       provider ? { ...process.env, DECISION_PROVIDER: provider } : process.env,
@@ -113,8 +154,11 @@ async function main() {
     const staging = await mkdtemp(resolve(directory, ".eval-"));
     try {
       const file = resolve(staging, "report.json");
+      const summary = resolve(staging, "report.md");
       await writeFile(file, JSON.stringify(report, null, 2) + "\n", { flag: "wx" });
+      await writeFile(summary, renderReportSummary(report), { flag: "wx" });
       await link(file, destination);
+      await link(summary, summaryDestination);
     } finally {
       await rm(staging, { recursive: true, force: true });
     }

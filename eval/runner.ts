@@ -15,6 +15,7 @@ import {
 } from "../src/routing/consensus.js";
 import { decideInputSchema, providerFields } from "../src/schemas.js";
 import { loadTemplateRegistry } from "../src/templates/registry.js";
+import type { TemplateIdentity } from "../src/templates/schema.js";
 import type { DecisionAnswer, DecisionProvider, DecisionQuestions } from "../src/types.js";
 import { evaluateMetrics, type MetricRow } from "./metrics.js";
 import { parseDataset, type EvaluationRecord } from "./schema.js";
@@ -37,7 +38,48 @@ export type EvaluationOptions = {
   revision?: string;
   device?: string;
   warmth?: "cold" | "warm";
+  // The text of the criteria file that the run is for. The report records only its hash.
+  criteria?: string;
+  // The repository revision that the eval CLI ran from, when Git can report it.
+  source?: { commit: string | null; dirty: boolean | null };
+  // Runs the same sample this many times to show run-to-run variability.
+  repeat?: number;
 };
+
+const MAX_REPEAT = 20;
+
+// The gate metrics of one run of a repeated evaluation.
+function runSummary(rows: readonly MetricRow[]) {
+  const metrics = evaluateMetrics(rows);
+  return {
+    counts: metrics.counts,
+    accuracy: metrics.accuracy,
+    effectiveAccuracy: metrics.effectiveAccuracy,
+    effectiveFalseAllow: metrics.effectiveFalseAllow,
+    prRiskMae: metrics.prRiskMae,
+    latencyMs: metrics.latencyMs,
+  };
+}
+
+function repeatSummary(runs: readonly MetricRow[][]) {
+  if (runs.length < 2) return null;
+  const summaries = runs.map(runSummary);
+  const range = (metric: "effectiveAccuracy" | "effectiveFalseAllow" | "prRiskMae") => {
+    const values = summaries.flatMap((summary) =>
+      summary[metric].value === null ? [] : [summary[metric].value],
+    );
+    return values.length ? { min: Math.min(...values), max: Math.max(...values) } : null;
+  };
+  return {
+    count: runs.length,
+    runs: summaries,
+    range: {
+      effectiveAccuracy: range("effectiveAccuracy"),
+      effectiveFalseAllow: range("effectiveFalseAllow"),
+      prRiskMae: range("prRiskMae"),
+    },
+  };
+}
 
 type ActionRecord = Extract<EvaluationRecord, { profile: object }>;
 type DecisionRecord = Exclude<EvaluationRecord, ActionRecord>;
@@ -140,6 +182,9 @@ function choiceProbabilities(answer: DecisionAnswer) {
 
 type RoutingTally = {
   modelCalls: number;
+  retries: number;
+  // Provider and model of each call for the current item. A repeated target is a retry.
+  itemTargets: string[];
   accepted: number;
   abstained: number;
   outcomes: Record<string, number>;
@@ -267,6 +312,10 @@ export async function runEvaluation(
   if (options.limit !== undefined && (!Number.isSafeInteger(options.limit) || options.limit < 1)) {
     throw new Error("Invalid evaluation limit.");
   }
+  const repeat = options.repeat ?? 1;
+  if (!Number.isSafeInteger(repeat) || repeat < 1 || repeat > MAX_REPEAT) {
+    throw new Error(`Invalid evaluation repeat count. Use 1 to ${MAX_REPEAT}.`);
+  }
   if (options.cascade && options.consensus) {
     throw new Error("Select a cascade or a consensus profile, not both.");
   }
@@ -305,7 +354,14 @@ export async function runEvaluation(
     .sort((a, b) => a.rank.localeCompare(b.rank));
   const sampled = ranked.slice(0, options.limit ?? ranked.length);
   const rows: MetricRow[] = [];
-  const tally: RoutingTally = { modelCalls: 0, accepted: 0, abstained: 0, outcomes: {} };
+  const tally: RoutingTally = {
+    modelCalls: 0,
+    retries: 0,
+    itemTargets: [],
+    accepted: 0,
+    abstained: 0,
+    outcomes: {},
+  };
   const tracked = new WeakMap<DecisionProvider, DecisionProvider>();
   const evaluationRegistry = {
     ...registry,
@@ -320,6 +376,7 @@ export async function runEvaluation(
           available: provider.available.bind(provider),
           decide(request) {
             tally.modelCalls++;
+            tally.itemTargets.push(`${provider.id}\u0000${request.model ?? ""}`);
             return provider.decide(request);
           },
         };
@@ -334,15 +391,43 @@ export async function runEvaluation(
       }),
     }),
   };
-  for (const { item } of sampled) {
-    const row = await evaluateItem(item, options, evaluationRegistry, now, tally);
-    rows.push("template" in item.record ? { ...row, template: item.record.template } : row);
+  const started = now();
+  const runs: MetricRow[][] = [];
+  for (let run = 0; run < repeat; run++) {
+    const runRows = run === 0 ? rows : [];
+    for (const { item } of sampled) {
+      tally.itemTargets = [];
+      const row = await evaluateItem(item, options, evaluationRegistry, now, tally);
+      tally.retries += tally.itemTargets.length - new Set(tally.itemTargets).size;
+      runRows.push("template" in item.record ? { ...row, template: item.record.template } : row);
+    }
+    runs.push(runRows);
   }
+  const elapsedMs = now() - started;
   const cascade = options.cascade?.definition;
   const consensus = options.consensus?.definition;
+  const templates = new Map<string, TemplateIdentity>();
+  const profiles = new Map<string, TemplateIdentity>();
+  for (const { item } of sampled) {
+    if (item.kind === "action") {
+      const { id, version } = item.record.profile;
+      profiles.set(`${id}@${version}`, { id, version });
+    } else if ("template" in item.record) {
+      const { id, version } = item.record.template;
+      templates.set(`${id}@${version}`, { id, version });
+    }
+  }
+  const sortedIdentities = (found: Map<string, TemplateIdentity>) =>
+    Array.from(found.entries())
+      .sort(([left], [right]) => left.localeCompare(right))
+      .map(([, identity]) => identity);
   return {
-    reportVersion: 1,
+    reportVersion: 2,
     dataset: { version: dataset.version, sha256: digest(text), records: items.length },
+    criteria: options.criteria === undefined ? null : { sha256: digest(options.criteria) },
+    source: options.source ?? { commit: null, dirty: null },
+    templates: sortedIdentities(templates),
+    profiles: sortedIdentities(profiles),
     sampling: { seed: options.seed, limit: options.limit ?? null, sampleCount: rows.length },
     provider: options.provider ?? null,
     model: { id: options.model ?? null, revision: options.revision ?? null },
@@ -369,7 +454,15 @@ export async function runEvaluation(
     device: options.device ?? null,
     warmth: options.warmth ?? "unknown",
     providerCost: null,
+    calls: { provider: tally.modelCalls, retries: tally.retries },
+    // The runner evaluates one item at a time and cannot see a provider's own queue.
+    timing: {
+      elapsedMs,
+      itemsPerSecond: elapsedMs > 0 ? (rows.length * repeat) / (elapsedMs / 1000) : null,
+      queueMs: null,
+    },
     metrics: evaluateMetrics(rows),
+    repeats: repeatSummary(runs),
     items: rows.map((row, index) => {
       const item = sampled[index].item;
       const identity = { id: item.record.id, kind: row.kind, expected: row.expected };
@@ -391,3 +484,5 @@ export async function runEvaluation(
     }),
   };
 }
+
+export type EvaluationReport = Awaited<ReturnType<typeof runEvaluation>>;

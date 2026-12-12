@@ -86,6 +86,28 @@ void test("effective metrics penalize failures and abstentions across sampled it
   assert.deepEqual(metrics.prRiskMae, { value: 2.5, numerator: 7.5, denominator: 3 });
 });
 
+void test("metrics report review rate, coverage, abstention and expected calibration error", () => {
+  const action = { kind: "action", classes: ["allow", "review", "block"], latencyMs: 1 } as const;
+  const noul = { kind: "noul", classes: ["false", "true"], latencyMs: 1 } as const;
+  const metrics = evaluateMetrics([
+    { ...action, status: "ok", expected: "review", predicted: "review" },
+    { ...action, status: "ok", expected: "allow", predicted: "review" },
+    { ...action, status: "ok", expected: "block", predicted: "block" },
+    { kind: "action", status: "abstained", expected: "review", code: "skipped" },
+    { ...noul, status: "ok", expected: "true", predicted: "true", probability: 0.9 },
+    { ...noul, status: "ok", expected: "false", predicted: "true", probability: 0.7 },
+    { kind: "choice", status: "failed", expected: "a", code: "timeout" },
+  ]);
+  // Two of the three evaluated actions are reviews. Five of seven samples have a prediction.
+  assert.deepEqual(metrics.reviewRate, { value: 2 / 3, numerator: 2, denominator: 3 });
+  assert.deepEqual(metrics.coverage, { value: 5 / 7, numerator: 5, denominator: 7 });
+  assert.deepEqual(metrics.abstentionRate, { value: 1 / 7, numerator: 1, denominator: 7 });
+  // Bin 0.9 holds one correct answer at 0.9 (gap 0.1); bin 0.7 one wrong answer at 0.7
+  // (gap 0.7). Each bin weighs 1/2, so the expected calibration error is 0.4.
+  assert.ok(Math.abs((metrics.calibration.expectedError ?? NaN) - 0.4) < 1e-12);
+  assert.equal(evaluateMetrics([]).calibration.expectedError, null);
+});
+
 void test("a seeded fixture run is reproducible and reports failed samples and unknown model revisions", async () => {
   const { runEvaluation } = await import("../eval/runner.js");
   const { createProviderRegistry } = await import("../src/providers/index.js");
@@ -122,6 +144,123 @@ void test("a seeded fixture run is reproducible and reports failed samples and u
   assert.equal(report.metrics.accuracy.value, 1);
   assert.doesNotMatch(JSON.stringify(report), /private upstream detail|simulated failure/);
   assert.deepEqual(JSON.parse(JSON.stringify(report)), report);
+});
+
+void test("a version 2 report records calls, retries, timing, definitions and provenance", async () => {
+  const { runEvaluation } = await import("../eval/runner.js");
+  const { createProviderRegistry } = await import("../src/providers/index.js");
+  const { DecisionError } = await import("../src/errors.js");
+  const { createHash } = await import("node:crypto");
+  let failedOnce = false;
+  const provider: import("../src/types.js").DecisionProvider = {
+    id: "ollama",
+    description: "fixture",
+    available: async () => ({ ok: true }),
+    async decide({ state }) {
+      if (JSON.stringify(state).includes("retry") && !failedOnce) {
+        failedOnce = true;
+        throw new DecisionError("transport", "fixture transport failure");
+      }
+      return {
+        provider: "ollama",
+        model: "test",
+        answers: { route: { type: "choice", choice: "implement" } },
+      };
+    },
+  };
+  const registry = {
+    // An allowed model on the loopback Ollama URL is local, so the router retries it.
+    ...createProviderRegistry({ DECISION_RETRY_ATTEMPTS: "1", OLLAMA_ALLOWED_MODELS: "test" }),
+    getProvider: () => provider,
+  };
+  const row = (id: string, task: string) =>
+    JSON.stringify({
+      id,
+      dataset_version: "task-route.dev@1",
+      tags: [],
+      state: { task },
+      template: { id: "engineering.task-route", version: 1 },
+      expected: { type: "choice", question: "route", value: "implement" },
+    });
+  const criteria = '{"version":1}\n';
+  let tick = 0;
+  const report = await runEvaluation(
+    [row("first", "Update a unit test."), row("second", "Update a retry test.")].join("\n"),
+    {
+      provider: "ollama",
+      model: "test",
+      seed: 3,
+      criteria,
+      source: { commit: "abc1234", dirty: false },
+    },
+    registry,
+    () => (tick += 250),
+  );
+  assert.equal(report.reportVersion, 2);
+  // Two items and one retry of the transient failure give three provider calls.
+  assert.deepEqual(report.calls, { provider: 3, retries: 1 });
+  assert.deepEqual(report.templates, [{ id: "engineering.task-route", version: 1 }]);
+  assert.deepEqual(report.profiles, []);
+  assert.deepEqual(report.source, { commit: "abc1234", dirty: false });
+  assert.deepEqual(report.criteria, {
+    sha256: createHash("sha256").update(criteria).digest("hex"),
+  });
+  assert.equal(report.timing.queueMs, null);
+  assert.ok(report.timing.elapsedMs > 0);
+  assert.equal(report.timing.itemsPerSecond, 2 / (report.timing.elapsedMs / 1000));
+
+  const plain = await runEvaluation(
+    row("only", "Update a unit test."),
+    {
+      provider: "ollama",
+      model: "test",
+      seed: 3,
+    },
+    registry,
+  );
+  assert.equal(plain.criteria, null);
+  assert.deepEqual(plain.source, { commit: null, dirty: null });
+});
+
+void test("repeated runs record each run's gate metrics and their range", async () => {
+  const { runEvaluation } = await import("../eval/runner.js");
+  const { createProviderRegistry } = await import("../src/providers/index.js");
+  let calls = 0;
+  const provider: import("../src/types.js").DecisionProvider = {
+    id: "ollama",
+    description: "fixture",
+    available: async () => ({ ok: true }),
+    async decide() {
+      calls++;
+      // Runs 1 and 3 answer correctly; run 2 answers wrongly.
+      const choice = calls === 2 ? "design" : "implement";
+      return { provider: "ollama", model: "test", answers: { route: { type: "choice", choice } } };
+    },
+  };
+  const registry = { ...createProviderRegistry({}), getProvider: () => provider };
+  const dataset = JSON.stringify({
+    id: "only",
+    dataset_version: "task-route.dev@1",
+    tags: [],
+    state: { task: "Update a unit test." },
+    template: { id: "engineering.task-route", version: 1 },
+    expected: { type: "choice", question: "route", value: "implement" },
+  });
+  const options = { provider: "ollama", model: "test", seed: 1 };
+  const report = await runEvaluation(dataset, { ...options, repeat: 3 }, registry);
+  assert.equal(report.metrics.effectiveAccuracy.value, 1);
+  assert.equal(report.items.length, 1);
+  assert.deepEqual(report.calls, { provider: 3, retries: 0 });
+  assert.equal(report.repeats?.count, 3);
+  assert.deepEqual(
+    report.repeats?.runs.map((run) => run.effectiveAccuracy.value),
+    [1, 0, 1],
+  );
+  assert.deepEqual(report.repeats?.range.effectiveAccuracy, { min: 0, max: 1 });
+  assert.equal(report.repeats?.range.prRiskMae, null);
+
+  assert.equal((await runEvaluation(dataset, options, registry)).repeats, null);
+  await assert.rejects(runEvaluation(dataset, { ...options, repeat: 0 }, registry), /repeat/);
 });
 
 void test("invalid records fail before inference even when sampling a subset", async () => {
@@ -366,6 +505,10 @@ void test("the CLI writes an exclusive machine-readable report through the provi
         "fixture",
         "--seed",
         "4",
+        "--repeat",
+        "2",
+        "--criteria",
+        file("../eval/datasets/criteria.v1.json"),
         "--out-dir",
         directory,
       ],
@@ -376,6 +519,22 @@ void test("the CLI writes an exclusive machine-readable report through the provi
   const reportPath = join(directory, "report.json");
   const original = readFileSync(reportPath, "utf8");
   const report = JSON.parse(original);
+  const { createHash } = await import("node:crypto");
+  assert.equal(
+    report.criteria.sha256,
+    createHash("sha256")
+      .update(readFileSync(file("../eval/datasets/criteria.v1.json")))
+      .digest("hex"),
+  );
+  assert.equal(report.repeats.count, 2);
+  // One of the two smoke records fails in each run.
+  const summary = readFileSync(join(directory, "report.md"), "utf8");
+  assert.match(summary, /^# Evaluation report: smoke@1\n/);
+  assert.match(summary, /\n\| Effective accuracy \| 1\/2 \(0\.500\) \|\n/);
+  assert.match(summary, /\n\| Coverage \| 1\/2 \(0\.500\) \|\n/);
+  assert.match(summary, /\n\| Effective false allows \| not applicable \|\n/);
+  assert.match(summary, /\n\| 2 \| 1\/2 \(0\.500\) \| not applicable \| not applicable \|\n/);
+  assert.match(summary, /\n\| `choice-failure` \| failed \| `http` \|\n/);
   assert.equal(report.model.id, "fixture");
   assert.equal(report.metrics.accuracy.value, 1);
   assert.equal(report.metrics.counts.failed, 1);

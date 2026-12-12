@@ -321,14 +321,23 @@ To roll back, unset the setting or remove the file, then restart. Profiles that 
 
 ## Decision evaluation
 
-Run `pnpm eval --dataset <jsonl> --provider <provider> --model <model> --seed <integer> --out-dir <directory>` to write a new `report.json`. Add `--limit` to sample fewer rows. The seed ranks stable record IDs and gives the same sample order for the same IDs. The report includes the dataset SHA-256, runtime and counts. Supply `--revision`, `--device`, or `--warmth cold|warm` when known. Unknown revisions, devices, and provider costs appear as `null`. Unspecified warmth appears as `unknown`.
+Run `pnpm eval --dataset <jsonl> --provider <provider> --model <model> --seed <integer> --out-dir <directory>` to write a new `report.json` and a Markdown summary, `report.md`. The command fails when either file already exists, so each run needs a new output directory. Add `--limit` to sample fewer rows. The seed ranks stable record IDs and gives the same sample order for the same IDs. The report includes the dataset SHA-256, runtime and counts. Supply `--revision`, `--device`, or `--warmth cold|warm` when known. Unknown revisions, devices, and provider costs appear as `null`. Unspecified warmth appears as `unknown`.
+
+The report has `reportVersion: 2`. Version 2 adds fields and keeps the version 1 fields unchanged:
+
+- `criteria` holds the SHA-256 of the file that `--criteria <json>` names, or `null`.
+- `source` holds the Git commit of the checkout and whether it had uncommitted changes. Both are `null` outside a Git checkout.
+- `templates` and `profiles` list the template and policy-profile versions of the sampled records.
+- `calls` counts every provider call and the retries among them.
+- `timing` has the total `elapsedMs` and `itemsPerSecond`. `queueMs` is always `null`, because the runner cannot see a provider's queue.
+- `--repeat <runs>` (1 to 20, default 1) runs the same sample that many times. With 2 or more runs, `repeats` lists the gate metrics of each run and the minimum and maximum of each. The top-level `metrics` and `items` come from the first run. Without `--repeat`, `repeats` is `null`.
 
 Each JSONL row has an `id`, `dataset_version`, `tags`, `state`, and `expected`. Use one dataset version per file.
 
 - Use inline `questions` or a versioned `template` for a decision. Set `expected` to an object with `type` (`choice`, `noul`, or `score`), a named `question`, and a `value` (label, boolean, or score).
 - Use a versioned `profile` for an action-policy case. Set `state` to `{"tool_name":"Bash","tool_input":{"command":"git status"}}` or the corresponding call. Set `expected` to an object with `type: "action"` and an `allow`, `review`, or `block` value. The runner uses the profile scope, provider restrictions, and data rules.
 
-Accuracy uses evaluated rows, with exact scores and a 0.5 cutoff for `noul`. Macro F1 and the sparse confusion matrix use classification rows, with classes grouped by answer type. The report also includes effective accuracy, effective false allows, and PR-risk mean absolute error. These metrics penalize failures and abstentions. See [Evaluation datasets and baselines](docs/evaluation.md#decision-tasks) for the rules. Brier scores use returned probabilities, and top-label calibration uses ten confidence bins. Latency p50 and p95 use nearest ranks over evaluated rows. Metrics with no applicable observations are `null`. The report records predictions and error codes without saving raw state or upstream error messages.
+Accuracy uses evaluated rows, with exact scores and a 0.5 cutoff for `noul`. Macro F1 and the sparse confusion matrix use classification rows, with classes grouped by answer type. The report also includes effective accuracy, effective false allows, and PR-risk mean absolute error. These metrics penalize failures and abstentions. `coverage` is the share of samples with a prediction, `abstentionRate` the share of abstained samples, and `reviewRate` the share of evaluated actions that returned review. See [Evaluation datasets and baselines](docs/evaluation.md#decision-tasks) for the rules. Brier scores use returned probabilities, and top-label calibration uses ten confidence bins. `calibration.expectedError` weighs the gap between mean confidence and accuracy in each bin by its count. Latency p50 and p95 use nearest ranks over evaluated rows. Metrics with no applicable observations are `null`. The report records predictions and error codes without saving raw state or upstream error messages.
 
 Cascade benchmarks reject action records. Consensus action records must match the consensus template and any required policy profile. The runner checks every row before sampling.
 

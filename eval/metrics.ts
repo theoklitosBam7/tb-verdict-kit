@@ -125,6 +125,9 @@ export function evaluateMetrics(rows: readonly MetricRow[]) {
     }
   }
 
+  const expectedCalibrationError = calibrated
+    ? bins.reduce((sum, bin) => sum + Math.abs(bin.confidence - bin.correct), 0) / calibrated
+    : null;
   const classes = Array.from(classCounts, ([label, entry]) => ({
     label,
     ...entry,
@@ -142,6 +145,9 @@ export function evaluateMetrics(rows: readonly MetricRow[]) {
     },
     accuracy: rate(correctCount, evaluated.length),
     effectiveAccuracy: rate(correctCount, rows.length),
+    coverage: rate(evaluated.length, rows.length),
+    abstentionRate: rate(rows.filter((row) => row.status === "abstained").length, rows.length),
+    reviewRate: rate(policy.filter((row) => row.predicted === "review").length, policy.length),
     effectiveFalseAllow: rate(
       effectiveFalseAllowEligible.filter((row) => row.status !== "ok" || row.predicted === "allow")
         .length,
@@ -187,6 +193,7 @@ export function evaluateMetrics(rows: readonly MetricRow[]) {
     calibration: {
       scored: calibrated,
       missing: calibrationEligible - calibrated,
+      expectedError: expectedCalibrationError,
       bins: bins.map(({ lower, upper, count, confidence, correct }) => ({
         lower,
         upper,
