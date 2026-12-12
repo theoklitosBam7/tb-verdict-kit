@@ -99,6 +99,7 @@ void test("CLI errors use stable exit codes, keep stdout empty and report on std
     [["run"], JSON.stringify({ template, state: {} }), {}, 2],
     [["run", "--input", "/nonexistent/input.json"], "", {}, 2],
     [["templates"], "", { DECISION_POLICY_PROFILE: "missing@1" }, 3],
+    [["templates"], "", { DECISION_ROUTING_DIR: "/nonexistent/routing" }, 3],
     [["run"], JSON.stringify({ template, state: { task: "fail" } }), {}, 4],
     [["classify"], JSON.stringify({ state: "x", labels: { a: "A" } }), {}, 2],
     [["gate"], JSON.stringify({ answers: {}, policy: { noul: { r: { block_above: 2 } } } }), {}, 2],

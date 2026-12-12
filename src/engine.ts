@@ -35,6 +35,7 @@ import {
   scoreInputSchema,
 } from "./schemas.js";
 import { cascadeInputSchema, loadCascadeRegistry } from "./routing/cascade.js";
+import { readRoutingDirectory } from "./routing/directory.js";
 import { createServer } from "./server.js";
 import { createTelemetrySink, type TelemetrySink } from "./telemetry/sink.js";
 import { loadTemplateRegistry, type TemplateRegistry } from "./templates/registry.js";
@@ -67,10 +68,15 @@ export function createDecisionEngine(options: DecisionEngineOptions = {}) {
   const env = options.env ?? process.env;
   const registry = options.registry ?? createProviderRegistry(env);
   const templates = options.templates ?? loadTemplateRegistry(env.DECISION_TEMPLATE_DIR);
-  const profile = loadPolicyProfile(env.DECISION_POLICY_PROFILE, templates);
+  const profile = loadPolicyProfile(
+    env.DECISION_POLICY_PROFILE,
+    templates,
+    env.DECISION_POLICY_DIR,
+  );
   const mode = readPolicyAdapterMode(env.DECISION_ACTION_POLICY_MODE);
-  const cascades = loadCascadeRegistry(templates);
-  const consensuses = loadConsensusRegistry(templates);
+  const routing = readRoutingDirectory(env.DECISION_ROUTING_DIR);
+  const cascades = loadCascadeRegistry(templates, routing.cascades);
+  const consensuses = loadConsensusRegistry(templates, routing.consensuses);
   const actionConsensus = loadActionPolicyConsensus(
     env.DECISION_ACTION_POLICY_CONSENSUS,
     consensuses,

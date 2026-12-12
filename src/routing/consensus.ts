@@ -137,7 +137,10 @@ export function createConsensusRegistry(
 
 export type ConsensusRegistry = ReturnType<typeof createConsensusRegistry>;
 
-export function loadConsensusRegistry(templates: TemplateRegistry): ConsensusRegistry {
+export function loadConsensusRegistry(
+  templates: TemplateRegistry,
+  external: readonly unknown[] = [],
+): ConsensusRegistry {
   const definitions = bundledFiles.map((file) => {
     try {
       return JSON.parse(readFileSync(file, "utf8")) as unknown;
@@ -145,7 +148,7 @@ export function loadConsensusRegistry(templates: TemplateRegistry): ConsensusReg
       throw new DecisionError("configuration", "Could not read a bundled consensus profile.");
     }
   });
-  return createConsensusRegistry(definitions, templates);
+  return createConsensusRegistry([...definitions, ...external], templates);
 }
 
 // Every member must pass the provider, model and locality rules before any inference starts.

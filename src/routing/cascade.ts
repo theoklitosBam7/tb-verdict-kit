@@ -132,7 +132,10 @@ export function createCascadeRegistry(
 
 export type CascadeRegistry = ReturnType<typeof createCascadeRegistry>;
 
-export function loadCascadeRegistry(templates: TemplateRegistry): CascadeRegistry {
+export function loadCascadeRegistry(
+  templates: TemplateRegistry,
+  external: readonly unknown[] = [],
+): CascadeRegistry {
   const definitions = bundledFiles.map((file) => {
     try {
       return JSON.parse(readFileSync(file, "utf8")) as unknown;
@@ -140,7 +143,7 @@ export function loadCascadeRegistry(templates: TemplateRegistry): CascadeRegistr
       throw new DecisionError("configuration", "Could not read a bundled cascade profile.");
     }
   });
-  return createCascadeRegistry(definitions, templates);
+  return createCascadeRegistry([...definitions, ...external], templates);
 }
 
 function distributionMargin(

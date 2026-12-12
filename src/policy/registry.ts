@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
 import { DecisionError } from "../errors.js";
+import { readProfileDirectory } from "../profile-directory.js";
 import { loadTemplateRegistry, type TemplateRegistry } from "../templates/registry.js";
 import type { DecisionQuestions } from "../types.js";
 import { policyProfileSchema, type PolicyProfile } from "./schema.js";
@@ -93,6 +94,7 @@ const bundled = [
 export function loadPolicyProfile(
   selection = DEFAULT_PROFILE,
   templates = loadTemplateRegistry(),
+  directory?: string,
 ): ResolvedPolicyProfile {
   const profiles = bundled.map((file): unknown => {
     try {
@@ -101,6 +103,7 @@ export function loadPolicyProfile(
       throw new DecisionError("configuration", "Could not load a bundled policy profile.");
     }
   });
+  profiles.push(...readProfileDirectory("DECISION_POLICY_DIR", directory));
   return createPolicyRegistry(profiles, templates).get(selection);
 }
 
@@ -110,6 +113,7 @@ export function getPolicyProfile(): ResolvedPolicyProfile {
   processProfile ??= loadPolicyProfile(
     process.env.DECISION_POLICY_PROFILE,
     loadTemplateRegistry(process.env.DECISION_TEMPLATE_DIR),
+    process.env.DECISION_POLICY_DIR,
   );
   return processProfile;
 }

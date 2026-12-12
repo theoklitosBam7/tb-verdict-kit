@@ -300,6 +300,20 @@ Call `decision_templates` to find an exact version and its URI. Use MCP `resourc
 
 To add trusted definitions, set `DECISION_TEMPLATE_DIR` to a directory of JSON files and restart the server. Each definition requires `id`, a positive integer `version`, `description`, and `questions`. The optional `metadata` and `state_schema` fields are included in the resource definition. The supported state schema keywords cover primitive types, string length, nested object properties and required fields, and array items and length. Unknown keywords and duplicate ID/version pairs fail at startup. See the [bundled definitions](templates) for examples.
 
+## External policy and routing profiles
+
+To add policy profiles, set `DECISION_POLICY_DIR` to a directory of JSON files. To add cascade and consensus profiles, set `DECISION_ROUTING_DIR`. The MCP server, the SDK engine, and each CLI command read both directories once at startup and do not watch them, so restart the server or the host connection after a change. Codex and Claude Code apply the action policy through the MCP server, and Pi applies it in its own process, so set `DECISION_POLICY_DIR` in the same environment as `DECISION_POLICY_PROFILE`.
+
+The operator owns these directories, and the server trusts their profiles as much as the bundled ones. A caller cannot name a file or a directory. Each file uses the same format as the [bundled policy profiles](policies) or [routing profiles](config/routing). A routing file with `stages` is a cascade, and a file with `members` is a consensus.
+
+- An external profile adds a new ID or a new version. A file with the ID and version of a bundled profile or of another file stops startup, so it cannot replace a built-in.
+- Select an external profile by its exact version, as for a bundled one: `DECISION_POLICY_PROFILE=team-strict@1`, `DECISION_ACTION_POLICY_CONSENSUS=team.action-risk.consensus@1`, or the `cascade` and `consensus` input of the routing tools.
+- The server reads only the entries whose names end in `.json`. Each must be a regular file, not a symlink or a directory, with UTF-8 JSON of at most 128 KiB and 32 levels of nesting. A directory may hold at most 64 such files and 2 MiB in total.
+- A file that breaks a rule, fails its schema, or names an unknown template stops startup with a configuration error, and no profile from the directory becomes active. The error names the setting, not the file path or its content.
+- External profiles get the same checks as bundled ones on each call: the provider and model allowlists, local-only mode, the model revision of each stage or member, and the profile's own non-local limits.
+
+To roll back, unset the setting or remove the file, then restart. Profiles that you keep must use a new version for each change, as bundled profiles do.
+
 ## Decision evaluation
 
 Run `pnpm eval --dataset <jsonl> --provider <provider> --model <model> --seed <integer> --out-dir <directory>` to write a new `report.json`. Add `--limit` to sample fewer rows. The seed ranks stable record IDs and gives the same sample order for the same IDs. The report includes the dataset SHA-256, runtime and counts. Supply `--revision`, `--device`, or `--warmth cold|warm` when known. Unknown revisions, devices, and provider costs appear as `null`. Unspecified warmth appears as `unknown`.
@@ -663,7 +677,8 @@ flowchart TD
 - `src/server.ts` defines the MCP tools and validates their input with the schemas in `src/schemas.ts`. `src/engine.ts` loads the startup settings once and serves the SDK, the CLI, and the MCP entry point `src/index.ts`.
 - `src/operations.ts` implements each decision operation once. The MCP tools and the SDK methods both call it, and keep only their own input and output mapping.
 - `src/decision.ts` is the decision core. It applies the optional cache, the retry and fallback plan from `src/routing/router.ts`, and the per-provider queues. The cache serves only the single-decision tools and `decision_run`.
-- `src/routing/cascade.ts` and `src/routing/consensus.ts` run the trusted profiles in `config/routing`. Live action policy uses consensus only when `DECISION_ACTION_POLICY_CONSENSUS` selects a profile.
+- `src/routing/cascade.ts` and `src/routing/consensus.ts` run the trusted profiles in `config/routing` and the external ones that `src/routing/directory.ts` reads from `DECISION_ROUTING_DIR`. Live action policy uses consensus only when `DECISION_ACTION_POLICY_CONSENSUS` selects a profile.
+- `src/profile-directory.ts` reads an operator's profile directory with bounded file count, size and nesting. The policy and routing registries validate each definition it returns.
 - `src/action-policy.ts` checks the scope in `src/policy/scope.ts`, applies the profile in `policies/`, and sends a hosted provider only the reduced view from `src/policy/payload.ts`. It then evaluates the answers locally.
 - `src/providers/index.ts` selects the adapter and applies the provider and model allowlists. Each adapter sends requests to its own endpoint. TypeSafe and OpenCode Go share `src/providers/system-one.ts`.
 - `src/telemetry/` appends one event per inference call when `DECISION_TELEMETRY_FILE` is set.

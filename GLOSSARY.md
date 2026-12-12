@@ -131,6 +131,10 @@ One **Target** in a **Consensus**.
 **Quorum**:
 The minimum number of **Members** that must give a valid **Answer** before a **Consensus** can give a result.
 
+**External profile**:
+A **Policy profile** or **Routing profile** that the operator adds from the directory in `DECISION_POLICY_DIR` or `DECISION_ROUTING_DIR`. It is as trusted as a bundled profile, adds a new ID or version, and never replaces a bundled one.
+_Avoid_: Custom profile, user profile, plugin
+
 ### Action policy
 
 **Host**:
