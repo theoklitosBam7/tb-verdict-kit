@@ -390,6 +390,70 @@ void test("the CLI writes an exclusive machine-readable report through the provi
   assert.equal(readFileSync(reportPath, "utf8"), original);
 });
 
+void test("the eval CLI loads external policy and routing profiles from their settings", async (t) => {
+  const { spawnSync } = await import("node:child_process");
+  const { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } = await import("node:fs");
+  const { tmpdir } = await import("node:os");
+  const { join } = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+  const file = (path: string) => fileURLToPath(new URL(path, import.meta.url));
+  const directory = mkdtempSync(join(tmpdir(), "decision-eval-external-test-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const policies = join(directory, "policies");
+  const routing = join(directory, "routing");
+  mkdirSync(policies);
+  mkdirSync(routing);
+  const strict = JSON.parse(readFileSync(file("../policies/engineering-strict.v1.json"), "utf8"));
+  writeFileSync(join(policies, "team.json"), JSON.stringify({ ...strict, id: "team-strict" }));
+  const consensus = JSON.parse(
+    readFileSync(file("../config/routing/engineering.action-risk.consensus.v1.json"), "utf8"),
+  );
+  writeFileSync(join(routing, "team.json"), JSON.stringify({ ...consensus, id: "team.consensus" }));
+  const dataset = join(directory, "actions.jsonl");
+  writeFileSync(
+    dataset,
+    JSON.stringify({
+      id: "external",
+      dataset_version: "policy@1",
+      tags: [],
+      state: { tool_name: "Bash", tool_input: { command: "project-task" } },
+      profile: { id: "team-strict", version: 1 },
+      expected: { type: "action", value: "review" },
+    }) + "\n",
+  );
+  const env = { DECISION_POLICY_DIR: policies, DECISION_ROUTING_DIR: routing };
+  const run = (args: string[], out: string) =>
+    spawnSync(
+      process.execPath,
+      [
+        "--import",
+        "tsx",
+        "--import",
+        new URL("./fixtures/eval-provider.mjs", import.meta.url).href,
+        file("../eval/cli.ts"),
+        "--dataset",
+        dataset,
+        "--seed",
+        "1",
+        "--out-dir",
+        join(directory, out),
+        ...args,
+      ],
+      { env, encoding: "utf8", timeout: 10_000 },
+    );
+
+  const single = run(["--provider", "ollama", "--model", "fixture"], "single");
+  assert.equal(single.status, 0, single.stderr);
+  const report = JSON.parse(readFileSync(join(directory, "single", "report.json"), "utf8"));
+  assert.deepEqual(report.items[0].profile, { id: "team-strict", version: 1 });
+
+  // The external consensus names engineering-default@1, so a team-strict record fails its
+  // policy check. That error proves the eval CLI found the external consensus.
+  const routed = run(["--consensus", "team.consensus@1"], "routed");
+  assert.equal(routed.status, 1);
+  assert.doesNotMatch(routed.stderr, /Unknown consensus profile/);
+});
+
 void test("full choice distributions support multiclass Brier and top-label calibration", () => {
   const metrics = evaluateMetrics([
     {

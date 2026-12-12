@@ -7,6 +7,7 @@ import { readPolicyAdapterMode } from "./policy/events.js";
 import { loadPolicyRegistry } from "./policy/registry.js";
 import { createProviderRegistry, type ProviderRegistry } from "./providers/index.js";
 import {
+  checkPolicyReferences,
   consensusInputSchema,
   loadActionPolicyConsensus,
   loadConsensusRegistry,
@@ -75,6 +76,7 @@ export function createDecisionEngine(options: DecisionEngineOptions = {}) {
   const routing = readRoutingDirectory(env.DECISION_ROUTING_DIR);
   const cascades = loadCascadeRegistry(templates, routing.cascades);
   const consensuses = loadConsensusRegistry(templates, routing.consensuses);
+  checkPolicyReferences(consensuses, policies.list());
   const actionConsensus = loadActionPolicyConsensus(
     env.DECISION_ACTION_POLICY_CONSENSUS,
     consensuses,

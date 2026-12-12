@@ -65,7 +65,7 @@ async function prepare(
         const key = `${id}@${version}`;
         let profile = profiles.get(key);
         if (!profile) {
-          profile = loadPolicyProfile(key, templates);
+          profile = loadPolicyProfile(key, templates, process.env.DECISION_POLICY_DIR);
           if (policyProviders) profile.definition.providers = [...policyProviders];
           profiles.set(key, profile);
         }

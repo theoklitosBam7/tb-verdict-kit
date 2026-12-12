@@ -3,6 +3,7 @@ import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { createProviderRegistry } from "../src/providers/index.js";
 import { loadCascadeRegistry } from "../src/routing/cascade.js";
+import { readRoutingDirectory } from "../src/routing/directory.js";
 import { loadConsensusRegistry } from "../src/routing/consensus.js";
 import { loadTemplateRegistry } from "../src/templates/registry.js";
 import { runEvaluation } from "./runner.js";
@@ -75,19 +76,22 @@ async function main() {
     throw new Error("Could not read the evaluation dataset as UTF-8.");
   }
 
+  // The eval CLI reads the same profile directories as the engine.
+  const templates = () => loadTemplateRegistry(process.env.DECISION_TEMPLATE_DIR);
+  const routing = () => readRoutingDirectory(process.env.DECISION_ROUTING_DIR);
   const report = await runEvaluation(
     text,
     {
       provider,
       model,
       cascade: cascadeMatch
-        ? loadCascadeRegistry(loadTemplateRegistry(process.env.DECISION_TEMPLATE_DIR)).get({
+        ? loadCascadeRegistry(templates(), routing().cascades).get({
             id: cascadeMatch[1],
             version: Number(cascadeMatch[2]),
           })
         : undefined,
       consensus: consensusMatch
-        ? loadConsensusRegistry(loadTemplateRegistry(process.env.DECISION_TEMPLATE_DIR)).get({
+        ? loadConsensusRegistry(templates(), routing().consensuses).get({
             id: consensusMatch[1],
             version: Number(consensusMatch[2]),
           })

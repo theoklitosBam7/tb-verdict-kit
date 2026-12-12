@@ -310,10 +310,10 @@ The operator owns these directories, and the server trusts their profiles as muc
 - An external profile adds a new ID or a new version. A file with the ID and version of a bundled profile or of another file stops startup, so it cannot replace a built-in.
 - Select an external profile by its exact version, as for a bundled one: `DECISION_POLICY_PROFILE=team-strict@1`, `DECISION_ACTION_POLICY_CONSENSUS=team.action-risk.consensus@1`, or the `cascade` and `consensus` input of the routing tools.
 - The server reads only the entries whose names end in `.json`. Each must be a regular file, not a symlink or a directory, with UTF-8 JSON of at most 128 KiB and 32 levels of nesting. A directory may hold at most 64 such files and 2 MiB in total.
-- A file that breaks a rule, fails its schema, or names an unknown template stops startup with a configuration error, and no profile from the directory becomes active. The error names the setting, not the file path or its content.
+- A file that breaks a rule, fails its schema, or names an unknown template or policy profile stops startup with a configuration error, and no profile from the directory becomes active. The error names the setting, or the ID and version of the profile, never the file path or its content.
 - External profiles get the same checks as bundled ones on each call: the provider and model allowlists, local-only mode, the model revision of each stage or member, and the profile's own non-local limits.
 
-The [example profiles](docs/examples/profiles) show a policy for production, database, release and front-end work, and a security consensus. Nobody has evaluated them, so measure one before you rely on it.
+The [example profiles](docs/examples/profiles) show a policy for production, database, release and front-end work, and a security consensus. Nobody has evaluated them, so measure one before you rely on it. `pnpm eval` reads `DECISION_POLICY_DIR` and `DECISION_ROUTING_DIR` too, so a dataset row or `--cascade` and `--consensus` can name an external profile.
 
 To check what loaded, call `decision_profiles`, `engine.profiles()`, or `verdict profiles`. Each entry has `source: "bundled"` or `source: "external"`.
 

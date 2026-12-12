@@ -241,6 +241,11 @@ void test("an external profile cannot replace a built-in, and an invalid one sto
       /Invalid consensus profile/,
     ],
     ["DECISION_POLICY_DIR", {}, /Could not read DECISION_POLICY_DIR/],
+    [
+      "DECISION_ROUTING_DIR",
+      { "a.json": { ...consensus, id: "team", policy_profile: { id: "missing", version: 1 } } },
+      /Consensus profile team@1 names an unknown policy profile/,
+    ],
   ];
   for (const [setting, files, message] of cases) {
     const directory = profileDirectory(t, files);

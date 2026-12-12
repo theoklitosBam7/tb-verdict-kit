@@ -155,6 +155,26 @@ export function loadConsensusRegistry(
   return createConsensusRegistry(definitions, templates, external);
 }
 
+// A consensus can name the policy profile it was evaluated with. That profile must be
+// installed, so a dangling reference stops startup instead of failing when it is selected.
+export function checkPolicyReferences(
+  consensuses: ConsensusRegistry,
+  policies: readonly TemplateIdentity[],
+) {
+  for (const entry of consensuses.list()) {
+    const reference = consensuses.get(entry).definition.policy_profile;
+    const installed = policies.some(
+      ({ id, version }) => id === reference?.id && version === reference.version,
+    );
+    if (reference && !installed) {
+      throw new DecisionError(
+        "configuration",
+        `Consensus profile ${entry.id}@${entry.version} names an unknown policy profile.`,
+      );
+    }
+  }
+}
+
 // Every member must pass the provider, model and locality rules before any inference starts.
 function checkMembers(definition: ConsensusProfile, registry: ProviderRegistry) {
   for (const { provider, model } of definition.members) {
