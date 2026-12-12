@@ -371,8 +371,8 @@ verdict eval --help
 
 ### VK-004 — Interactive setup, diagnostics and config inspection
 
-- [ ] **Status:** In progress. Commits 1–3 are done; acceptance item 5 waits for VK-008. **Commits:** `feat(cli): add doctor, config show and models list`; `feat(cli): add init for environment examples`; `feat(cli): add host setup preview and apply`.
-- [ ] **Follow-up commit** (after VK-008): verify VK-004 on each supported OS, fix what the matrix finds, and tick this task.
+- [x] **Status:** Done. Commits 1–3 are done. The VK-004 tests and the package check pass on Linux and macOS at `92e45de`, so the OS matrix found nothing to fix. Windows is tested, not supported ([ADR 0003](adr/0003-limit-macos-and-windows-ci.md)). **Commits:** `feat(cli): add doctor, config show and models list`; `feat(cli): add init for environment examples`; `feat(cli): add host setup preview and apply`.
+- [x] **Follow-up commit** (after VK-008): verify VK-004 on each supported OS, fix what the matrix finds, and tick this task.
 
 **Inspect:** `.env.example`, `src/config.ts`, `src/providers/discovery.ts`, `src/cli.ts`, `integrations/*/README.md`, `docs/compatibility.md`, `README.md`.
 
