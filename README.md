@@ -332,6 +332,8 @@ The report has `reportVersion: 2`. Version 2 adds fields and keeps the version 1
 - `timing` has the total `elapsedMs` and `itemsPerSecond`. `queueMs` is always `null`, because the runner cannot see a provider's queue.
 - `--repeat <runs>` (1 to 20, default 1) runs the same sample that many times. With 2 or more runs, `repeats` lists the gate metrics of each run and the minimum and maximum of each. The top-level `metrics` and `items` come from the first run. Without `--repeat`, `repeats` is `null`.
 
+Run `pnpm eval compare --baseline <report.json> --candidate <report.json> --criteria <json> --out-dir <directory>` to compare two reports with the evaluation criteria, for example [`criteria.v1.json`](eval/datasets/criteria.v1.json). It writes a new `comparison.json` and `comparison.md`. The task comes from the dataset version, and each task uses its own rule from the criteria file, not an aggregate score. The comparator recomputes the metrics from the report items, so it also reads version 1 reports. It exits with 0 when the candidate passes, 4 for a regression, 5 when the reports cannot be compared, and 1 for an error. Reports cannot be compared when the dataset version, dataset hash, sampled items, task, template or policy profile, or recorded criteria hash differ. `--allow-different-datasets` accepts the three dataset differences and lists them in `waived`. See [Comparing reports](docs/evaluation.md#comparing-reports).
+
 Each JSONL row has an `id`, `dataset_version`, `tags`, `state`, and `expected`. Use one dataset version per file.
 
 - Use inline `questions` or a versioned `template` for a decision. Set `expected` to an object with `type` (`choice`, `noul`, or `score`), a named `question`, and a `value` (label, boolean, or score).

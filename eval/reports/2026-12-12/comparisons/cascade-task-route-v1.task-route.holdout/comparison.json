@@ -1,0 +1,63 @@
+{
+  "comparisonVersion": 1,
+  "task": "task-route",
+  "criteria": {
+    "sha256": "243c6163d1d15f8e9c43e6d9641e5de25353a7b1be03ca110a9efdb94f1b7a72"
+  },
+  "baseline": {
+    "reportVersion": 1,
+    "dataset": {
+      "version": "task-route.holdout@1",
+      "sha256": "d2a8bd3231a1164c6eb7ecb9bc0c245be2fef3c9bb6616bb94b1c4ec5955fb2d",
+      "records": 15
+    },
+    "seed": 13,
+    "provider": "ollama",
+    "model": {
+      "id": "tev1:0.8b",
+      "revision": "b661d5650816"
+    },
+    "cascade": null,
+    "consensus": null
+  },
+  "candidate": {
+    "reportVersion": 1,
+    "dataset": {
+      "version": "task-route.holdout@1",
+      "sha256": "d2a8bd3231a1164c6eb7ecb9bc0c245be2fef3c9bb6616bb94b1c4ec5955fb2d",
+      "records": 15
+    },
+    "seed": 13,
+    "provider": null,
+    "model": {
+      "id": null,
+      "revision": null
+    },
+    "cascade": {
+      "id": "engineering.task-route.cascade",
+      "version": 1
+    },
+    "consensus": null
+  },
+  "incomparable": [],
+  "waived": [],
+  "checks": [
+    {
+      "metric": "effectiveAccuracy",
+      "rule": "candidate >= baseline",
+      "baseline": {
+        "value": 0.6666666666666666,
+        "numerator": 10,
+        "denominator": 15
+      },
+      "candidate": {
+        "value": 1,
+        "numerator": 15,
+        "denominator": 15
+      },
+      "limit": null,
+      "result": "pass"
+    }
+  ],
+  "result": "pass"
+}

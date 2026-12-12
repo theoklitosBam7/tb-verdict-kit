@@ -235,3 +235,11 @@ _Avoid_: Bare "accuracy", which counts only the items the model evaluated
 **False allow**:
 An **Action** labeled review or block that the **Action policy** allowed, or for which it failed or abstained when its **Policy failure mode** defers to the **Host**.
 _Avoid_: Miss, false negative
+
+**Comparison**:
+A check of a candidate's evaluation report against a **Baseline** report on the same **Split**, using the **Evaluation criteria** of the task. Its result is pass, **Regression**, or incomparable.
+_Avoid_: Diff, benchmark
+
+**Regression**:
+A **Comparison** result in which the candidate fails a rule of the **Evaluation criteria**, such as lower **Effective accuracy** than the **Baseline** or more **False allows** than the limit.
+_Avoid_: Failure (that is an item that got no answer), drop

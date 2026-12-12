@@ -1,14 +1,15 @@
 import { execFileSync } from "node:child_process";
 import { link, lstat, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises";
-import { basename, resolve } from "node:path";
+import { resolve } from "node:path";
 import { parseArgs } from "node:util";
 import { createProviderRegistry } from "../src/providers/index.js";
 import { loadCascadeRegistry } from "../src/routing/cascade.js";
 import { readRoutingDirectory } from "../src/routing/directory.js";
 import { loadConsensusRegistry } from "../src/routing/consensus.js";
 import { loadTemplateRegistry } from "../src/templates/registry.js";
+import { compareReports } from "./compare.js";
 import { runEvaluation } from "./runner.js";
-import { renderReportSummary } from "./summary.js";
+import { renderComparisonSummary, renderReportSummary } from "./summary.js";
 
 // The commit that the eval CLI runs from. Outside a Git checkout, both values are unknown.
 function sourceRevision() {
@@ -26,6 +27,42 @@ function sourceRevision() {
   } catch {
     return { commit: null, dirty: null };
   }
+}
+
+// Fails when an output already exists, so every run needs a new output directory.
+async function assertNewOutputs(directory: string, names: string[]) {
+  for (const name of names) {
+    try {
+      await lstat(resolve(directory, name));
+      throw new Error(`${name} already exists. Select a new output directory.`);
+    } catch (error) {
+      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
+    }
+  }
+}
+
+// Writes each file in a staging directory and links it into place, so an existing file is
+// never replaced. Returns the path of the first file.
+async function writeOutputs(directory: string, files: Record<string, string>) {
+  const names = Object.keys(files);
+  try {
+    await mkdir(resolve(directory), { recursive: true });
+    const staging = await mkdtemp(resolve(directory, ".eval-"));
+    try {
+      for (const name of names) {
+        await writeFile(resolve(staging, name), files[name], { flag: "wx" });
+      }
+      for (const name of names) await link(resolve(staging, name), resolve(directory, name));
+    } finally {
+      await rm(staging, { recursive: true, force: true });
+    }
+  } catch (error) {
+    if (error instanceof Error && "code" in error && error.code === "EEXIST") {
+      throw new Error(`${names[0]} already exists. Select a new output directory.`);
+    }
+    throw new Error(`Could not write ${names.join(" and ")}.`);
+  }
+  return resolve(directory, names[0]);
 }
 
 const usage =
@@ -86,16 +123,7 @@ async function main() {
   if (repeat !== undefined && !/^\d+$/.test(repeat))
     throw new Error("--repeat must be a positive integer.");
 
-  const destination = resolve(directory, "report.json");
-  const summaryDestination = resolve(directory, "report.md");
-  for (const path of [destination, summaryDestination]) {
-    try {
-      await lstat(path);
-      throw new Error(`${basename(path)} already exists. Select a new output directory.`);
-    } catch (error) {
-      if (!(error instanceof Error && "code" in error && error.code === "ENOENT")) throw error;
-    }
-  }
+  await assertNewOutputs(directory, ["report.json", "report.md"]);
 
   let criteria: string | undefined;
   if (values.criteria !== undefined) {
@@ -149,29 +177,69 @@ async function main() {
       provider ? { ...process.env, DECISION_PROVIDER: provider } : process.env,
     ),
   );
-  try {
-    await mkdir(resolve(directory), { recursive: true });
-    const staging = await mkdtemp(resolve(directory, ".eval-"));
-    try {
-      const file = resolve(staging, "report.json");
-      const summary = resolve(staging, "report.md");
-      await writeFile(file, JSON.stringify(report, null, 2) + "\n", { flag: "wx" });
-      await writeFile(summary, renderReportSummary(report), { flag: "wx" });
-      await link(file, destination);
-      await link(summary, summaryDestination);
-    } finally {
-      await rm(staging, { recursive: true, force: true });
-    }
-  } catch (error) {
-    if (error instanceof Error && "code" in error && error.code === "EEXIST") {
-      throw new Error("report.json already exists. Select a new output directory.");
-    }
-    throw new Error("Could not write the evaluation report.");
-  }
+  const destination = await writeOutputs(directory, {
+    "report.json": JSON.stringify(report, null, 2) + "\n",
+    "report.md": renderReportSummary(report),
+  });
   console.log(destination);
 }
 
-void main().catch((error: unknown) => {
+const compareUsage =
+  "Usage: pnpm eval compare --baseline <report.json> --candidate <report.json> --criteria <criteria json> --out-dir <directory> [--allow-different-datasets]\n" +
+  "Exit codes: 0 pass, 4 regression, 5 incomparable reports, 1 error.";
+
+async function readJson(path: string, description: string): Promise<unknown> {
+  try {
+    return JSON.parse(await readFile(resolve(path), "utf8"));
+  } catch {
+    throw new Error(`Could not read the ${description} as JSON.`);
+  }
+}
+
+async function compareMain(args: string[]) {
+  const { values } = parseArgs({
+    args,
+    options: {
+      baseline: { type: "string" },
+      candidate: { type: "string" },
+      criteria: { type: "string" },
+      "out-dir": { type: "string" },
+      "allow-different-datasets": { type: "boolean" },
+      help: { type: "boolean" },
+    },
+  });
+  if (values.help) {
+    console.log(compareUsage);
+    return;
+  }
+  const directory = values["out-dir"];
+  if (!values.baseline || !values.candidate || !values.criteria || !directory) {
+    throw new Error(compareUsage);
+  }
+  await assertNewOutputs(directory, ["comparison.json", "comparison.md"]);
+  let criteria: string;
+  try {
+    criteria = await readFile(resolve(values.criteria), "utf8");
+  } catch {
+    throw new Error("Could not read the criteria file.");
+  }
+  const comparison = compareReports(
+    await readJson(values.baseline, "baseline report"),
+    await readJson(values.candidate, "candidate report"),
+    criteria,
+    { allowDifferentDatasets: values["allow-different-datasets"] },
+  );
+  const destination = await writeOutputs(directory, {
+    "comparison.json": JSON.stringify(comparison, null, 2) + "\n",
+    "comparison.md": renderComparisonSummary(comparison),
+  });
+  console.log(destination);
+  if (comparison.result === "regression") process.exitCode = 4;
+  if (comparison.result === "incomparable") process.exitCode = 5;
+}
+
+const run = process.argv[2] === "compare" ? compareMain(process.argv.slice(3)) : main();
+void run.catch((error: unknown) => {
   console.error(error instanceof Error ? error.message : "Evaluation failed.");
   process.exitCode = 1;
 });

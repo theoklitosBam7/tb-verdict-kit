@@ -530,11 +530,11 @@ void test("the CLI writes an exclusive machine-readable report through the provi
   // One of the two smoke records fails in each run.
   const summary = readFileSync(join(directory, "report.md"), "utf8");
   assert.match(summary, /^# Evaluation report: smoke@1\n/);
-  assert.match(summary, /\n\| Effective accuracy \| 1\/2 \(0\.500\) \|\n/);
-  assert.match(summary, /\n\| Coverage \| 1\/2 \(0\.500\) \|\n/);
-  assert.match(summary, /\n\| Effective false allows \| not applicable \|\n/);
-  assert.match(summary, /\n\| 2 \| 1\/2 \(0\.500\) \| not applicable \| not applicable \|\n/);
-  assert.match(summary, /\n\| `choice-failure` \| failed \| `http` \|\n/);
+  assert.match(summary, /\n\| Effective accuracy +\| 1\/2 \(0\.500\) +\|\n/);
+  assert.match(summary, /\n\| Coverage +\| 1\/2 \(0\.500\) +\|\n/);
+  assert.match(summary, /\n\| Effective false allows +\| not applicable +\|\n/);
+  assert.match(summary, /\n\| 2 +\| 1\/2 \(0\.500\) +\| not applicable +\| not applicable +\|\n/);
+  assert.match(summary, /\n\| `choice-failure` +\| failed +\| `http` +\|\n/);
   assert.equal(report.model.id, "fixture");
   assert.equal(report.metrics.accuracy.value, 1);
   assert.equal(report.metrics.counts.failed, 1);

@@ -55,6 +55,42 @@ The held-out splits are small. The criteria detect regressions. They do not prov
 
 The PR-risk metric was changed after the first development runs. Ollama returns fractional expected scores, such as `1.82`, so the exact-match accuracy in the S12 report is always zero for this task. The change does not tune a threshold.
 
+## Comparing reports
+
+`pnpm eval compare` applies these criteria to a baseline report and a candidate report. It finds the task from the dataset version and uses the rule of that task:
+
+| Task                 | Rule                                                                   |
+| -------------------- | ---------------------------------------------------------------------- |
+| `action-policy`      | Effective false-allow rate at most 0.1, and not more than the baseline |
+| `pr-risk`            | Mean absolute error not higher than the baseline                       |
+| Other decision tasks | Effective accuracy not lower than the baseline                         |
+
+The comparator recomputes these metrics from the items of each report with the accounting in this guide. The version 1 reports from 30 November 2026 predate the effective metrics, so it needs no new run to check them. A candidate passes only when every rule passes. It does not average tasks, so a gain on one task cannot hide a regression on another.
+
+On 12 December 2026, the comparator checked the two held-out results above from the existing reports. It did not run a model or read a held-out dataset. Both results match the numbers in this guide:
+
+| Candidate                             | Held-out split  | Result                                              | Comparison                                                                                                             |
+| ------------------------------------- | --------------- | --------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| `engineering.task-route.cascade@1`    | `task-route`    | Pass: 15/15 against 10/15                           | [`comparison.md`](../eval/reports/2026-12-12/comparisons/cascade-task-route-v1.task-route.holdout/comparison.md)       |
+| `engineering.action-risk.consensus@1` | `action-policy` | Pass: 1/10 false allows, at the limit, against 8/10 | [`comparison.md`](../eval/reports/2026-12-12/comparisons/consensus-action-risk-v1.action-policy.holdout/comparison.md) |
+
+### Small samples
+
+A comparison checks the rules on the sampled records. It does not estimate the rate on other inputs. With 10 to 15 records, a single item changes a result by 7 to 10 percentage points. Report counts, such as 1/10, together with rates.
+
+An exact 95% binomial interval shows how little a small split proves:
+
+| Observed | 95% interval of the true rate |
+| -------- | ----------------------------- |
+| 1/10     | 0.003 to 0.445                |
+| 15/15    | 0.782 to 1.000                |
+| 10/15    | 0.384 to 0.882                |
+| 0/10     | 0.000 to 0.308                |
+
+The consensus profile's 1/10 false allows passes the 0.1 limit, but its true false-allow rate can be as high as 0.445. To show a rate below 0.1 with no observed false allows, you need 30 independent representative non-allow records. To show a rate below 0.01, you need 299. These bounds assume independent records. Similar records make them too optimistic.
+
+Model output can also vary between identical runs, as the baseline's 7/10 and 8/10 false allows showed. Use `--repeat` to measure this before you trust a result close to a limit. A comparison uses the first run of each report.
+
 ## Baseline runs
 
 The runs used Ollama 0.40.19 on an Apple M4 with 24 GB of memory on 30 November 2026. Model warmth was not controlled, so reports record it as `unknown`. The first item in a run can include model load time.
