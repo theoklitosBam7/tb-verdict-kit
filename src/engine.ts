@@ -4,7 +4,7 @@ import { createDecisionCache } from "./cache.js";
 import { readTelemetryConfig } from "./config.js";
 import { DecisionError } from "./errors.js";
 import { readPolicyAdapterMode } from "./policy/events.js";
-import { loadPolicyProfile } from "./policy/registry.js";
+import { loadPolicyRegistry } from "./policy/registry.js";
 import { createProviderRegistry, type ProviderRegistry } from "./providers/index.js";
 import {
   consensusInputSchema,
@@ -15,6 +15,7 @@ import {
   booleanRequest,
   classifyRequest,
   expandTemplateRun,
+  listProfiles,
   listProviderStatus,
   runActionPolicy,
   runBatch,
@@ -68,11 +69,8 @@ export function createDecisionEngine(options: DecisionEngineOptions = {}) {
   const env = options.env ?? process.env;
   const registry = options.registry ?? createProviderRegistry(env);
   const templates = options.templates ?? loadTemplateRegistry(env.DECISION_TEMPLATE_DIR);
-  const profile = loadPolicyProfile(
-    env.DECISION_POLICY_PROFILE,
-    templates,
-    env.DECISION_POLICY_DIR,
-  );
+  const policies = loadPolicyRegistry(templates, env.DECISION_POLICY_DIR);
+  const profile = policies.get(env.DECISION_POLICY_PROFILE);
   const mode = readPolicyAdapterMode(env.DECISION_ACTION_POLICY_MODE);
   const routing = readRoutingDirectory(env.DECISION_ROUTING_DIR);
   const cascades = loadCascadeRegistry(templates, routing.cascades);
@@ -141,6 +139,10 @@ export function createDecisionEngine(options: DecisionEngineOptions = {}) {
       return { templates: templates.list() };
     },
 
+    profiles() {
+      return listProfiles({ policies, cascades, consensuses });
+    },
+
     providers(call: CallOptions = {}) {
       return listProviderStatus(registry, call.signal);
     },
@@ -173,6 +175,7 @@ export function createDecisionEngine(options: DecisionEngineOptions = {}) {
         consensuses,
         actionConsensus,
         telemetry,
+        policies,
       );
     },
   };

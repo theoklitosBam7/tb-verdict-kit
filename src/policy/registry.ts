@@ -46,9 +46,14 @@ function validateRules(profile: PolicyProfile, key: string, questions: DecisionQ
   }
 }
 
-export function createPolicyRegistry(definitions: readonly unknown[], templates: TemplateRegistry) {
+export function createPolicyRegistry(
+  definitions: readonly unknown[],
+  templates: TemplateRegistry,
+  external: readonly unknown[] = [],
+) {
   const entries = new Map<string, { definition: PolicyProfile; questions: DecisionQuestions }>();
-  for (const raw of definitions) {
+  const externalKeys = new Set<string>();
+  for (const [index, raw] of [...definitions, ...external].entries()) {
     const parsed = policyProfileSchema.safeParse(raw);
     if (!parsed.success)
       throw new DecisionError("configuration", "Invalid policy profile definition.");
@@ -64,10 +69,11 @@ export function createPolicyRegistry(definitions: readonly unknown[], templates:
     }
     validateRules(definition, key, questions);
     entries.set(key, { definition, questions });
+    if (index >= definitions.length) externalKeys.add(key);
   }
 
   return {
-    get(selection: string) {
+    get(selection = DEFAULT_PROFILE) {
       const entry = entries.get(selection);
       if (!entry) {
         throw new DecisionError(
@@ -81,8 +87,18 @@ export function createPolicyRegistry(definitions: readonly unknown[], templates:
         validateState: (state: unknown) => templates.validateState(copy.definition.template, state),
       };
     },
+    list() {
+      return Array.from(entries, ([key, { definition }]) => ({
+        id: definition.id,
+        version: definition.version,
+        template: definition.template,
+        source: externalKeys.has(key) ? ("external" as const) : ("bundled" as const),
+      })).sort((left, right) => left.id.localeCompare(right.id) || left.version - right.version);
+    },
   };
 }
+
+export type PolicyRegistry = ReturnType<typeof createPolicyRegistry>;
 
 export type ResolvedPolicyProfile = ReturnType<ReturnType<typeof createPolicyRegistry>["get"]>;
 
@@ -91,11 +107,10 @@ const bundled = [
   new URL("../../policies/engineering-strict.v1.json", import.meta.url),
 ];
 
-export function loadPolicyProfile(
-  selection = DEFAULT_PROFILE,
+export function loadPolicyRegistry(
   templates = loadTemplateRegistry(),
   directory?: string,
-): ResolvedPolicyProfile {
+): PolicyRegistry {
   const profiles = bundled.map((file): unknown => {
     try {
       return JSON.parse(readFileSync(file, "utf8"));
@@ -103,8 +118,16 @@ export function loadPolicyProfile(
       throw new DecisionError("configuration", "Could not load a bundled policy profile.");
     }
   });
-  profiles.push(...readProfileDirectory("DECISION_POLICY_DIR", directory));
-  return createPolicyRegistry(profiles, templates).get(selection);
+  const external = readProfileDirectory("DECISION_POLICY_DIR", directory);
+  return createPolicyRegistry(profiles, templates, external);
+}
+
+export function loadPolicyProfile(
+  selection?: string,
+  templates = loadTemplateRegistry(),
+  directory?: string,
+): ResolvedPolicyProfile {
+  return loadPolicyRegistry(templates, directory).get(selection);
 }
 
 let processProfile: ResolvedPolicyProfile | undefined;

@@ -154,6 +154,13 @@ const commands: Record<string, Command> = {
   },
   providers: { summary: "Report provider readiness." },
   templates: { summary: "List installed templates." },
+  profiles: {
+    summary: "List installed policy and routing profiles.",
+    standalone: () => {
+      writeJson(createDecisionEngine().profiles());
+      return exitCodes.ok;
+    },
+  },
   "config show": {
     summary: "Show each setting, its source and its redacted value.",
     options: ["--json"],

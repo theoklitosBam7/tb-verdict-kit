@@ -56,6 +56,50 @@ void test("DECISION_ROUTING_DIR adds a cascade and a consensus profile by their 
   assert.deepEqual(agreed.consensus, consensus);
 });
 
+void test("the engine lists bundled and external profiles with their source", (t) => {
+  const actionRisk = { id: "engineering.action-risk", version: 1 };
+  const taskRoute = { id: "engineering.task-route", version: 1 };
+  const policies = profileDirectory(t, {
+    "team.json": { ...bundled("policies/engineering-strict.v1.json"), id: "team-strict" },
+  });
+  const routing = profileDirectory(t, {
+    "a.json": {
+      ...bundled("config/routing/engineering.task-route.cascade.v1.json"),
+      id: "team.route.cascade",
+      version: 2,
+    },
+    "b.json": {
+      ...bundled("config/routing/engineering.action-risk.consensus.v1.json"),
+      id: "team.risk.consensus",
+    },
+  });
+  const { engine } = fixtureEngine({
+    DECISION_POLICY_DIR: policies,
+    DECISION_ROUTING_DIR: routing,
+  });
+
+  assert.deepEqual(engine.profiles(), {
+    policies: [
+      { id: "engineering-default", version: 1, template: actionRisk, source: "bundled" },
+      { id: "engineering-strict", version: 1, template: actionRisk, source: "bundled" },
+      { id: "team-strict", version: 1, template: actionRisk, source: "external" },
+    ],
+    cascades: [
+      { id: "engineering.task-route.cascade", version: 1, template: taskRoute, source: "bundled" },
+      { id: "team.route.cascade", version: 2, template: taskRoute, source: "external" },
+    ],
+    consensuses: [
+      {
+        id: "engineering.action-risk.consensus",
+        version: 1,
+        template: actionRisk,
+        source: "bundled",
+      },
+      { id: "team.risk.consensus", version: 1, template: actionRisk, source: "external" },
+    ],
+  });
+});
+
 function assertStartupFails(env: Record<string, string>, message: RegExp, secret: string) {
   assert.throws(
     () => fixtureEngine(env),

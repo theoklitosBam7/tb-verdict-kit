@@ -2,7 +2,7 @@ import type * as z from "zod/v4";
 import { evaluateActionPolicy, type ActionPolicyRequest } from "./action-policy.js";
 import { batchDecide, gate } from "./decision.js";
 import { DecisionError } from "./errors.js";
-import type { ResolvedPolicyProfile } from "./policy/registry.js";
+import type { PolicyRegistry, ResolvedPolicyProfile } from "./policy/registry.js";
 import type { ProviderRegistry } from "./providers/index.js";
 import {
   runCascade,
@@ -58,6 +58,18 @@ export async function validateTemplateState(
 ) {
   const valid = await templates.validateState(template, state);
   return valid ? { template, valid } : { template, valid, message: invalidState };
+}
+
+export function listProfiles({
+  policies,
+  cascades,
+  consensuses,
+}: {
+  policies: PolicyRegistry;
+  cascades: CascadeRegistry;
+  consensuses: ConsensusRegistry;
+}) {
+  return { policies: policies.list(), cascades: cascades.list(), consensuses: consensuses.list() };
 }
 
 export async function listProviderStatus(registry: ProviderRegistry, signal?: AbortSignal) {

@@ -25,6 +25,7 @@ import {
   booleanRequest,
   classifyRequest,
   expandTemplateRun,
+  listProfiles,
   listProviderStatus,
   runActionPolicy,
   runBatch,
@@ -37,7 +38,7 @@ import {
 } from "./operations.js";
 import { packageVersion } from "./package-info.js";
 import { readPolicyAdapterMode, recordPolicyObservation } from "./policy/events.js";
-import { loadPolicyProfile } from "./policy/registry.js";
+import { loadPolicyProfile, loadPolicyRegistry } from "./policy/registry.js";
 import { actionPolicyOutputSchema } from "./policy/schema.js";
 import { readTelemetryConfig } from "./config.js";
 import { DecisionError } from "./errors.js";
@@ -63,6 +64,7 @@ import {
 
 import { loadTemplateRegistry, type TemplateRegistry } from "./templates/registry.js";
 import {
+  profileListOutputSchema,
   templateListOutputSchema,
   templateRunInputSchema,
   templateRunOutputSchema,
@@ -120,6 +122,7 @@ export function createServer(
     registry,
   ),
   telemetry: TelemetrySink = createTelemetrySink(readTelemetryConfig(process.env)),
+  policies = loadPolicyRegistry(templates),
 ): McpServer {
   // One cache per server instance keeps cached results inside one client connection.
   const cache = createDecisionCache(registry.cache);
@@ -430,6 +433,17 @@ export function createServer(
       annotations: localAnnotations,
     },
     () => ok({ templates: templateResources }),
+  );
+
+  server.registerTool(
+    "decision_profiles",
+    {
+      description:
+        "List installed policy, cascade and consensus profiles, their exact versions, templates, and whether each is bundled or external.",
+      outputSchema: profileListOutputSchema,
+      annotations: localAnnotations,
+    },
+    () => ok(listProfiles({ policies, cascades, consensuses })),
   );
 
   server.registerTool(

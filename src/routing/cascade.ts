@@ -96,9 +96,11 @@ const bundledFiles = [
 export function createCascadeRegistry(
   definitions: readonly unknown[],
   templates: TemplateRegistry,
+  external: readonly unknown[] = [],
 ) {
   const entries = new Map<string, ResolvedCascade>();
-  for (const raw of definitions) {
+  const externalKeys = new Set<string>();
+  for (const [index, raw] of [...definitions, ...external].entries()) {
     const parsed = cascadeProfileSchema.safeParse(raw);
     if (!parsed.success) throw new DecisionError("configuration", "Invalid cascade profile.");
     const definition = parsed.data;
@@ -112,6 +114,7 @@ export function createCascadeRegistry(
       throw new DecisionError("configuration", `Cascade profile ${key} names an unknown template.`);
     }
     entries.set(key, { definition, questions });
+    if (index >= definitions.length) externalKeys.add(key);
   }
   return {
     get({ id, version }: TemplateIdentity): ResolvedCascade {
@@ -121,10 +124,11 @@ export function createCascadeRegistry(
       return structuredClone(entry);
     },
     list() {
-      return Array.from(entries.values(), ({ definition: { id, version, template } }) => ({
-        id,
-        version,
-        template,
+      return Array.from(entries, ([key, { definition }]) => ({
+        id: definition.id,
+        version: definition.version,
+        template: definition.template,
+        source: externalKeys.has(key) ? ("external" as const) : ("bundled" as const),
       })).sort((left, right) => left.id.localeCompare(right.id) || left.version - right.version);
     },
   };
@@ -143,7 +147,7 @@ export function loadCascadeRegistry(
       throw new DecisionError("configuration", "Could not read a bundled cascade profile.");
     }
   });
-  return createCascadeRegistry([...definitions, ...external], templates);
+  return createCascadeRegistry(definitions, templates, external);
 }
 
 function distributionMargin(

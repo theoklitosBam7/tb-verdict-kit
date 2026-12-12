@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -74,6 +74,19 @@ void test("CLI commands read JSON from stdin or a file and write JSON to stdout"
   const providers = cli(["providers"]);
   assert.equal(providers.status, 0, providers.stderr);
   assert.equal(JSON.parse(providers.stdout).default, "ollama");
+
+  const policy = JSON.parse(readFileSync(file("../policies/engineering-strict.v1.json"), "utf8"));
+  const policies = join(directory, "policies");
+  mkdirSync(policies);
+  writeFileSync(join(policies, "team.json"), JSON.stringify({ ...policy, id: "team-strict" }));
+  const profiles = cli(["profiles"], "", { DECISION_POLICY_DIR: policies });
+  assert.equal(profiles.status, 0, profiles.stderr);
+  assert.deepEqual(JSON.parse(profiles.stdout).policies.at(-1), {
+    id: "team-strict",
+    version: 1,
+    template: { id: "engineering.action-risk", version: 1 },
+    source: "external",
+  });
 });
 
 void test("the CLI help names the verdict command", () => {
@@ -100,6 +113,7 @@ void test("CLI errors use stable exit codes, keep stdout empty and report on std
     [["run", "--input", "/nonexistent/input.json"], "", {}, 2],
     [["templates"], "", { DECISION_POLICY_PROFILE: "missing@1" }, 3],
     [["templates"], "", { DECISION_ROUTING_DIR: "/nonexistent/routing" }, 3],
+    [["profiles"], "", { DECISION_POLICY_DIR: "/nonexistent/policies" }, 3],
     [["run"], JSON.stringify({ template, state: { task: "fail" } }), {}, 4],
     [["classify"], JSON.stringify({ state: "x", labels: { a: "A" } }), {}, 2],
     [["gate"], JSON.stringify({ answers: {}, policy: { noul: { r: { block_above: 2 } } } }), {}, 2],
@@ -329,6 +343,7 @@ const otherCommandsTested = new Set([
   "serve",
   "providers",
   "templates",
+  "profiles",
   "doctor",
   "init",
   "setup codex",

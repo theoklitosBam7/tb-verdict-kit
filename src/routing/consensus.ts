@@ -96,9 +96,11 @@ const bundledFiles = [
 export function createConsensusRegistry(
   definitions: readonly unknown[],
   templates: TemplateRegistry,
+  external: readonly unknown[] = [],
 ) {
   const entries = new Map<string, ResolvedConsensus>();
-  for (const raw of definitions) {
+  const externalKeys = new Set<string>();
+  for (const [index, raw] of [...definitions, ...external].entries()) {
     const parsed = consensusProfileSchema.safeParse(raw);
     if (!parsed.success) throw new DecisionError("configuration", "Invalid consensus profile.");
     const definition = parsed.data;
@@ -116,6 +118,7 @@ export function createConsensusRegistry(
       );
     }
     entries.set(key, { definition, questions });
+    if (index >= definitions.length) externalKeys.add(key);
   }
   return {
     get({ id, version }: TemplateIdentity): ResolvedConsensus {
@@ -126,10 +129,11 @@ export function createConsensusRegistry(
       return structuredClone(entry);
     },
     list() {
-      return Array.from(entries.values(), ({ definition: { id, version, template } }) => ({
-        id,
-        version,
-        template,
+      return Array.from(entries, ([key, { definition }]) => ({
+        id: definition.id,
+        version: definition.version,
+        template: definition.template,
+        source: externalKeys.has(key) ? ("external" as const) : ("bundled" as const),
       })).sort((left, right) => left.id.localeCompare(right.id) || left.version - right.version);
     },
   };
@@ -148,7 +152,7 @@ export function loadConsensusRegistry(
       throw new DecisionError("configuration", "Could not read a bundled consensus profile.");
     }
   });
-  return createConsensusRegistry([...definitions, ...external], templates);
+  return createConsensusRegistry(definitions, templates, external);
 }
 
 // Every member must pass the provider, model and locality rules before any inference starts.

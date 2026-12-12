@@ -25,6 +25,7 @@ To add a provider, see [Add another provider](#add-another-provider).
 - `decision_action_policy` evaluates a proposed engineering tool call, skips routine actions in the default `consequential` scope, and combines model answers with a versioned advisory `allow | review | block` policy. It can emit Codex or Claude Code `PreToolUse` hook output directly.
 - `decision_providers` lists providers and reports whether each provider and its approved models are ready. See [Provider readiness](#provider-readiness).
 - `decision_templates` lists installed template versions and their resource URIs.
+- `decision_profiles` lists the installed policy, cascade, and consensus profiles with their exact versions, their templates, and whether each one is bundled or external. See [External policy and routing profiles](#external-policy-and-routing-profiles).
 - `decision_validate` checks state against a template version locally.
 - `decision_run` evaluates state using the questions from a specific template version.
 - `decision_cascade` runs a trusted cascade profile. A small model answers first, and an uncertain answer goes to a larger model. It returns `accepted` with a result or `abstained`. See [Confidence cascades](#confidence-cascades).
@@ -312,6 +313,8 @@ The operator owns these directories, and the server trusts their profiles as muc
 - A file that breaks a rule, fails its schema, or names an unknown template stops startup with a configuration error, and no profile from the directory becomes active. The error names the setting, not the file path or its content.
 - External profiles get the same checks as bundled ones on each call: the provider and model allowlists, local-only mode, the model revision of each stage or member, and the profile's own non-local limits.
 
+To check what loaded, call `decision_profiles`, `engine.profiles()`, or `verdict profiles`. Each entry has `source: "bundled"` or `source: "external"`.
+
 To roll back, unset the setting or remove the file, then restart. Profiles that you keep must use a new version for each change, as bundled profiles do.
 
 ## Decision evaluation
@@ -548,6 +551,7 @@ Each engine method accepts the input of the matching MCP tool and returns the sa
 | `run(input, { signal })`          | `decision_run`           | `{ template, result }`                                              |
 | `validate(input)`                 | `decision_validate`      | `{ template, valid, message? }`                                     |
 | `templates()`                     | `decision_templates`     | `{ templates }`                                                     |
+| `profiles()`                      | `decision_profiles`      | `{ policies, cascades, consensuses }`                               |
 | `providers({ signal })`           | `decision_providers`     | `{ default, providers }`                                            |
 | `actionPolicy(input, { signal })` | `decision_action_policy` | The policy result. Hook output formats are MCP only.                |
 | `cascade(input, { signal })`      | `decision_cascade`       | `{ cascade, template, status, result?, stages }`                    |
@@ -581,7 +585,7 @@ Each decision command reads one JSON request from `--input <file>` or stdin, in 
 | `consensus`     | `decision_consensus`     |
 | `action-policy` | `decision_action_policy` |
 
-`serve` starts the MCP server on stdio. `providers` and `templates` take no request. `batch` writes `{ results }`, the `structuredContent` shape, not the bare array from the MCP text. `action-policy` writes the policy result; the hook output formats are MCP only.
+`serve` starts the MCP server on stdio. `providers`, `templates`, and `profiles` take no request. `batch` writes `{ results }`, the `structuredContent` shape, not the bare array from the MCP text. `action-policy` writes the policy result; the hook output formats are MCP only.
 
 ```bash
 verdict classify --input request.json
@@ -657,7 +661,7 @@ flowchart TD
 
   subgraph localTools["Local tools, no model call"]
     gate["decision_gate<br/>allow, review, or block rules"]
-    tpl["decision_templates, decision_validate<br/>template registry"]
+    tpl["decision_templates, decision_profiles, decision_validate<br/>template and profile registries"]
   end
 
   subgraph modelTools["Model-backed tools"]

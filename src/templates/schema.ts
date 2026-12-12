@@ -96,6 +96,17 @@ export const templateRunOutputSchema = z.object({
   result: decisionOutputSchema,
 });
 
+const installedProfileSchema = templateIdentitySchema.extend({
+  template: templateIdentitySchema,
+  source: z.enum(["bundled", "external"]),
+});
+
+export const profileListOutputSchema = z.object({
+  policies: z.array(installedProfileSchema),
+  cascades: z.array(installedProfileSchema),
+  consensuses: z.array(installedProfileSchema),
+});
+
 export const templateListOutputSchema = z.object({
   templates: z.array(
     templateIdentitySchema.extend({

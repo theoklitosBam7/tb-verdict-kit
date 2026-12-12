@@ -135,7 +135,7 @@ for (const era of ["legacy", "modern"] as const) {
       .object({ tools: z.array(advertisedToolSchema) })
       .parse(await request("tools/list", {}));
     const byName = new Map(tools.map((tool) => [tool.name, tool]));
-    assert.equal(byName.size, 13);
+    assert.equal(byName.size, 14);
     assert.deepEqual(byName.get("decision_gate")?.annotations, {
       readOnlyHint: true,
       openWorldHint: false,
@@ -196,6 +196,22 @@ for (const era of ["legacy", "modern"] as const) {
       resources.map((entry) => entry.uri),
     );
     await success("decision_templates", {}, templateList.structuredContent);
+    const riskTemplate = { id: "engineering.action-risk", version: 1 };
+    const bundled = { version: 1, source: "bundled" };
+    await success(
+      "decision_profiles",
+      {},
+      {
+        policies: [
+          { id: "engineering-default", template: riskTemplate, ...bundled },
+          { id: "engineering-strict", template: riskTemplate, ...bundled },
+        ],
+        cascades: [{ id: "engineering.task-route.cascade", template: taskRoute, ...bundled }],
+        consensuses: [
+          { id: "engineering.action-risk.consensus", template: riskTemplate, ...bundled },
+        ],
+      },
+    );
 
     const definition = z
       .object({ contents: z.array(z.object({ uri: z.literal(uri), text: z.string() })).length(1) })
@@ -1540,6 +1556,7 @@ void test("the SDK and MCP return the same result for every operation", async (t
   });
   await same("decision_providers", "providers", {});
   await same("decision_templates", "templates", undefined);
+  await same("decision_profiles", "profiles", undefined);
   await same("decision_validate", "validate", { template, state: { task: 42 } });
   await same("decision_run", "run", { template, state: { task: "Fix a typo." } });
   await same("decision_cascade", "cascade", {
