@@ -1,6 +1,6 @@
 import { createHash } from "node:crypto";
 import * as z from "zod/v4";
-import { templateIdentitySchema } from "../src/templates/schema.js";
+import { templateIdentitySchema } from "../templates/schema.js";
 import { evaluateMetrics, type MetricRow } from "./metrics.js";
 
 // Only the report fields that a comparison reads. Version 1 and 2 reports both have them.

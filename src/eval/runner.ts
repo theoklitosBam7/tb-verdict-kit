@@ -1,22 +1,22 @@
 import { createHash } from "node:crypto";
-import { evaluateActionPolicy } from "../src/action-policy.js";
-import { decide } from "../src/decision.js";
-import { DecisionError } from "../src/errors.js";
-import { loadPolicyProfile, type ResolvedPolicyProfile } from "../src/policy/registry.js";
-import { policyProfileSchema, type PolicyProfile } from "../src/policy/schema.js";
-import { isProbability } from "../src/probability.js";
-import type { ProviderRegistry } from "../src/providers/index.js";
-import { runCascade, type ResolvedCascade } from "../src/routing/cascade.js";
+import { evaluateActionPolicy } from "../action-policy.js";
+import { decide } from "../decision.js";
+import { DecisionError } from "../errors.js";
+import { loadPolicyProfile, type ResolvedPolicyProfile } from "../policy/registry.js";
+import { policyProfileSchema, type PolicyProfile } from "../policy/schema.js";
+import { isProbability } from "../probability.js";
+import type { ProviderRegistry } from "../providers/index.js";
+import { runCascade, type ResolvedCascade } from "../routing/cascade.js";
 import {
   checkPolicyConsensusProfile,
   evaluateConsensusActionPolicy,
   runConsensus,
   type ResolvedConsensus,
-} from "../src/routing/consensus.js";
-import { decideInputSchema, providerFields } from "../src/schemas.js";
-import { loadTemplateRegistry } from "../src/templates/registry.js";
-import type { TemplateIdentity } from "../src/templates/schema.js";
-import type { DecisionAnswer, DecisionProvider, DecisionQuestions } from "../src/types.js";
+} from "../routing/consensus.js";
+import { decideInputSchema, providerFields } from "../schemas.js";
+import { loadTemplateRegistry } from "../templates/registry.js";
+import type { TemplateIdentity } from "../templates/schema.js";
+import type { DecisionAnswer, DecisionProvider, DecisionQuestions } from "../types.js";
 import { evaluateMetrics, type MetricRow } from "./metrics.js";
 import { parseDataset, type EvaluationRecord } from "./schema.js";
 
@@ -46,6 +46,8 @@ export type EvaluationOptions = {
   repeat?: number;
   // Who approved a run on a held-out split, when, and why. A held-out split needs it.
   heldoutApproval?: string;
+  // Cancels the provider calls and stops the run before it returns a report.
+  signal?: AbortSignal;
 };
 
 const MAX_APPROVAL_LENGTH = 500;
@@ -63,7 +65,7 @@ function checkHeldoutApproval(datasetVersion: string, approval: string | undefin
   return text;
 }
 
-const MAX_REPEAT = 20;
+export const MAX_REPEAT = 20;
 
 // The gate metrics of one run of a repeated evaluation.
 function runSummary(rows: readonly MetricRow[]) {
@@ -395,7 +397,16 @@ export async function runEvaluation(
           decide(request) {
             tally.modelCalls++;
             tally.itemTargets.push(`${provider.id}\u0000${request.model ?? ""}`);
-            return provider.decide(request);
+            const { signal } = options;
+            if (signal === undefined) return provider.decide(request);
+            const own = request.context?.signal;
+            return provider.decide({
+              ...request,
+              context: {
+                ...request.context,
+                signal: own ? AbortSignal.any([own, signal]) : signal,
+              },
+            });
           },
         };
         tracked.set(provider, wrapper);
@@ -416,6 +427,8 @@ export async function runEvaluation(
     for (const { item } of sampled) {
       tally.itemTargets = [];
       const row = await evaluateItem(item, options, evaluationRegistry, now, tally);
+      // A cancelled provider call fails its item, so the run stops here instead.
+      if (options.signal?.aborted) throw new DecisionError("cancelled", "Evaluation cancelled.");
       tally.retries += tally.itemTargets.length - new Set(tally.itemTargets).size;
       runRows.push("template" in item.record ? { ...row, template: item.record.template } : row);
     }

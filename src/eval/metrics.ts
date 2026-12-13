@@ -1,5 +1,5 @@
-import { isProbability } from "../src/probability.js";
-import type { TemplateIdentity } from "../src/templates/schema.js";
+import { isProbability } from "../probability.js";
+import type { TemplateIdentity } from "../templates/schema.js";
 
 type Kind = "choice" | "noul" | "score" | "action";
 

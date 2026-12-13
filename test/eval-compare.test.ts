@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { compareReports } from "../eval/compare.js";
+import { compareReports } from "../src/eval/compare.js";
+import { DecisionError } from "../src/errors.js";
 
 const criteria = readFileSync(
   new URL("../eval/datasets/criteria.v1.json", import.meta.url),
@@ -290,6 +291,17 @@ void test("eval compare writes a comparison and exits by its result", async (t) 
   const invalid = compare(write("invalid.json", { reportVersion: 3 }), "invalid");
   assert.equal(invalid.status, 1);
   assert.match(invalid.stderr, /candidate report is not a valid evaluation report/);
+
+  // A cancelled comparison writes nothing, so verdict eval can exit with its signal's code.
+  const { runEvalCommand } = await import("../src/eval/cli.js");
+  const out = join(directory, "cancelled");
+  const criteriaPath = fileURLToPath(new URL("../eval/datasets/criteria.v1.json", import.meta.url));
+  const args = ["--baseline", baseline, "--candidate", better, "--criteria", criteriaPath];
+  await assert.rejects(
+    runEvalCommand(["compare", ...args, "--out-dir", out], "verdict eval", 2, AbortSignal.abort()),
+    (error: unknown) => error instanceof DecisionError && error.code === "cancelled",
+  );
+  assert.equal(existsSync(out), false);
 });
 
 void test("a decision task regresses when effective accuracy drops below the baseline", () => {

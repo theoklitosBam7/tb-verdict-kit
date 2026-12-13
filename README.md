@@ -323,10 +323,12 @@ To roll back, unset the setting or remove the file, then restart. Profiles that 
 
 Run `pnpm eval --dataset <jsonl> --provider <provider> --model <model> --seed <integer> --out-dir <directory>` to write a new `report.json` and a Markdown summary, `report.md`. The command fails when either file already exists, so each run needs a new output directory. Add `--limit` to sample fewer rows. The seed ranks stable record IDs and gives the same sample order for the same IDs. The report includes the dataset SHA-256, runtime and counts. Supply `--revision`, `--device`, or `--warmth cold|warm` when known. Unknown revisions, devices, and provider costs appear as `null`. Unspecified warmth appears as `unknown`.
 
+The installed package runs the same evaluation with `verdict eval` and the same flags, and compares reports with `verdict eval compare`. The package has no datasets, criteria or recorded reports, so pass your own files or the files in [`eval/datasets`](eval/datasets) of a source checkout. `verdict eval` prints the path of the new `report.json`. It exits 2 for a usage error, such as a missing or unknown flag, and 1 for any other error. `pnpm eval` exits 1 for both. SIGINT and SIGTERM cancel a `verdict eval` run with 130 and 143, and it writes no report. Like `pnpm eval`, it never uses the decision cache.
+
 The report has `reportVersion: 2`. Version 2 adds fields and keeps the version 1 fields unchanged:
 
 - `criteria` holds the SHA-256 of the file that `--criteria <json>` names, or `null`.
-- `source` holds the Git commit of the checkout and whether it had uncommitted changes. Both are `null` outside a Git checkout.
+- `source` holds the Git commit of the checkout and whether it had uncommitted changes. Both are `null` outside a Git checkout of this repository, so a run of the installed package records `null` even inside another project's checkout.
 - `templates` and `profiles` list the template and policy-profile versions of the sampled records.
 - `calls` counts every provider call and the retries among them.
 - `timing` has the total `elapsedMs` and `itemsPerSecond`. `queueMs` is always `null`, because the runner cannot see a provider's queue.
@@ -334,7 +336,7 @@ The report has `reportVersion: 2`. Version 2 adds fields and keeps the version 1
 
 A held-out split is for one final comparison of a frozen candidate. `pnpm eval` refuses a dataset whose version is `<task>.holdout@<version>`, before any provider call, unless `--heldout-approval "<who, date, reason>"` records the maintainer's approval in at most 500 characters. The report records the text in `heldoutApproval`. For other splits, `heldoutApproval` is `null`. See the [review rules](docs/evaluation.md#review-rules).
 
-Run `pnpm eval compare --baseline <report.json> --candidate <report.json> --criteria <json> --out-dir <directory>` to compare two reports with the evaluation criteria, for example [`criteria.v1.json`](eval/datasets/criteria.v1.json). It writes a new `comparison.json` and `comparison.md`. The task comes from the dataset version, and each task uses its own rule from the criteria file, not an aggregate score. The comparator recomputes the metrics from the report items, so it also reads version 1 reports. It exits with 0 when the candidate passes, 4 for a regression, 5 when the reports cannot be compared, and 1 for an error. Reports cannot be compared when the dataset version, dataset hash, sampled items, task, template or policy profile, or recorded criteria hash differ. `--allow-different-datasets` accepts the three dataset differences and lists them in `waived`. See [Comparing reports](docs/evaluation.md#comparing-reports).
+Run `pnpm eval compare --baseline <report.json> --candidate <report.json> --criteria <json> --out-dir <directory>` to compare two reports with the evaluation criteria, for example [`criteria.v1.json`](eval/datasets/criteria.v1.json). It writes a new `comparison.json` and `comparison.md`. The task comes from the dataset version, and each task uses its own rule from the criteria file, not an aggregate score. The comparator recomputes the metrics from the report items, so it also reads version 1 reports. It exits with 0 when the candidate passes, 4 for a regression, 5 when the reports cannot be compared, and 1 for an error. `verdict eval compare` uses the same codes and exits 2 for a usage error. Reports cannot be compared when the dataset version, dataset hash, sampled items, task, template or policy profile, or recorded criteria hash differ. `--allow-different-datasets` accepts the three dataset differences and lists them in `waived`. See [Comparing reports](docs/evaluation.md#comparing-reports).
 
 Each JSONL row has an `id`, `dataset_version`, `tags`, `state`, and `expected`. Use one dataset version per file.
 
@@ -600,15 +602,17 @@ Each decision command reads one JSON request from `--input <file>` or stdin, in 
 | `consensus`     | `decision_consensus`     |
 | `action-policy` | `decision_action_policy` |
 
-`serve` starts the MCP server on stdio. `providers`, `templates`, and `profiles` take no request. `batch` writes `{ results }`, the `structuredContent` shape, not the bare array from the MCP text. `action-policy` writes the policy result; the hook output formats are MCP only.
+`serve` starts the MCP server on stdio. `providers`, `templates`, and `profiles` take no request. `eval` runs an evaluation dataset, and `eval compare` compares two reports, with the flags and exit codes in [Decision evaluation](#decision-evaluation). `batch` writes `{ results }`, the `structuredContent` shape, not the bare array from the MCP text. `action-policy` writes the policy result; the hook output formats are MCP only.
 
 ```bash
 verdict classify --input request.json
 verdict batch --input requests.json
 verdict gate --input policy.json
 verdict action-policy --input action.json
+verdict eval --dataset tasks.jsonl --provider ollama --model d3:4b --seed 1 --out-dir runs/1
 verdict --version
 verdict gate --help
+verdict eval --help
 ```
 
 `--version` and `<command> --help` do not load settings, so they work without a provider.
@@ -701,6 +705,7 @@ flowchart TD
 - `src/action-policy.ts` checks the scope in `src/policy/scope.ts`, applies the profile in `policies/`, and sends a hosted provider only the reduced view from `src/policy/payload.ts`. It then evaluates the answers locally.
 - `src/providers/index.ts` selects the adapter and applies the provider and model allowlists. Each adapter sends requests to its own endpoint. TypeSafe and OpenCode Go share `src/providers/system-one.ts`.
 - `src/telemetry/` appends one event per inference call when `DECISION_TELEMETRY_FILE` is set.
+- `src/eval/` runs an evaluation dataset, computes the report metrics, and compares reports. `verdict eval` and the repository's `pnpm eval` (`eval/cli.ts`) both call it. The datasets, fixtures and recorded reports stay in `eval/`.
 - `src/diagnostics.ts` builds the reports of the CLI `doctor`, `config show` and `models list` commands from the settings and provider discovery. It never runs inference. `src/init.ts` builds the example environment of `verdict init`. `src/setup.ts` plans and writes the host hook change of `verdict setup` and provides the host checks of `doctor --host`.
 
 ## Add another provider

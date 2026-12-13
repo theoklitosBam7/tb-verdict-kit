@@ -6,7 +6,15 @@
 import assert from "node:assert/strict";
 import { execFileSync, spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join, resolve } from "node:path";
 import { createInterface } from "node:readline";
@@ -208,14 +216,98 @@ function checkCliDiagnostics(verdict, project) {
   assert.match(doctor.stdout, /^PASS\s+ollama capability/m);
 }
 
-// SIGINT and SIGTERM cancel an in-flight decision with exit codes 130 and 143.
+// One evaluation record. The fixture provider answers "yes", fails on "fixture-fail" and
+// waits on "fixture-hang".
+function evalRecord(id, state, value) {
+  return JSON.stringify({
+    id,
+    dataset_version: "smoke@1",
+    tags: [],
+    state,
+    questions: {
+      label: { type: "choice", instructions: "Pick.", criteria: { yes: null, no: null } },
+    },
+    expected: { type: "choice", question: "label", value },
+  });
+}
+
+// The arguments of a fake-provider evaluation of dataset, written to outDir.
+function evalArgs(dataset, outDir) {
+  const target = ["--provider", "ollama", "--model", "fixture:1b"];
+  return ["eval", "--dataset", dataset, ...target, "--seed", "1", "--out-dir", outDir];
+}
+
+// verdict eval writes a new report with known metrics. The consumer project is a Git
+// checkout, and the report must not record its commit as the source of the package.
+function checkCliEval(project) {
+  const git = (args) =>
+    run(
+      "git",
+      ["-c", "user.name=check", "-c", "user.email=check@example.invalid", ...args],
+      project,
+    );
+  git(["init", "-q"]);
+  git(["commit", "-q", "--allow-empty", "-m", "consumer"]);
+  writeFileSync(
+    join(project, "smoke.jsonl"),
+    [evalRecord("success", "affirmative", "yes"), evalRecord("failure", "fixture-fail", "no")].join(
+      "\n",
+    ),
+  );
+  const first = runFakeCli(project, evalArgs("smoke.jsonl", "eval-run"));
+  assert.equal(first.status, 0, first.stderr);
+  const report = JSON.parse(readFileSync(join(project, "eval-run", "report.json"), "utf8"));
+  assert.equal(report.metrics.accuracy.value, 1);
+  assert.equal(report.metrics.counts.failed, 1);
+  assert.deepEqual(report.source, { commit: null, dirty: null });
+  assert.ok(
+    readFileSync(join(project, "eval-run", "report.md"), "utf8").startsWith("# Evaluation"),
+  );
+  const again = runFakeCli(project, evalArgs("smoke.jsonl", "eval-run"));
+  assert.equal(again.status, 1);
+  assert.equal(again.stdout, "");
+  const usage = runFakeCli(project, ["eval", "--bogus"]);
+  assert.equal(usage.status, 2);
+  assert.equal(usage.stdout, "");
+
+  // The criteria have no rule for the smoke task, so the report is incomparable with itself.
+  const reportPath = join("eval-run", "report.json");
+  const compareArgs = ["eval", "compare", "--baseline", reportPath, "--candidate", reportPath];
+  const criteria = join(root, "eval/datasets/criteria.v1.json");
+  const compared = runFakeCli(project, [
+    ...compareArgs,
+    "--criteria",
+    criteria,
+    "--out-dir",
+    "eval-compare",
+  ]);
+  assert.equal(compared.status, 5, compared.stderr);
+  // The CLI resolves the output directory from the real working directory.
+  const printed = join(realpathSync(project), "eval-compare", "comparison.json");
+  assert.equal(compared.stdout, `${printed}\n`);
+  const comparison = JSON.parse(
+    readFileSync(join(project, "eval-compare", "comparison.json"), "utf8"),
+  );
+  assert.equal(comparison.result, "incomparable");
+  const compareUsage = runFakeCli(project, compareArgs);
+  assert.equal(compareUsage.status, 2);
+  assert.equal(compareUsage.stdout, "");
+}
+
+// SIGINT and SIGTERM cancel an in-flight decision and an evaluation with exit codes 130
+// and 143, and a cancelled evaluation writes no report.
 async function checkCliCancellation(project) {
   const cli = join(project, "node_modules", name, "dist/cli.js");
-  for (const [signal, expected] of [
-    ["SIGINT", 130],
-    ["SIGTERM", 143],
-  ]) {
-    const child = spawn(process.execPath, ["--import", fixture, cli, "run"], {
+  writeFileSync(join(project, "hang.jsonl"), evalRecord("hang", "fixture-hang", "yes"));
+  const cases = [
+    { signal: "SIGINT", expected: 130, args: ["run"] },
+    { signal: "SIGTERM", expected: 143, args: ["run"] },
+    { signal: "SIGINT", expected: 130, args: evalArgs("hang.jsonl", "eval-sigint") },
+    { signal: "SIGTERM", expected: 143, args: evalArgs("hang.jsonl", "eval-sigterm") },
+  ];
+  const reportOf = (args) => join(project, args.at(-1), "report.json");
+  for (const { signal, expected, args } of cases) {
+    const child = spawn(process.execPath, ["--import", fixture, cli, ...args], {
       cwd: project,
       env: fakeEnv,
       stdio: ["pipe", "pipe", "pipe"],
@@ -229,8 +321,9 @@ async function checkCliCancellation(project) {
     child.stdin.end(JSON.stringify({ template, state: { task: "hang" } }));
     const [code] = await once(child, "close");
     clearTimeout(watchdog);
-    assert.equal(code, expected, signal);
-    assert.equal(stdout, "", signal);
+    assert.equal(code, expected, `${args[0]} ${signal}`);
+    assert.equal(stdout, "", `${args[0]} ${signal}`);
+    if (args[0] === "eval") assert.equal(existsSync(reportOf(args)), false, signal);
   }
 }
 
@@ -356,7 +449,9 @@ export async function assess(signal: AbortSignal) {
   const requestCommands = checkCliHelp(verdict, project, version);
   step("running every CLI command with a fake provider");
   checkCliCommands(project, requestCommands);
-  step("cancelling a CLI decision");
+  step("running an evaluation");
+  checkCliEval(project);
+  step("cancelling a CLI decision and an evaluation");
   await checkCliCancellation(project);
   step("running the CLI diagnostics");
   checkCliDiagnostics(verdict, project);

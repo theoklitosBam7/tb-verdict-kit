@@ -326,10 +326,10 @@ flowchart LR
 
 ### VK-002 — CLI parity and evaluation packaging
 
-- [ ] **Status:** In progress. Commit A is done; Commit B waits for VK-010. **Commit A:** `feat(cli): expose all decision engine capabilities`.
-- [ ] **Commit B:** `feat(eval): publish evaluation runner through the cli` (after VK-010 report contract is stable).
+- [x] **Status:** Done. `verdict eval` and `verdict eval compare` run the evaluation from the installed package, which has no datasets, criteria or recorded reports. A usage error exits 2, and SIGINT and SIGTERM exit 130 and 143. `pnpm eval` keeps its behavior. **Commit A:** `feat(cli): expose all decision engine capabilities`.
+- [x] **Commit B:** `feat(eval): publish evaluation runner through the cli` (after VK-010 report contract is stable).
 
-**Inspect:** `src/cli.ts`, `src/engine.ts`, `src/public.ts`, `eval/cli.ts`, `eval/runner.ts`, `package.json`, `scripts/check-package.mjs`, `test/cli.test.ts`, `test/eval.test.ts`.
+**Inspect:** `src/cli.ts`, `src/engine.ts`, `src/public.ts`, `eval/cli.ts`, `src/eval/cli.ts`, `src/eval/runner.ts`, `package.json`, `scripts/check-package.mjs`, `test/cli.test.ts`, `test/eval.test.ts`.
 
 **Implementation A:** Add `classify`, `boolean`, `score`, `batch`, `gate`, `cascade`, `consensus`, `action-policy`, `--version` and command-specific help. Use the same validated request fields as MCP/SDK. Keep `--input <file>` and stdin; JSON to stdout and errors to stderr. Keep existing exit codes. A valid advisory `block`, `review`, abstention or disagreement is a result, not a transport failure. If CI needs special exit statuses, add a separate documented opt-in flag and tests; do not change defaults. Handle SIGINT and other supported termination signals consistently. `--help` and `--version` do not require provider setup.
 
@@ -469,7 +469,7 @@ flowchart TD
 
 - [ ] **Status:** Proposed. **Commit:** `test(eval): expand versioned decision datasets with human-reviewed labels`
 
-**Inspect:** `eval/datasets/`, `eval/schema.ts`, `test/eval-datasets.test.ts`, `docs/evaluation.md`, `AGENTS.md`.
+**Inspect:** `eval/datasets/`, `src/eval/schema.ts`, `test/eval-datasets.test.ts`, `docs/evaluation.md`, `AGENTS.md`.
 
 **Implementation:** Define version 2 datasets with development, calibration and sealed held-out splits. Retain all v1 files.
 
@@ -494,7 +494,7 @@ Define the sampling plan and criteria before evaluating models. As an initial ta
 
 - [x] **Status:** Done. Reports have version 2 with a `report.md` summary, `pnpm eval compare` applies the rules of each task in `criteria.v1.json`, and a held-out run needs `--heldout-approval`. The comparator recomputes metrics from the items of version 1 reports, so the frozen baselines needed no new run. Deterministic fixture tests run in `pnpm test`; there is no live benchmark job. **Commits:** `feat(eval): add report version 2 metrics and Markdown summary`; `feat(eval): add model comparison and regression checks`; `feat(eval): require recorded approval for held-out runs`.
 
-**Inspect:** `eval/runner.ts`, `eval/metrics.ts`, `eval/cli.ts`, `eval/schema.ts`, `eval/datasets/criteria.v1.json`, `test/eval.test.ts`, `docs/evaluation.md`.
+**Inspect:** `src/eval/runner.ts`, `src/eval/metrics.ts`, `src/eval/cli.ts`, `src/eval/schema.ts`, `eval/datasets/criteria.v1.json`, `test/eval.test.ts`, `docs/evaluation.md`.
 
 **Implementation:** Add machine-readable report schema/version, comparison command and human-readable Markdown summary. Track effective accuracy, macro F1, confusion matrix, PR-risk MAE, false allows, false blocks, review rate, coverage/abstention, Brier score and calibration errors where applicable, p50/p95 latency, queue time, throughput, retries, cost when known and repeated-run variability. Keep evaluated-only and effective metrics distinct. For action policy, preserve v1 accounting (failed or abstained non-allow cases count as false allows under native fallback); for future variants, record actual host behavior separately without weakening the legacy metric. Record dataset hash, revision, template/profile version, seed, device, runtime, warm/cold state and actual provider calls. Distinguish unknown values from zero. Add deterministic fake-provider regression tests to CI; a live benchmark is a separately approved job, not a required network-dependent PR check. Compare against frozen baseline and task-specific criteria, not an aggregate that can hide regressions. Use a new report directory for every run.
 
@@ -510,7 +510,7 @@ Define the sampling plan and criteria before evaluating models. As an initial ta
 
 - [ ] **Status:** Proposed. **Commit:** `feat(eval): add model calibration and versioned quality registry`
 
-**Inspect:** `src/probability.ts`, `src/routing/cascade.ts`, `src/routing/consensus.ts`, `src/providers/discovery.ts`, `eval/metrics.ts`, `eval/runner.ts`, `config/routing/`.
+**Inspect:** `src/probability.ts`, `src/routing/cascade.ts`, `src/routing/consensus.ts`, `src/providers/discovery.ts`, `src/eval/metrics.ts`, `src/eval/runner.ts`, `config/routing/`.
 
 **Implementation:** Create an offline calibration command. Separate model selection (development), threshold fitting (calibration), and final evaluation (held-out). Threshold fitting on a calibration split needs the approved `AGENTS.md` and `docs/evaluation.md` changes from VK-009; until then, this task cannot start. Start with margin-based abstention curves and empirical risk/coverage; compare probability calibration methods only when sufficient observations and meaningful probabilities exist. For `noul`, use provider-returned probabilities; for choice, require complete valid distributions before using margins; for score, use supported distribution evidence or leave confidence unknown. Do not infer confidence from fluent reasons or numeric values that do not represent probabilities. Use confidence intervals and minimum sample counts. Store a trusted immutable artifact keyed by provider, model, verified revision, task/template version, policy profile if applicable, context mode, dataset and criteria hashes. Include observed metrics, thresholds, sample counts, supported question types, latency/device conditions, and expiry or invalidation policy. Record unknown provider cost/revision explicitly. Initially permit only revision-verifiable models in calibrated routing; TypeSafe and OpenCode Go currently do not expose revisions. Do not fabricate revisions or transfer calibration between model versions.
 
@@ -932,7 +932,7 @@ sequenceDiagram
 
 - [ ] **Status:** Proposed. **Commit:** `feat(policy): add opt-in human feedback and offline policy replay`
 
-**Inspect:** `src/policy/events.ts`, `src/telemetry/events.ts`, `src/policy/evaluate.ts`, `src/action-policy.ts`, `eval/runner.ts`, VK-015 dashboard (optional).
+**Inspect:** `src/policy/events.ts`, `src/telemetry/events.ts`, `src/policy/evaluate.ts`, `src/action-policy.ts`, `src/eval/runner.ts`, VK-015 dashboard (optional).
 
 **Implementation:** Add explicit human feedback (correct/incorrect, corrected label or action, approved reason category) linked to opaque decision IDs. Keep this data separate from default telemetry; no raw action input is retained automatically. Metadata-only events alone cannot replay model input. For exact replay, require an explicitly created synthetic or authorized sanitized replay record that contains the necessary validated state and version references. Provide an offline comparator to run two policy versions on the same permitted dataset; distinguish deterministic gate replay with caller-supplied answers from re-inference. Re-inference is opt-in, uses approved providers, and may differ because model revision/runtime changed. Store records locally with bounded retention, deletion/export, permission checks and redaction; never auto-upload or turn feedback into training data. Feedback is an untrusted annotation until reviewed. Provide observation-mode comparison and confusion metrics only when labels are present. Include explicit approval before adding any feedback to evaluation datasets; never move tuning data into a reused holdout. This task does not need the VK-015 dashboard. If the dashboard exists, it may show feedback summaries, but not raw sensitive state by default.
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { evaluateMetrics, percentile } from "../eval/metrics.js";
+import { evaluateMetrics, percentile } from "../src/eval/metrics.js";
 
 void test("metrics expose denominators, unavailable probabilities, failed items and empty classes", () => {
   const metrics = evaluateMetrics([
@@ -109,7 +109,7 @@ void test("metrics report review rate, coverage, abstention and expected calibra
 });
 
 void test("a seeded fixture run is reproducible and reports failed samples and unknown model revisions", async () => {
-  const { runEvaluation } = await import("../eval/runner.js");
+  const { runEvaluation } = await import("../src/eval/runner.js");
   const { createProviderRegistry } = await import("../src/providers/index.js");
   const { readFileSync } = await import("node:fs");
   const dataset = readFileSync(new URL("../eval/fixtures/smoke.v1.jsonl", import.meta.url), "utf8");
@@ -147,7 +147,7 @@ void test("a seeded fixture run is reproducible and reports failed samples and u
 });
 
 void test("a version 2 report records calls, retries, timing, definitions and provenance", async () => {
-  const { runEvaluation } = await import("../eval/runner.js");
+  const { runEvaluation } = await import("../src/eval/runner.js");
   const { createProviderRegistry } = await import("../src/providers/index.js");
   const { DecisionError } = await import("../src/errors.js");
   const { createHash } = await import("node:crypto");
@@ -223,7 +223,7 @@ void test("a version 2 report records calls, retries, timing, definitions and pr
 });
 
 void test("repeated runs record each run's gate metrics and their range", async () => {
-  const { runEvaluation } = await import("../eval/runner.js");
+  const { runEvaluation } = await import("../src/eval/runner.js");
   const { createProviderRegistry } = await import("../src/providers/index.js");
   let calls = 0;
   const provider: import("../src/types.js").DecisionProvider = {
@@ -264,7 +264,7 @@ void test("repeated runs record each run's gate metrics and their range", async 
 });
 
 void test("a held-out run needs a recorded approval before any inference", async () => {
-  const { runEvaluation } = await import("../eval/runner.js");
+  const { runEvaluation } = await import("../src/eval/runner.js");
   const { createProviderRegistry } = await import("../src/providers/index.js");
   let calls = 0;
   const provider: import("../src/types.js").DecisionProvider = {
@@ -319,7 +319,7 @@ void test("a held-out run needs a recorded approval before any inference", async
 });
 
 void test("invalid records fail before inference even when sampling a subset", async () => {
-  const { runEvaluation } = await import("../eval/runner.js");
+  const { runEvaluation } = await import("../src/eval/runner.js");
   const { createProviderRegistry } = await import("../src/providers/index.js");
   const registry = {
     ...createProviderRegistry({}),
@@ -343,7 +343,7 @@ void test("invalid records fail before inference even when sampling a subset", a
 });
 
 void test("action benchmarks use the bound profile and distinguish abstention from a prediction", async () => {
-  const { runEvaluation } = await import("../eval/runner.js");
+  const { runEvaluation } = await import("../src/eval/runner.js");
   const { createProviderRegistry } = await import("../src/providers/index.js");
   const provider: import("../src/types.js").DecisionProvider = {
     id: "ollama",
@@ -406,7 +406,7 @@ void test("action benchmarks use the bound profile and distinguish abstention fr
 });
 
 void test("an eval-only provider override lets a hosted provider evaluate a bundled profile", async () => {
-  const { runEvaluation } = await import("../eval/runner.js");
+  const { runEvaluation } = await import("../src/eval/runner.js");
   const { createProviderRegistry } = await import("../src/providers/index.js");
   const provider: import("../src/types.js").DecisionProvider = {
     id: "opencode-go",
@@ -467,7 +467,7 @@ void test("an eval-only provider override lets a hosted provider evaluate a bund
 });
 
 void test("eval-only full policy context sends the whole action to a hosted provider", async () => {
-  const { runEvaluation } = await import("../eval/runner.js");
+  const { runEvaluation } = await import("../src/eval/runner.js");
   const { createProviderRegistry } = await import("../src/providers/index.js");
   const states: unknown[] = [];
   const provider: import("../src/types.js").DecisionProvider = {
@@ -748,7 +748,7 @@ void test("full choice distributions support multiclass Brier and top-label cali
 });
 
 void test("a cascade benchmark counts abstentions and model calls", async () => {
-  const { runEvaluation } = await import("../eval/runner.js");
+  const { runEvaluation } = await import("../src/eval/runner.js");
   const { DecisionError } = await import("../src/errors.js");
   const { createProviderRegistry } = await import("../src/providers/index.js");
   const { createCascadeRegistry } = await import("../src/routing/cascade.js");
@@ -869,7 +869,7 @@ void test("a cascade benchmark counts abstentions and model calls", async () => 
 });
 
 void test("a consensus benchmark applies conservative action aggregation", async () => {
-  const { runEvaluation } = await import("../eval/runner.js");
+  const { runEvaluation } = await import("../src/eval/runner.js");
   const { DecisionError } = await import("../src/errors.js");
   const { createProviderRegistry } = await import("../src/providers/index.js");
   const { createConsensusRegistry } = await import("../src/routing/consensus.js");

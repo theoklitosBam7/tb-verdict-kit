@@ -13,6 +13,7 @@ import {
   runDoctor,
 } from "./diagnostics.js";
 import { DecisionError, type DecisionErrorCode } from "./errors.js";
+import { EvalUsageError, runEvalCommand } from "./eval/cli.js";
 import { chooseProvider, envExample } from "./init.js";
 import {
   applyHook,
@@ -49,6 +50,9 @@ type Command = {
   standalone?: (options: StandaloneOptions) => number | Promise<number>;
   // The options a standalone command accepts, as its help shows them.
   options?: Option[];
+  // A command that parses its own flags and prints its own help. main() passes it every
+  // argument after its name, before any other parsing, and it returns its exit code.
+  arguments?: (args: string[], signal: AbortSignal) => Promise<number>;
 };
 
 // Every option of a standalone command, as help shows it.
@@ -208,6 +212,20 @@ const commands: Record<string, Command> = {
       return exitCodes.ok;
     },
   },
+  eval: {
+    summary: "Run an evaluation dataset, or compare two reports with eval compare.",
+    arguments: async (args, signal) => {
+      try {
+        return await runEvalCommand(args, "verdict eval", exitCodes.usage, signal);
+      } catch (error) {
+        if (error instanceof EvalUsageError) throw new UsageError(error.message);
+        // A cancellation exits with the code of its signal.
+        if (error instanceof DecisionError && error.code === "cancelled") throw error;
+        console.error(error instanceof Error ? error.message : "Evaluation failed.");
+        return exitCodes.internal;
+      }
+    },
+  },
   "models list": {
     summary: "List the models each provider reports, with their readiness.",
     options: ["--json"],
@@ -337,7 +355,53 @@ async function execute(
   }
 }
 
+// Runs a command and maps its error to an exit code. The command calls cancelOnSignals
+// when SIGINT and SIGTERM should cancel it through the signal.
+async function runCommand(
+  task: (signal: AbortSignal, cancelOnSignals: () => void) => Promise<number>,
+): Promise<number> {
+  const controller = new AbortController();
+  // The first signal decides the exit code: 128 plus the signal number, as shells report.
+  let cancelExitCode: number = exitCodes.cancelled;
+  const cancelOn = (signal: NodeJS.Signals, exitCode: number) =>
+    process.once(signal, () => {
+      if (!controller.signal.aborted) cancelExitCode = exitCode;
+      controller.abort();
+    });
+  const cancelOnSignals = () => {
+    cancelOn("SIGINT", exitCodes.cancelled);
+    cancelOn("SIGTERM", exitCodes.terminated);
+  };
+  try {
+    return await task(controller.signal, cancelOnSignals);
+  } catch (error) {
+    if (error instanceof UsageError) {
+      console.error(error.message);
+      return exitCodes.usage;
+    }
+    if (error instanceof DecisionError) {
+      console.error(error.message);
+      return error.code === "cancelled" ? cancelExitCode : errorExitCodes[error.code];
+    }
+    if (controller.signal.aborted) {
+      console.error("Decision cancelled.");
+      return cancelExitCode;
+    }
+    console.error("Decision failed.");
+    return exitCodes.internal;
+  }
+}
+
 async function main(): Promise<number> {
+  const [first, ...rest] = process.argv.slice(2);
+  const ownArguments =
+    first !== undefined && Object.hasOwn(commands, first) ? commands[first].arguments : undefined;
+  if (ownArguments !== undefined) {
+    return runCommand((signal, cancelOnSignals) => {
+      cancelOnSignals();
+      return ownArguments(rest, signal);
+    });
+  }
   let command: string | undefined;
   let input: string | undefined;
   let standaloneOptions: Omit<StandaloneOptions, "signal"> = {
@@ -402,47 +466,23 @@ async function main(): Promise<number> {
     return exitCodes.usage;
   }
 
-  const controller = new AbortController();
-  // The first signal decides the exit code: 128 plus the signal number, as shells report.
-  let cancelExitCode: number = exitCodes.cancelled;
-  const cancelOn = (signal: NodeJS.Signals, exitCode: number) =>
-    process.once(signal, () => {
-      if (!controller.signal.aborted) cancelExitCode = exitCode;
-      controller.abort();
-    });
-  try {
-    const { standalone } = commands[command];
+  const name = command;
+  return runCommand(async (signal, cancelOnSignals) => {
+    const { standalone } = commands[name];
     if (standalone !== undefined) {
-      cancelOn("SIGINT", exitCodes.cancelled);
-      cancelOn("SIGTERM", exitCodes.terminated);
-      return await standalone({ ...standaloneOptions, signal: controller.signal });
+      cancelOnSignals();
+      return await standalone({ ...standaloneOptions, signal });
     }
     const engine = createDecisionEngine();
-    if (command === "serve") {
+    if (name === "serve") {
       if (input !== undefined) throw new UsageError(usage);
       void serveStdio(() => engine.createMcpServer());
       console.error("Decision Models MCP server running on stdio");
       return exitCodes.ok;
     }
-    cancelOn("SIGINT", exitCodes.cancelled);
-    cancelOn("SIGTERM", exitCodes.terminated);
-    return await execute(command, engine, input, controller.signal);
-  } catch (error) {
-    if (error instanceof UsageError) {
-      console.error(error.message);
-      return exitCodes.usage;
-    }
-    if (error instanceof DecisionError) {
-      console.error(error.message);
-      return error.code === "cancelled" ? cancelExitCode : errorExitCodes[error.code];
-    }
-    if (controller.signal.aborted) {
-      console.error("Decision cancelled.");
-      return cancelExitCode;
-    }
-    console.error("Decision failed.");
-    return exitCodes.internal;
-  }
+    cancelOnSignals();
+    return await execute(name, engine, input, signal);
+  });
 }
 
 process.exitCode = await main();

@@ -1,6 +1,6 @@
 import * as z from "zod/v4";
-import { jsonValueSchema, questionsSchema, withinPayloadLimit } from "../src/schemas.js";
-import { templateIdentitySchema } from "../src/templates/schema.js";
+import { jsonValueSchema, questionsSchema, withinPayloadLimit } from "../schemas.js";
+import { templateIdentitySchema } from "../templates/schema.js";
 
 const datasetToken = z
   .string()

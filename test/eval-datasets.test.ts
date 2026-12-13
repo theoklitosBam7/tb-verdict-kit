@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { readdirSync, readFileSync } from "node:fs";
 import test from "node:test";
-import { runEvaluation } from "../eval/runner.js";
-import { parseDataset } from "../eval/schema.js";
+import { runEvaluation } from "../src/eval/runner.js";
+import { parseDataset } from "../src/eval/schema.js";
 import { createProviderRegistry } from "../src/providers/index.js";
 
 const directory = new URL("../eval/datasets/", import.meta.url);

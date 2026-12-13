@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -131,11 +131,120 @@ void test("CLI errors use stable exit codes, keep stdout empty and report on std
   }
 });
 
+// One success and one provider failure, so the metrics are known in advance.
+const evalDataset = [
+  { id: "choice-success", state: "affirmative", value: "yes" },
+  { id: "choice-failure", state: "fixture-fail", value: "no" },
+]
+  .map(({ id, state, value }) =>
+    JSON.stringify({
+      id,
+      dataset_version: "smoke@1",
+      tags: [],
+      state,
+      questions: {
+        label: { type: "choice", instructions: "Pick.", criteria: { yes: null, no: null } },
+      },
+      expected: { type: "choice", question: "label", value },
+    }),
+  )
+  .join("\n");
+
+void test("eval writes a new report with the fixture provider and exits 2 for a usage error", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "decision-cli-eval-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const dataset = join(directory, "smoke.jsonl");
+  writeFileSync(dataset, evalDataset);
+  const out = join(directory, "out");
+  const args = ["eval", "--dataset", dataset, "--provider", "ollama", "--model", "fixture:1b"];
+  const first = cli([...args, "--seed", "1", "--out-dir", out]);
+  assert.equal(first.status, 0, first.stderr);
+  assert.equal(first.stdout, `${join(out, "report.json")}\n`);
+  const report = JSON.parse(readFileSync(join(out, "report.json"), "utf8"));
+  assert.equal(report.metrics.counts.failed, 1);
+  assert.equal(report.metrics.accuracy.value, 1);
+  assert.equal(report.items.find(({ id }: { id: string }) => id === "choice-failure").code, "http");
+  assert.match(readFileSync(join(out, "report.md"), "utf8"), /^# Evaluation report: smoke@1\n/);
+
+  const again = cli([...args, "--seed", "1", "--out-dir", out]);
+  assert.equal(again.status, 1);
+  assert.match(again.stderr, /already exists/);
+  // Range errors are usage errors too, not only a malformed or missing flag.
+  const outOfRange = [
+    ["--limit", "0"],
+    ["--repeat", "21"],
+    ["--seed", "99999999999999999999"],
+  ];
+  for (const usage of [
+    [...args, "--out-dir", join(directory, "x")],
+    ["eval", "--bogus"],
+    ...outOfRange.map((flag) => [
+      ...args,
+      "--seed",
+      "1",
+      ...flag,
+      "--out-dir",
+      join(directory, "x"),
+    ]),
+  ]) {
+    const result = cli(usage);
+    assert.equal(result.status, 2, `${usage.join(" ")}: ${result.stderr}`);
+    assert.equal(result.stdout, "");
+    assert.notEqual(result.stderr, "");
+  }
+});
+
+void test("eval and eval compare help list their exit codes", () => {
+  for (const args of [["eval"], ["eval", "compare"]]) {
+    const help = cli([...args, "--help"]);
+    assert.equal(help.status, 0, help.stderr);
+    assert.match(
+      help.stdout,
+      /^Exit codes: .*2 usage error, 1 other error.*130.*143/m,
+      args.join(" "),
+    );
+  }
+});
+
+void test("eval compare writes a comparison and keeps the eval exit codes", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "decision-cli-compare-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const dataset = join(directory, "smoke.jsonl");
+  writeFileSync(dataset, evalDataset);
+  const report = join(directory, "run", "report.json");
+  const criteria = file("../eval/datasets/criteria.v1.json");
+  const args = ["eval", "--dataset", dataset, "--provider", "ollama", "--model", "fixture:1b"];
+  const run = cli([
+    ...args,
+    "--seed",
+    "1",
+    "--criteria",
+    criteria,
+    "--out-dir",
+    join(directory, "run"),
+  ]);
+  assert.equal(run.status, 0, run.stderr);
+  // The criteria have no rule for the smoke task, so the reports cannot be compared.
+  const out = join(directory, "compare");
+  const compare = ["eval", "compare", "--baseline", report, "--candidate", report];
+  const compared = cli([...compare, "--criteria", criteria, "--out-dir", out]);
+  assert.equal(compared.status, 5, compared.stderr);
+  assert.equal(compared.stdout, `${join(out, "comparison.json")}\n`);
+  assert.equal(
+    JSON.parse(readFileSync(join(out, "comparison.json"), "utf8")).result,
+    "incomparable",
+  );
+  const usage = cli(compare);
+  assert.equal(usage.status, 2);
+  assert.equal(usage.stdout, "");
+  assert.match(usage.stderr, /^Usage: verdict eval compare /m);
+});
+
 // Sends the signal once the fixture provider starts a request. When the input is
 // undefined, stdin stays open, and the signal goes once the CLI's signal handlers are
 // ready. Returns the exit code and stdout.
-async function cancelCli(command: string, input: object | undefined, signal: NodeJS.Signals) {
-  const child = spawn(process.execPath, [...loader, file("../src/cli.ts"), command], {
+async function cancelCli(args: string[], input: object | undefined, signal: NodeJS.Signals) {
+  const child = spawn(process.execPath, [...loader, file("../src/cli.ts"), ...args], {
     env,
     stdio: ["pipe", "pipe", "pipe"],
   });
@@ -176,7 +285,7 @@ void test("SIGINT and SIGTERM cancel an in-flight decision with exit codes 130 a
   ];
   for (const [command, input] of requests) {
     for (const [signal, expected] of signals) {
-      const { code, stdout, stderr } = await cancelCli(command, input, signal);
+      const { code, stdout, stderr } = await cancelCli([command], input, signal);
       assert.equal(code, expected, `${command} ${signal}: ${stderr}`);
       assert.equal(stdout, "", `${command} ${signal}`);
     }
@@ -188,9 +297,31 @@ void test("SIGINT and SIGTERM cancel a command that waits for stdin", async () =
     ["SIGINT", 130],
     ["SIGTERM", 143],
   ] as Array<[NodeJS.Signals, number]>) {
-    const { code, stdout, stderr } = await cancelCli("run", undefined, signal);
+    const { code, stdout, stderr } = await cancelCli(["run"], undefined, signal);
     assert.equal(code, expected, `${signal}: ${stderr}`);
     assert.equal(stdout, "", signal);
+  }
+});
+
+void test("SIGINT and SIGTERM cancel an evaluation and write no report", async (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "decision-cli-eval-cancel-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const dataset = join(directory, "hang.jsonl");
+  writeFileSync(dataset, evalDataset.replace('"affirmative"', '"fixture-hang"'));
+  for (const [signal, expected] of [
+    ["SIGINT", 130],
+    ["SIGTERM", 143],
+  ] as Array<[NodeJS.Signals, number]>) {
+    const out = join(directory, signal);
+    const args = ["eval", "--dataset", dataset, "--provider", "ollama", "--model", "fixture:1b"];
+    const { code, stdout, stderr } = await cancelCli(
+      [...args, "--seed", "1", "--out-dir", out],
+      {},
+      signal,
+    );
+    assert.equal(code, expected, `${signal}: ${stderr}`);
+    assert.equal(stdout, "", signal);
+    assert.equal(existsSync(join(out, "report.json")), false, signal);
   }
 });
 
@@ -352,6 +483,8 @@ const otherCommandsTested = new Set([
   "config show",
   "models list",
 ]);
+// A command that parses its own flags prints its own usage, also for an unknown flag.
+const ownFlagCommandsTested = new Set(["eval"]);
 
 // The commands that the general usage lists.
 function listedCommands(settings: NodeJS.ProcessEnv = {}): string[] {
@@ -374,7 +507,10 @@ void test("--version and command help work without provider settings", () => {
 
   // The general usage lists every command; each one needs a test above.
   const listed = listedCommands(broken);
-  assert.deepEqual(new Set(listed), new Set([...requestCommandsTested, ...otherCommandsTested]));
+  assert.deepEqual(
+    new Set(listed),
+    new Set([...requestCommandsTested, ...otherCommandsTested, ...ownFlagCommandsTested]),
+  );
 
   for (const command of listed) {
     const help = cli([...command.split(" "), "--help"], "", broken);
@@ -384,7 +520,9 @@ void test("--version and command help work without provider settings", () => {
     const valued = ["--provider <id>", "--scope <scope>", "--file <path>", "--host <host>"];
     const synopsis = requestCommandsTested.has(command)
       ? " \\[--input <file>\\]"
-      : `( \\[--[a-z-]+\\]|${valued.map((option) => ` \\[${option}\\]`).join("|")})*`;
+      : ownFlagCommandsTested.has(command)
+        ? " --[a-z-]+ .+"
+        : `( \\[--[a-z-]+\\]|${valued.map((option) => ` \\[${option}\\]`).join("|")})*`;
     assert.match(help.stdout, new RegExp(`^Usage: verdict ${command}${synopsis}\n`), command);
   }
   // Any other --help still prints the general usage and succeeds, as it did before.
@@ -407,7 +545,9 @@ void test("commands that take no request reject --input", () => {
     const result = cli([...command.split(" "), "--input", "request.json"]);
     assert.equal(result.status, 2, `${command}: ${result.stderr}`);
     assert.equal(result.stdout, "", command);
-    assert.match(result.stderr, /^Usage: verdict <command>/, command);
+    if (!ownFlagCommandsTested.has(command)) {
+      assert.match(result.stderr, /^Usage: verdict <command>/, command);
+    }
   }
   for (const command of ignoring) {
     assert.equal(cli([command, "--input", "request.json"]).status, 0, command);
