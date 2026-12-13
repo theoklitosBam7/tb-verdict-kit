@@ -89,7 +89,7 @@ export const hostSpecs: Record<HostId, HostSpec> = {
   pi: {
     label: "Pi",
     program: "pi",
-    checkedVersion: "1.9.1",
+    checkedVersion: "1.10.0",
     files: {},
     readme: "integrations/pi/README.md",
   },

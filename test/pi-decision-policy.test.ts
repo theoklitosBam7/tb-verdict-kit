@@ -600,7 +600,7 @@ const piFixture = z
       .min(1),
   })
   .parse(
-    JSON.parse(readFileSync(new URL("./fixtures/hosts/pi-1.9.1.json", import.meta.url), "utf8")),
+    JSON.parse(readFileSync(new URL("./fixtures/hosts/pi-1.10.0.json", import.meta.url), "utf8")),
   );
 
 void test("recorded Pi tool calls reach the policy unchanged and a block stops each one", async () => {

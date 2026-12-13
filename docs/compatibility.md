@@ -23,11 +23,11 @@ Windows differs from Linux and macOS in ways that the tests and the CLI do not h
 
 ## Versions
 
-| Host        | Integration                                                | Checked version | Status    | Fixtures and tests                                                                                            |
-| ----------- | ---------------------------------------------------------- | --------------- | --------- | ------------------------------------------------------------------------------------------------------------- |
-| Codex CLI   | [`mcp_tool` PreToolUse hook](../integrations/codex/)       | 0.177.1         | Supported | `test/mcp.test.ts` with the recorded hook input and arguments in `test/fixtures/hosts/codex-0.177.1.json`     |
-| Pi          | [`tool_call` extension](../integrations/pi/)               | 1.9.1           | Supported | `test/pi-decision-policy.test.ts` with the recorded `tool_call` events in `test/fixtures/hosts/pi-1.9.1.json` |
-| Claude Code | [`mcp_tool` PreToolUse hook](../integrations/claude-code/) | 2.1.333         | Supported | `test/mcp.test.ts` with the recorded hook arguments in `test/fixtures/hosts/claude-code-2.1.333.json`         |
+| Host        | Integration                                                | Checked version | Status    | Fixtures and tests                                                                                             |
+| ----------- | ---------------------------------------------------------- | --------------- | --------- | -------------------------------------------------------------------------------------------------------------- |
+| Codex CLI   | [`mcp_tool` PreToolUse hook](../integrations/codex/)       | 0.177.1         | Supported | `test/mcp.test.ts` with the recorded hook input and arguments in `test/fixtures/hosts/codex-0.177.1.json`      |
+| Pi          | [`tool_call` extension](../integrations/pi/)               | 1.10.0          | Supported | `test/pi-decision-policy.test.ts` with the recorded `tool_call` events in `test/fixtures/hosts/pi-1.10.0.json` |
+| Claude Code | [`mcp_tool` PreToolUse hook](../integrations/claude-code/) | 2.1.333         | Supported | `test/mcp.test.ts` with the recorded hook arguments in `test/fixtures/hosts/claude-code-2.1.333.json`          |
 
 Hook formats and failure behavior change between host releases. The failure table below was checked with the versions in its header, which can be older than the checked versions.
 

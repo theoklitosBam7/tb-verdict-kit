@@ -279,7 +279,7 @@ void test("setup warns about a newer host and needs an explicit file", (t) => {
 });
 
 void test("setup pi only previews the commands", (t) => {
-  const box = sandbox(t, { pi: "1.9.1" });
+  const box = sandbox(t, { pi: "1.10.0" });
   const shown = verdict(box, ["setup", "pi"]);
   assert.equal(shown.status, 0, shown.stderr);
   assert.match(shown.stdout, /^ {2}pi mcp add decision-models --exposure codemode/m);
@@ -289,7 +289,7 @@ void test("setup pi only previews the commands", (t) => {
   assert.equal(json.status, 0, json.stderr);
   const report = JSON.parse(json.stdout) as { host: string; version: string; commands: string[] };
   assert.equal(report.host, "pi");
-  assert.equal(report.version, "1.9.1");
+  assert.equal(report.version, "1.10.0");
   assert.match(report.commands[0], /^pi mcp add decision-models /);
   assert.match(report.commands[1], /^ln -s .+decision-policy\.ts /);
   assert.deepEqual(filesUnder(box.home), []);
