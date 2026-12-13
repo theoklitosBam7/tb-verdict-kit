@@ -39,9 +39,10 @@ const requiredFiles = [
   "policies/engineering-default.v1.json",
   "templates/engineering.task-route.v1.json",
   "config/routing/engineering.task-route.cascade.v1.json",
+  "schemas/decide.request.v1.json",
 ];
 const allowedFile =
-  /^(package\.json|README\.md|LICENSE|dist\/.+\.(js|d\.ts)|(policies|templates|config\/routing)\/[^/]+\.json)$/;
+  /^(package\.json|README\.md|LICENSE|dist\/.+\.(js|d\.ts)|(policies|templates|config\/routing|schemas)\/[^/]+\.json)$/;
 
 function step(label) {
   process.stderr.write(`package check: ${label}\n`);
@@ -294,6 +295,44 @@ function checkCliEval(project) {
   assert.equal(compareUsage.stdout, "");
 }
 
+// A consumer resolves each schema through the package exports, and the CLI shows the same
+// schemas without settings.
+function checkSchemas(verdict, project) {
+  const listed = spawnSync(verdict, ["schema", "list"], {
+    cwd: project,
+    env: cleanEnv,
+    encoding: "utf8",
+  });
+  assert.equal(listed.status, 0, listed.stderr);
+  const ids = JSON.parse(listed.stdout).map(({ id }) => id);
+  assert.ok(ids.includes("decide.request.v1"));
+  for (const id of ids) {
+    const resolved = spawnSync(
+      process.execPath,
+      [
+        "--input-type=module",
+        "-e",
+        `import { createRequire } from "node:module";
+const require = createRequire(import.meta.url);
+console.log(require.resolve(${JSON.stringify(`${name}/schemas/${id}.json`)}));`,
+      ],
+      { cwd: project, env: cleanEnv, encoding: "utf8" },
+    );
+    assert.equal(resolved.status, 0, `${id}: ${resolved.stderr}`);
+    const shown = spawnSync(verdict, ["schema", "show", id], {
+      cwd: project,
+      env: cleanEnv,
+      encoding: "utf8",
+    });
+    assert.equal(shown.status, 0, `${id}: ${shown.stderr}`);
+    assert.deepEqual(
+      JSON.parse(shown.stdout),
+      JSON.parse(readFileSync(resolved.stdout.trim(), "utf8")),
+      id,
+    );
+  }
+}
+
 // SIGINT and SIGTERM cancel an in-flight decision and an evaluation with exit codes 130
 // and 143, and a cancelled evaluation writes no report.
 async function checkCliCancellation(project) {
@@ -455,6 +494,9 @@ export async function assess(signal: AbortSignal) {
   await checkCliCancellation(project);
   step("running the CLI diagnostics");
   checkCliDiagnostics(verdict, project);
+
+  step("finding the JSON Schemas");
+  checkSchemas(verdict, project);
 
   step("starting the MCP server");
   // The server must report the version of the installed package, not a copied constant.

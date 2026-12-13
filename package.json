@@ -31,7 +31,8 @@
     "dist/**/*.d.ts",
     "policies/*.json",
     "templates/*.json",
-    "config/routing/*.json"
+    "config/routing/*.json",
+    "schemas/*.json"
   ],
   "type": "module",
   "main": "./dist/public.js",
@@ -41,7 +42,8 @@
       "types": "./dist/public.d.ts",
       "default": "./dist/public.js"
     },
-    "./package.json": "./package.json"
+    "./package.json": "./package.json",
+    "./schemas/*": "./schemas/*"
   },
   "publishConfig": {
     "access": "public"
@@ -54,6 +56,7 @@
     "build": "tsc -p tsconfig.json",
     "prepack": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && pnpm run build",
     "package:check": "node scripts/check-package.mjs",
+    "schemas:write": "pnpm run build && node scripts/write-schemas.mjs && oxfmt schemas",
     "release:notes": "git-cliff --unreleased --strip all",
     "start": "node dist/index.js",
     "inspect": "pnx @modelcontextprotocol/inspector@2.17.0 --protocol-era auto pnpm exec tsx src/index.ts",
@@ -69,6 +72,7 @@
   "devDependencies": {
     "@earendil-works/pi-coding-agent": "1.10.0",
     "@types/node": "^26.6.12",
+    "ajv": "^8.20.0",
     "git-cliff": "2.14.2",
     "oxfmt": "^0.82.0",
     "oxlint": "^1.97.0",

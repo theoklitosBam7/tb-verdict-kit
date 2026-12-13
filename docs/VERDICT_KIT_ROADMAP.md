@@ -417,7 +417,7 @@ flowchart TD
 
 ### VK-006 — JSON Schema and config tooling
 
-- [ ] **Status:** Proposed. **Commit:** `feat(schemas): export versioned decision and configuration schemas`
+- [x] **Status:** Done. `verdict schema list` and `verdict schema show <id>` print JSON Schemas for the request and result of each decision command, the results of `providers`, `templates` and `profiles`, and template, policy profile and routing profile files; the package ships them in `schemas/`. Telemetry events have no schema yet, because VK-007 in 0.3 will change them; workflows come with VK-016. **Commit:** `feat(schemas): export versioned decision and configuration schemas`
 
 **Inspect:** `src/schemas.ts`, `src/templates/schema.ts`, `src/policy/schema.ts`, `src/routing/*`, `src/public.ts`, `package.json`.
 

@@ -1,0 +1,33 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:verdict-kit:schema:action-policy.request.v1",
+  "title": "verdict action-policy request",
+  "type": "object",
+  "properties": {
+    "provider": {
+      "description": "Decision provider, for example 'ollama', 'typesafe' or 'opencode-go'. Uses DECISION_PROVIDER when omitted.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "model": {
+      "description": "Model name accepted by the selected provider. Ollama models must support /v1/systemone.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "tool_name": { "type": "string", "minLength": 1, "maxLength": 256 },
+    "tool_input": {},
+    "scope": {
+      "default": "consequential",
+      "type": "string",
+      "enum": ["consequential", "strict", "all"]
+    },
+    "output": {
+      "default": "result",
+      "type": "string",
+      "enum": ["result", "codex_pre_tool_use", "claude_code_pre_tool_use"]
+    }
+  },
+  "required": ["tool_name", "tool_input"]
+}

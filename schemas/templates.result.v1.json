@@ -1,0 +1,28 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:verdict-kit:schema:templates.result.v1",
+  "title": "verdict templates result",
+  "type": "object",
+  "properties": {
+    "templates": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)*$"
+          },
+          "version": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+          "description": { "type": "string" },
+          "uri": { "type": "string" }
+        },
+        "required": ["id", "version", "description", "uri"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["templates"]
+}

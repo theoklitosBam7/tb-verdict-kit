@@ -31,6 +31,7 @@ import {
   type HostId,
 } from "./setup.js";
 import { packageVersion } from "./package-info.js";
+import { jsonSchemaFor, schemaCatalog } from "./schema-catalog.js";
 import { MAX_PAYLOAD_BYTES } from "./schemas.js";
 
 const exitCodeHelp = `Exit codes: 0 success, 1 internal error, 2 usage or invalid input, 3 configuration error,
@@ -227,6 +228,29 @@ const commands: Record<string, Command> = {
       }
     },
   },
+  schema: {
+    summary: "List the JSON Schemas of requests, results and definitions, or show one.",
+    arguments: async (args) => {
+      const [action, id, ...extra] = args;
+      if (action === "--help") {
+        process.stdout.write(schemaUsage + "\n");
+        return exitCodes.ok;
+      }
+      if (action === "list" && id === undefined) {
+        writeJson(schemaCatalog.map(({ id, title, kind }) => ({ id, title, kind })));
+        return exitCodes.ok;
+      }
+      if (action === "show" && id !== undefined && extra.length === 0) {
+        const entry = schemaCatalog.find((candidate) => candidate.id === id);
+        if (entry === undefined) {
+          throw new UsageError(`Unknown schema ID: ${id}. Run verdict schema list.`);
+        }
+        writeJson(jsonSchemaFor(entry));
+        return exitCodes.ok;
+      }
+      throw new UsageError(schemaUsage);
+    },
+  },
   "models list": {
     summary: "List the models each provider reports, with their readiness.",
     options: ["--json"],
@@ -238,6 +262,15 @@ const commands: Record<string, Command> = {
     },
   },
 };
+
+const schemaUsage = `Usage: verdict schema list
+       verdict schema show <id>
+
+list writes the ID, title and kind of each JSON Schema as JSON: the request and result of
+each command, and the template and profile definition files. show writes one schema. The
+package has the same schemas in schemas/<id>.json.
+
+${exitCodeHelp}`;
 
 // Two spaces separate the longest command name from its summary.
 const nameWidth = Math.max(...Object.keys(commands).map((name) => name.length)) + 2;

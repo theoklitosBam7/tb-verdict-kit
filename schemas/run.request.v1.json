@@ -1,0 +1,53 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:verdict-kit:schema:run.request.v1",
+  "title": "verdict run request",
+  "type": "object",
+  "properties": {
+    "template": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)*$"
+        },
+        "version": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
+      },
+      "required": ["id", "version"],
+      "additionalProperties": false
+    },
+    "state": { "$ref": "#/$defs/__schema0" },
+    "provider": {
+      "description": "Decision provider, for example 'ollama', 'typesafe' or 'opencode-go'. Uses DECISION_PROVIDER when omitted.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "model": {
+      "description": "Model name accepted by the selected provider. Ollama models must support /v1/systemone.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    }
+  },
+  "required": ["template", "state"],
+  "additionalProperties": false,
+  "$defs": {
+    "__schema0": {
+      "anyOf": [
+        { "type": "string", "maxLength": 32768 },
+        { "type": "number" },
+        { "type": "boolean" },
+        { "type": "null" },
+        { "maxItems": 1000, "type": "array", "items": { "$ref": "#/$defs/__schema0" } },
+        {
+          "type": "object",
+          "propertyNames": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "additionalProperties": { "$ref": "#/$defs/__schema0" }
+        }
+      ]
+    }
+  }
+}

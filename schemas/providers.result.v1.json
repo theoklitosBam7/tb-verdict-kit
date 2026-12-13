@@ -1,0 +1,56 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:verdict-kit:schema:providers.result.v1",
+  "title": "verdict providers result",
+  "type": "object",
+  "properties": {
+    "default": { "type": "string" },
+    "providers": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": { "type": "string" },
+          "description": { "type": "string" },
+          "ok": { "type": "boolean" },
+          "detail": { "type": "string" },
+          "readiness": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "not_configured",
+              "unreachable",
+              "unauthenticated",
+              "model_missing",
+              "model_unsupported",
+              "unknown"
+            ]
+          },
+          "questionTypes": {
+            "type": "array",
+            "items": { "type": "string", "enum": ["choice", "noul", "score"] }
+          },
+          "models": {
+            "type": "array",
+            "items": {
+              "type": "object",
+              "properties": {
+                "name": { "type": "string" },
+                "default": { "type": "boolean" },
+                "status": {
+                  "type": "string",
+                  "enum": ["ready", "missing", "unsupported", "unknown"]
+                },
+                "locality": { "type": "string", "enum": ["local", "non-local", "unknown"] },
+                "revision": { "type": "string" }
+              },
+              "required": ["name", "default", "status", "locality"]
+            }
+          }
+        },
+        "required": ["id", "description", "ok", "readiness"]
+      }
+    }
+  },
+  "required": ["default", "providers"]
+}

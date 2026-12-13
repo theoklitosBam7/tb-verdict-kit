@@ -19,6 +19,7 @@ on:
       - "policies/**"
       - "templates/**"
       - "config/**"
+      - "schemas/**"
       - "eval/**"
       - "vendor/**"
       - ".env.example"

@@ -319,6 +319,39 @@ To check what loaded, call `decision_profiles`, `engine.profiles()`, or `verdict
 
 To roll back, unset the setting or remove the file, then restart. Profiles that you keep must use a new version for each change, as bundled profiles do.
 
+## JSON Schemas
+
+The package ships a JSON Schema (draft 2020-12) for the request and result of each decision command and its MCP tool (`decide`, `classify`, `boolean`, `score`, `batch`, `gate`, `run`, `validate`, `cascade`, `consensus` and `action-policy`), for the results of `providers`, `templates` and `profiles`, and for the template, policy profile, cascade profile and consensus profile files. The setup, diagnostic, `serve` and `eval` commands have none. Each schema has a stable, versioned ID, such as `decide.request.v1` or `policy-profile.definition.v1`, and its `$id` is `urn:verdict-kit:schema:<id>`. An incompatible change to a contract gets a new version in its ID.
+
+```bash
+verdict schema list
+verdict schema show policy-profile.definition.v1
+```
+
+`schema list` writes the ID, title and kind (`request`, `result` or `definition`) of each schema as JSON, and `schema show <id>` writes one schema. Neither reads the settings or calls a provider. The same files are in the package as `schemas/<id>.json`, and Node.js resolves them as `@theoklitosbam7/verdict-kit/schemas/<id>.json`.
+
+To check profile files in VS Code, map them to a schema in `.vscode/settings.json`. Do not add a `$schema` key to the files: profiles and templates accept only their own keys, so the server would reject the file.
+
+```json
+{
+  "json.schemas": [
+    {
+      "fileMatch": ["profiles/policies/*.json"],
+      "url": "./node_modules/@theoklitosbam7/verdict-kit/schemas/policy-profile.definition.v1.json"
+    }
+  ]
+}
+```
+
+The server checks more than a schema can express. A file or request that passes its schema can still fail these checks:
+
+- The compact JSON of a request is at most 1 MiB, JSON values nest at most 64 levels, and no object has a `__proto__` key.
+- Key counts: a JSON object has at most 100 keys, `questions` have 1 to 50 entries and gate `answers` at most 50, and choice `criteria` and `labels` have 2 to 50.
+- A gate rule's block threshold is at least its review threshold, and choice gate labels appear in only one of `allow`, `review` and `block`.
+- A template's string bounds have `minLength` at most `maxLength`, its `state_schema` has at most 100 properties, and every `required` name is a property and appears once.
+- A policy profile has no duplicate required answers or providers. A cascade has `max_attempts` at most its number of stages, and a consensus has `quorum` at most `max_calls` and `max_calls` at most its members, all with distinct provider and model pairs.
+- Loading checks references and settings: the template and policy profile a profile names must exist, providers and models must pass the allowlists and local-only mode, and an ID and version may load only once.
+
 ## Decision evaluation
 
 Run `pnpm eval --dataset <jsonl> --provider <provider> --model <model> --seed <integer> --out-dir <directory>` to write a new `report.json` and a Markdown summary, `report.md`. The command fails when either file already exists, so each run needs a new output directory. Add `--limit` to sample fewer rows. The seed ranks stable record IDs and gives the same sample order for the same IDs. The report includes the dataset SHA-256, runtime and counts. Supply `--revision`, `--device`, or `--warmth cold|warm` when known. Unknown revisions, devices, and provider costs appear as `null`. Unspecified warmth appears as `unknown`.
@@ -602,7 +635,7 @@ Each decision command reads one JSON request from `--input <file>` or stdin, in 
 | `consensus`     | `decision_consensus`     |
 | `action-policy` | `decision_action_policy` |
 
-`serve` starts the MCP server on stdio. `providers`, `templates`, and `profiles` take no request. `eval` runs an evaluation dataset, and `eval compare` compares two reports, with the flags and exit codes in [Decision evaluation](#decision-evaluation). `batch` writes `{ results }`, the `structuredContent` shape, not the bare array from the MCP text. `action-policy` writes the policy result; the hook output formats are MCP only.
+`serve` starts the MCP server on stdio. `providers`, `templates`, and `profiles` take no request. `eval` runs an evaluation dataset, and `eval compare` compares two reports, with the flags and exit codes in [Decision evaluation](#decision-evaluation). `schema list` and `schema show <id>` print the [JSON Schemas](#json-schemas). `batch` writes `{ results }`, the `structuredContent` shape, not the bare array from the MCP text. `action-policy` writes the policy result; the hook output formats are MCP only.
 
 ```bash
 verdict classify --input request.json
@@ -705,6 +738,7 @@ flowchart TD
 - `src/action-policy.ts` checks the scope in `src/policy/scope.ts`, applies the profile in `policies/`, and sends a hosted provider only the reduced view from `src/policy/payload.ts`. It then evaluates the answers locally.
 - `src/providers/index.ts` selects the adapter and applies the provider and model allowlists. Each adapter sends requests to its own endpoint. TypeSafe and OpenCode Go share `src/providers/system-one.ts`.
 - `src/telemetry/` appends one event per inference call when `DECISION_TELEMETRY_FILE` is set.
+- `src/schema-catalog.ts` lists the exported JSON Schemas and converts each runtime schema with Zod. `pnpm schemas:write` writes them to `schemas/`, and `test/schemas.test.ts` fails when the files are out of date or disagree with runtime validation.
 - `src/eval/` runs an evaluation dataset, computes the report metrics, and compares reports. `verdict eval` and the repository's `pnpm eval` (`eval/cli.ts`) both call it. The datasets, fixtures and recorded reports stay in `eval/`.
 - `src/diagnostics.ts` builds the reports of the CLI `doctor`, `config show` and `models list` commands from the settings and provider discovery. It never runs inference. `src/init.ts` builds the example environment of `verdict init`. `src/setup.ts` plans and writes the host hook change of `verdict setup` and provides the host checks of `doctor --host`.
 

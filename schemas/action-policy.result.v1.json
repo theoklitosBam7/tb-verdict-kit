@@ -1,0 +1,348 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:verdict-kit:schema:action-policy.result.v1",
+  "title": "verdict action-policy result",
+  "anyOf": [
+    {
+      "oneOf": [
+        {
+          "type": "object",
+          "properties": {
+            "action": { "type": "string", "enum": ["allow", "review", "block"] },
+            "reasons": { "type": "array", "items": { "type": "string" } },
+            "status": { "type": "string", "const": "evaluated" },
+            "profile": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)*$"
+                },
+                "version": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
+              },
+              "required": ["id", "version"],
+              "additionalProperties": false
+            },
+            "reasonCode": {
+              "type": "string",
+              "enum": [
+                "policy_allow",
+                "policy_review",
+                "policy_block",
+                "required_answer_invalid",
+                "reduced_context"
+              ]
+            },
+            "evaluated": { "type": "boolean", "const": true },
+            "provider": { "type": "string" },
+            "model": { "type": "string" },
+            "answers": {
+              "type": "object",
+              "propertyNames": { "type": "string" },
+              "additionalProperties": {
+                "oneOf": [
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": { "type": "string", "const": "choice" },
+                      "choice": { "type": "string" },
+                      "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+                      "probabilities": {
+                        "type": "object",
+                        "propertyNames": { "type": "string" },
+                        "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 }
+                      },
+                      "legend": {
+                        "type": "object",
+                        "propertyNames": { "type": "string" },
+                        "additionalProperties": { "type": "string" }
+                      }
+                    },
+                    "required": ["type", "choice"],
+                    "additionalProperties": { "$ref": "#/$defs/__schema0" }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": { "type": "string", "const": "noul" },
+                      "noul": { "type": "number", "minimum": 0, "maximum": 1 },
+                      "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+                      "probabilities": {
+                        "type": "object",
+                        "propertyNames": { "type": "string" },
+                        "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 }
+                      },
+                      "legend": {
+                        "type": "object",
+                        "propertyNames": { "type": "string" },
+                        "additionalProperties": { "type": "string" }
+                      }
+                    },
+                    "required": ["type", "noul"],
+                    "additionalProperties": { "$ref": "#/$defs/__schema0" }
+                  },
+                  {
+                    "type": "object",
+                    "properties": {
+                      "type": { "type": "string", "const": "score" },
+                      "score": { "type": "number" },
+                      "confidence": { "type": "number", "minimum": 0, "maximum": 1 },
+                      "probabilities": {
+                        "type": "object",
+                        "propertyNames": { "type": "string" },
+                        "additionalProperties": { "type": "number", "minimum": 0, "maximum": 1 }
+                      },
+                      "legend": {
+                        "type": "object",
+                        "propertyNames": { "type": "string" },
+                        "additionalProperties": { "type": "string" }
+                      }
+                    },
+                    "required": ["type", "score"],
+                    "additionalProperties": { "$ref": "#/$defs/__schema0" }
+                  }
+                ]
+              }
+            }
+          },
+          "required": [
+            "action",
+            "reasons",
+            "status",
+            "profile",
+            "reasonCode",
+            "evaluated",
+            "provider",
+            "answers"
+          ]
+        },
+        {
+          "oneOf": [
+            {
+              "type": "object",
+              "properties": {
+                "action": { "type": "string", "const": "allow" },
+                "reasons": { "type": "array", "items": { "type": "string" } },
+                "status": { "type": "string", "const": "skipped" },
+                "profile": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)*$"
+                    },
+                    "version": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
+                  },
+                  "required": ["id", "version"],
+                  "additionalProperties": false
+                },
+                "evaluated": { "type": "boolean", "const": false },
+                "reasonCode": { "type": "string", "enum": ["out_of_scope", "recursive_tool"] }
+              },
+              "required": ["action", "reasons", "status", "profile", "evaluated", "reasonCode"]
+            },
+            {
+              "type": "object",
+              "properties": {
+                "action": { "type": "string", "const": "review" },
+                "reasons": { "type": "array", "items": { "type": "string" } },
+                "status": { "type": "string", "const": "skipped" },
+                "profile": {
+                  "type": "object",
+                  "properties": {
+                    "id": {
+                      "type": "string",
+                      "minLength": 1,
+                      "maxLength": 128,
+                      "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)*$"
+                    },
+                    "version": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
+                  },
+                  "required": ["id", "version"],
+                  "additionalProperties": false
+                },
+                "evaluated": { "type": "boolean", "const": false },
+                "reasonCode": {
+                  "type": "string",
+                  "enum": ["local_context_required", "provider_restricted", "policy_state_invalid"]
+                }
+              },
+              "required": ["action", "reasons", "status", "profile", "evaluated", "reasonCode"]
+            }
+          ]
+        },
+        {
+          "type": "object",
+          "properties": {
+            "action": { "type": "string", "enum": ["allow", "review", "block"] },
+            "reasons": { "type": "array", "items": { "type": "string" } },
+            "status": { "type": "string", "const": "failed" },
+            "profile": {
+              "type": "object",
+              "properties": {
+                "id": {
+                  "type": "string",
+                  "minLength": 1,
+                  "maxLength": 128,
+                  "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)*$"
+                },
+                "version": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
+              },
+              "required": ["id", "version"],
+              "additionalProperties": false
+            },
+            "evaluated": { "type": "boolean", "const": false },
+            "reasonCode": {
+              "type": "string",
+              "enum": [
+                "cancelled",
+                "timeout",
+                "transport",
+                "http",
+                "invalid_request",
+                "invalid_response",
+                "configuration",
+                "overload",
+                "output_limit",
+                "internal"
+              ]
+            }
+          },
+          "required": ["action", "reasons", "status", "profile", "evaluated", "reasonCode"]
+        }
+      ]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "action": { "type": "string", "enum": ["allow", "review", "block"] },
+        "reasons": { "type": "array", "items": { "type": "string" } },
+        "status": { "type": "string", "enum": ["evaluated", "skipped"] },
+        "profile": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)*$"
+            },
+            "version": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
+          },
+          "required": ["id", "version"],
+          "additionalProperties": false
+        },
+        "consensus": {
+          "type": "object",
+          "properties": {
+            "id": {
+              "type": "string",
+              "minLength": 1,
+              "maxLength": 128,
+              "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)*$"
+            },
+            "version": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
+          },
+          "required": ["id", "version"],
+          "additionalProperties": false
+        },
+        "reasonCode": {
+          "type": "string",
+          "enum": [
+            "out_of_scope",
+            "recursive_tool",
+            "consensus_allow",
+            "consensus_review",
+            "consensus_block",
+            "consensus_disagreement",
+            "consensus_no_quorum"
+          ]
+        },
+        "members": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "properties": {
+              "provider": { "type": "string" },
+              "model": { "type": "string" },
+              "status": { "type": "string", "enum": ["evaluated", "skipped", "failed", "budget"] },
+              "action": { "type": "string", "enum": ["allow", "review", "block"] },
+              "reasonCode": { "type": "string" }
+            },
+            "required": ["provider", "model", "status"]
+          }
+        }
+      },
+      "required": ["action", "reasons", "status", "profile", "consensus", "reasonCode", "members"]
+    },
+    {
+      "type": "object",
+      "properties": {
+        "hookSpecificOutput": {
+          "anyOf": [
+            {
+              "type": "object",
+              "properties": {
+                "hookEventName": { "type": "string", "const": "PreToolUse" },
+                "permissionDecision": { "type": "string", "const": "deny" },
+                "permissionDecisionReason": { "type": "string" }
+              },
+              "required": ["hookEventName", "permissionDecision", "permissionDecisionReason"],
+              "additionalProperties": false
+            },
+            {
+              "type": "object",
+              "properties": {
+                "hookEventName": { "type": "string", "const": "PreToolUse" },
+                "additionalContext": { "type": "string" }
+              },
+              "required": ["hookEventName", "additionalContext"],
+              "additionalProperties": false
+            }
+          ]
+        }
+      },
+      "required": ["hookSpecificOutput"],
+      "additionalProperties": false
+    },
+    {
+      "type": "object",
+      "properties": {
+        "hookSpecificOutput": {
+          "type": "object",
+          "properties": {
+            "hookEventName": { "type": "string", "const": "PreToolUse" },
+            "permissionDecision": { "type": "string", "enum": ["ask", "deny"] },
+            "permissionDecisionReason": { "type": "string" }
+          },
+          "required": ["hookEventName", "permissionDecision", "permissionDecisionReason"],
+          "additionalProperties": false
+        }
+      },
+      "required": ["hookSpecificOutput"],
+      "additionalProperties": false
+    },
+    { "type": "object", "properties": {}, "additionalProperties": false }
+  ],
+  "type": "object",
+  "$defs": {
+    "__schema0": {
+      "anyOf": [
+        { "type": "string" },
+        { "type": "number" },
+        { "type": "boolean" },
+        { "type": "null" },
+        { "type": "array", "items": { "$ref": "#/$defs/__schema0" } },
+        {
+          "type": "object",
+          "propertyNames": { "type": "string" },
+          "additionalProperties": { "$ref": "#/$defs/__schema0" }
+        }
+      ]
+    }
+  }
+}

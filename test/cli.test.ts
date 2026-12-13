@@ -1,7 +1,15 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { createInterface } from "node:readline";
@@ -174,6 +182,36 @@ void test("the CLI rejects input over 4 MiB or with invalid UTF-8 before any pro
   );
   const accepted = cli(["validate", "--input", indented]);
   assert.equal(accepted.status, 0, accepted.stderr);
+});
+
+void test("schema list and schema show print the committed JSON Schemas without settings", () => {
+  // An invalid setting proves that these commands never load the engine.
+  const broken = { DECISION_PROVIDER: "missing", DECISION_POLICY_PROFILE: "missing@1" };
+  const listed = cli(["schema", "list"], "", broken);
+  assert.equal(listed.status, 0, listed.stderr);
+  const entries = JSON.parse(listed.stdout) as Array<{ id: string; title: string; kind: string }>;
+  const files = readdirSync(file("../schemas")).filter((name) => name.endsWith(".json"));
+  assert.deepEqual(entries.map(({ id }) => `${id}.json`).sort(), files.sort());
+  assert.ok(entries.some(({ id, kind }) => id === "decide.request.v1" && kind === "request"));
+
+  const shown = cli(["schema", "show", "policy-profile.definition.v1"], "", broken);
+  assert.equal(shown.status, 0, shown.stderr);
+  assert.deepEqual(
+    JSON.parse(shown.stdout),
+    JSON.parse(readFileSync(file("../schemas/policy-profile.definition.v1.json"), "utf8")),
+  );
+
+  for (const args of [
+    ["schema", "show", "missing.v1"],
+    ["schema"],
+    ["schema", "show"],
+    ["schema", "list", "x"],
+  ]) {
+    const result = cli(args, "", broken);
+    assert.equal(result.status, 2, `${args.join(" ")}: ${result.stderr}`);
+    assert.equal(result.stdout, "", args.join(" "));
+    assert.notEqual(result.stderr, "", args.join(" "));
+  }
 });
 
 // One success and one provider failure, so the metrics are known in advance.
@@ -529,7 +567,11 @@ const otherCommandsTested = new Set([
   "models list",
 ]);
 // A command that parses its own flags prints its own usage, also for an unknown flag.
-const ownFlagCommandsTested = new Set(["eval"]);
+// Each maps to the start of its synopsis, as a pattern.
+const ownFlagCommandsTested = new Map([
+  ["eval", " --[a-z-]+ .+"],
+  ["schema", " list"],
+]);
 
 // The commands that the general usage lists.
 function listedCommands(settings: NodeJS.ProcessEnv = {}): string[] {
@@ -554,19 +596,19 @@ void test("--version and command help work without provider settings", () => {
   const listed = listedCommands(broken);
   assert.deepEqual(
     new Set(listed),
-    new Set([...requestCommandsTested, ...otherCommandsTested, ...ownFlagCommandsTested]),
+    new Set([...requestCommandsTested, ...otherCommandsTested, ...ownFlagCommandsTested.keys()]),
   );
 
   for (const command of listed) {
     const help = cli([...command.split(" "), "--help"], "", broken);
     assert.equal(help.status, 0, `${command}: ${help.stderr}`);
-    // A request command takes --input; the others show only their own options. Only
-    // these options take a value.
+    // A request command takes --input, a command that parses its own flags starts with its
+    // own pattern, and the others show only their own options. Only these options take a value.
     const valued = ["--provider <id>", "--scope <scope>", "--file <path>", "--host <host>"];
     const synopsis = requestCommandsTested.has(command)
       ? " \\[--input <file>\\]"
       : ownFlagCommandsTested.has(command)
-        ? " --[a-z-]+ .+"
+        ? ownFlagCommandsTested.get(command)
         : `( \\[--[a-z-]+\\]|${valued.map((option) => ` \\[${option}\\]`).join("|")})*`;
     assert.match(help.stdout, new RegExp(`^Usage: verdict ${command}${synopsis}\n`), command);
     if (requestCommandsTested.has(command)) {

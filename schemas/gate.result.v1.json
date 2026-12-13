@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:verdict-kit:schema:gate.result.v1",
+  "title": "verdict gate result",
+  "type": "object",
+  "properties": {
+    "action": { "type": "string", "enum": ["allow", "review", "block"] },
+    "reasons": { "type": "array", "items": { "type": "string" } }
+  },
+  "required": ["action", "reasons"]
+}

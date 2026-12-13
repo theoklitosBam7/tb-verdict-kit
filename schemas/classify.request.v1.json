@@ -1,0 +1,51 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:verdict-kit:schema:classify.request.v1",
+  "title": "verdict classify request",
+  "type": "object",
+  "properties": {
+    "provider": {
+      "description": "Decision provider, for example 'ollama', 'typesafe' or 'opencode-go'. Uses DECISION_PROVIDER when omitted.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "model": {
+      "description": "Model name accepted by the selected provider. Ollama models must support /v1/systemone.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "state": { "$ref": "#/$defs/__schema0" },
+    "labels": {
+      "type": "object",
+      "propertyNames": { "type": "string", "minLength": 1, "maxLength": 128 },
+      "additionalProperties": {
+        "anyOf": [{ "type": "string", "maxLength": 4096 }, { "type": "null" }]
+      }
+    },
+    "instructions": {
+      "default": "Choose the best matching label for this state.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 32768
+    }
+  },
+  "required": ["state", "labels"],
+  "$defs": {
+    "__schema0": {
+      "anyOf": [
+        { "type": "string", "maxLength": 32768 },
+        { "type": "number" },
+        { "type": "boolean" },
+        { "type": "null" },
+        { "maxItems": 1000, "type": "array", "items": { "$ref": "#/$defs/__schema0" } },
+        {
+          "type": "object",
+          "propertyNames": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "additionalProperties": { "$ref": "#/$defs/__schema0" }
+        }
+      ]
+    }
+  }
+}

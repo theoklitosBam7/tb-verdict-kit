@@ -243,3 +243,9 @@ _Avoid_: Diff, benchmark
 **Regression**:
 A **Comparison** result in which the candidate fails a rule of the **Evaluation criteria**, such as lower **Effective accuracy** than the **Baseline** or more **False allows** than the limit.
 _Avoid_: Failure (that is an item that got no answer), drop
+
+### Contracts
+
+**Schema ID**:
+The stable, versioned name of one exported JSON Schema, such as `decide.request.v1`. A request schema describes what a command reads, a result schema what it writes, and a definition schema a **Template**, **Policy profile** or **Routing profile** file. A schema describes the shape of a contract; it is not a **Template**.
+_Avoid_: Schema name, schema version

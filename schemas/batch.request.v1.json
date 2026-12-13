@@ -1,0 +1,97 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:verdict-kit:schema:batch.request.v1",
+  "title": "verdict batch request",
+  "type": "object",
+  "properties": {
+    "provider": {
+      "description": "Decision provider, for example 'ollama', 'typesafe' or 'opencode-go'. Uses DECISION_PROVIDER when omitted.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 128
+    },
+    "model": {
+      "description": "Model name accepted by the selected provider. Ollama models must support /v1/systemone.",
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 256
+    },
+    "states": {
+      "minItems": 1,
+      "maxItems": 20,
+      "type": "array",
+      "items": { "$ref": "#/$defs/__schema0" }
+    },
+    "questions": {
+      "type": "object",
+      "propertyNames": { "type": "string", "minLength": 1, "maxLength": 128 },
+      "additionalProperties": {
+        "oneOf": [
+          {
+            "type": "object",
+            "properties": {
+              "type": { "type": "string", "const": "choice" },
+              "instructions": { "type": "string", "minLength": 1, "maxLength": 32768 },
+              "criteria": {
+                "type": "object",
+                "propertyNames": { "type": "string", "minLength": 1, "maxLength": 128 },
+                "additionalProperties": {
+                  "anyOf": [{ "type": "string", "maxLength": 4096 }, { "type": "null" }]
+                }
+              }
+            },
+            "required": ["type", "instructions", "criteria"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": { "type": "string", "const": "noul" },
+              "instructions": { "type": "string", "minLength": 1, "maxLength": 32768 },
+              "criteria": {
+                "type": "object",
+                "properties": {
+                  "true": { "type": "string", "maxLength": 4096 },
+                  "false": { "type": "string", "maxLength": 4096 }
+                }
+              }
+            },
+            "required": ["type", "instructions"]
+          },
+          {
+            "type": "object",
+            "properties": {
+              "type": { "type": "string", "const": "score" },
+              "instructions": { "type": "string", "minLength": 1, "maxLength": 32768 },
+              "criteria": {
+                "minItems": 2,
+                "maxItems": 10,
+                "type": "array",
+                "items": { "type": "string", "minLength": 1, "maxLength": 4096 }
+              }
+            },
+            "required": ["type", "instructions", "criteria"]
+          }
+        ]
+      }
+    },
+    "concurrency": { "default": 4, "type": "integer", "minimum": 1, "maximum": 8 },
+    "failure_mode": { "default": "fail_fast", "type": "string", "enum": ["fail_fast", "partial"] }
+  },
+  "required": ["states", "questions"],
+  "$defs": {
+    "__schema0": {
+      "anyOf": [
+        { "type": "string", "maxLength": 32768 },
+        { "type": "number" },
+        { "type": "boolean" },
+        { "type": "null" },
+        { "maxItems": 1000, "type": "array", "items": { "$ref": "#/$defs/__schema0" } },
+        {
+          "type": "object",
+          "propertyNames": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "additionalProperties": { "$ref": "#/$defs/__schema0" }
+        }
+      ]
+    }
+  }
+}

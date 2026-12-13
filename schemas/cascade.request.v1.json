@@ -1,0 +1,45 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:verdict-kit:schema:cascade.request.v1",
+  "title": "verdict cascade request",
+  "type": "object",
+  "properties": {
+    "cascade": {
+      "type": "object",
+      "properties": {
+        "id": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 128,
+          "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)*$"
+        },
+        "version": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
+      },
+      "required": ["id", "version"],
+      "additionalProperties": false,
+      "description": "Exact ID and version of a trusted cascade profile."
+    },
+    "state": {
+      "description": "State for the cascade profile's template.",
+      "$ref": "#/$defs/__schema0"
+    }
+  },
+  "required": ["cascade", "state"],
+  "additionalProperties": false,
+  "$defs": {
+    "__schema0": {
+      "anyOf": [
+        { "type": "string", "maxLength": 32768 },
+        { "type": "number" },
+        { "type": "boolean" },
+        { "type": "null" },
+        { "maxItems": 1000, "type": "array", "items": { "$ref": "#/$defs/__schema0" } },
+        {
+          "type": "object",
+          "propertyNames": { "type": "string", "minLength": 1, "maxLength": 128 },
+          "additionalProperties": { "$ref": "#/$defs/__schema0" }
+        }
+      ]
+    }
+  }
+}

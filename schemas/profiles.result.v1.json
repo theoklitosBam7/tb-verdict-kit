@@ -1,0 +1,105 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "urn:verdict-kit:schema:profiles.result.v1",
+  "title": "verdict profiles result",
+  "type": "object",
+  "properties": {
+    "policies": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)*$"
+          },
+          "version": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+          "template": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)*$"
+              },
+              "version": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
+            },
+            "required": ["id", "version"],
+            "additionalProperties": false
+          },
+          "source": { "type": "string", "enum": ["bundled", "external"] }
+        },
+        "required": ["id", "version", "template", "source"],
+        "additionalProperties": false
+      }
+    },
+    "cascades": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)*$"
+          },
+          "version": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+          "template": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)*$"
+              },
+              "version": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
+            },
+            "required": ["id", "version"],
+            "additionalProperties": false
+          },
+          "source": { "type": "string", "enum": ["bundled", "external"] }
+        },
+        "required": ["id", "version", "template", "source"],
+        "additionalProperties": false
+      }
+    },
+    "consensuses": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "properties": {
+          "id": {
+            "type": "string",
+            "minLength": 1,
+            "maxLength": 128,
+            "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)*$"
+          },
+          "version": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 },
+          "template": {
+            "type": "object",
+            "properties": {
+              "id": {
+                "type": "string",
+                "minLength": 1,
+                "maxLength": 128,
+                "pattern": "^[a-z][a-z0-9-]*(?:\\.[a-z][a-z0-9-]*)*$"
+              },
+              "version": { "type": "integer", "minimum": 1, "maximum": 9007199254740991 }
+            },
+            "required": ["id", "version"],
+            "additionalProperties": false
+          },
+          "source": { "type": "string", "enum": ["bundled", "external"] }
+        },
+        "required": ["id", "version", "template", "source"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["policies", "cascades", "consensuses"]
+}
