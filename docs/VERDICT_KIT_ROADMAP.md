@@ -201,12 +201,12 @@ Priority is proposed user value and urgency, not an instruction to bypass prereq
 | ID     | Task                                           | Priority | Effort | Depends on                     | Target             |
 | ------ | ---------------------------------------------- | -------- | ------ | ------------------------------ | ------------------ |
 | VK-001 | Shared SDK and MCP parity                      | P0       | M      | None                           | 0.2                |
-| VK-002 | CLI feature parity and packaged eval entry     | P0       | M      | VK-001                         | 0.2–0.3            |
-| VK-003 | Bounded CLI input and JSONL batch              | P1       | M      | VK-001, VK-002                 | 0.2                |
+| VK-002 | CLI feature parity and packaged eval entry     | P0       | M      | VK-001                         | 0.2                |
+| VK-003 | Bounded CLI input and JSONL batch              | P1       | M      | VK-001, VK-002                 | 0.2 (input), 0.3   |
 | VK-004 | Setup, doctor and config inspection            | P0       | M      | VK-002                         | 0.2                |
 | VK-005 | External trusted profiles                      | P1       | M      | None                           | 0.2                |
 | VK-006 | JSON Schema exports                            | P1       | S      | VK-005                         | 0.2                |
-| VK-007 | Shared telemetry and provenance                | P1       | M      | VK-001                         | 0.2                |
+| VK-007 | Shared telemetry and provenance                | P1       | M      | VK-001                         | 0.3                |
 | VK-008 | Cross-platform CI and host contracts           | P1       | M      | None                           | 0.2 onward         |
 | VK-009 | Evaluation datasets and human review           | P0       | L      | None                           | 0.3                |
 | VK-010 | Evaluation reports and regression gates        | P1       | M      | None (builds on v1 datasets)   | 0.3                |
@@ -226,7 +226,7 @@ Priority is proposed user value and urgency, not an instruction to bypass prereq
 | VK-024 | Experimental semantic cache                    | P3       | L      | VK-009, VK-011, VK-014         | Post-1.0 candidate |
 | VK-025 | Stable contracts and 1.0 release audit         | P1       | L      | All approved 1.0-scope tasks   | 1.0                |
 
-VK-002 includes an early CLI parity subtask and a later evaluation packaging subtask; do not hold CLI parity until evaluation improvements are complete. VK-009 and VK-010 can proceed in parallel with v0.2 engineering work; no held-out runs without maintainer approval. VK-010 builds its report format and comparator on the v1 datasets, so it does not wait for VK-009; it extends to v2 datasets when they exist. VK-018 uses only the four PR templates that already exist; templates from VK-017 can be added to it later. VK-022 can show feedback in the VK-015 dashboard when that exists, but does not need it. VK-012 is P1 because it depends on calibrated evidence from VK-009 and VK-011, and the recorded v1 evidence is too small to support automatic selection (see §2.2). VK-024 is not required for 1.0. VK-023 and other optional integrations can be excluded from 1.0 by an explicit scope decision. VK-004 closes in a follow-up commit after VK-008, because its acceptance item 5 needs the OS matrix.
+VK-002 includes an early CLI parity subtask and a later evaluation packaging subtask; do not hold CLI parity until evaluation improvements are complete. VK-009 and VK-010 can proceed in parallel with v0.2 engineering work; no held-out runs without maintainer approval. VK-010 builds its report format and comparator on the v1 datasets, so it does not wait for VK-009; it extends to v2 datasets when they exist. VK-018 uses only the four PR templates that already exist; templates from VK-017 can be added to it later. VK-022 can show feedback in the VK-015 dashboard when that exists, but does not need it. VK-012 is P1 because it depends on calibrated evidence from VK-009 and VK-011, and the recorded v1 evidence is too small to support automatic selection (see §2.2). VK-024 is not required for 1.0. VK-023 and other optional integrations can be excluded from 1.0 by an explicit scope decision. VK-004 closes in a follow-up commit after VK-008, because its acceptance item 5 needs the OS matrix. The maintainer narrowed the 0.2 scope: it keeps VK-002 commit B, VK-006 and the VK-003 input bounds (`fix(cli): bound input reads`), and moves the VK-003 JSONL streaming commit and VK-007 to 0.3. VK-007 still comes before VK-012, VK-014 and the other tasks that depend on it.
 
 The version commit and the tag of a release are not part of any VK task. When a release passes its exit gate in §10, the maintainer decides to release it and follows `docs/releasing.md`: a `chore(release): X.Y.Z` version commit, then an annotated `vX.Y.Z` tag. VK-025 is different: its own commit audits the contracts before the 1.0 release, and it does not set the version.
 
@@ -356,7 +356,7 @@ verdict eval --help
 
 ### VK-003 — Bounded input and streaming batch CLI
 
-- [ ] **Status:** Proposed. **Commit:** `fix(cli): bound input and add streaming batch processing` (prefer separate `fix(cli): bound input reads` and `feat(cli): add jsonl batch streaming` commits).
+- [ ] **Status:** Proposed. **Commit:** `fix(cli): bound input and add streaming batch processing` (prefer separate `fix(cli): bound input reads` and `feat(cli): add jsonl batch streaming` commits). The input bounds are in 0.2; the JSONL streaming commit is in 0.3.
 
 **Inspect:** `src/cli.ts`, `src/schemas.ts`, `src/concurrency.ts`, `test/cli.test.ts`, `test/batch.test.ts`.
 
@@ -432,7 +432,7 @@ flowchart TD
 
 ### VK-007 — Shared telemetry, timing and decision provenance
 
-- [ ] **Status:** Proposed. **Commits:** `refactor(telemetry): record decisions across all interfaces`; `feat(telemetry): add bounded timing and decision provenance`.
+- [ ] **Status:** Proposed. Moved to 0.3 by the narrowed 0.2 scope. **Commits:** `refactor(telemetry): record decisions across all interfaces`; `feat(telemetry): add bounded timing and decision provenance`.
 
 **Inspect:** `src/telemetry/events.ts`, `src/telemetry/sink.ts`, `src/engine.ts`, `src/server.ts`, `src/routing/router.ts`, `src/cache.ts`, `src/concurrency.ts`, `test/telemetry.test.ts`, `test/privacy.test.ts`.
 
@@ -1023,13 +1023,13 @@ flowchart TD
 
 ## 10. Release gates and risk register
 
-| Release | Exit gate                                                                                                                   | Rollback or safe fallback                                                                |
-| ------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
-| 0.2     | VK-001–008 approved scope; installed CLI and SDK parity; configuration validation and cross-platform checks                 | Existing commands, bundled profiles, stdio and telemetry-off defaults remain available   |
-| 0.3     | Approved datasets, calibration and routing evidence; no regression against frozen criteria; deterministic policy reviewed   | Fixed routing; existing policy profiles; exact cache off; breaker off                    |
-| 0.4     | Local dashboard, workflows, template packs and advisory GitHub Action pass security and contract tests                      | Do not launch UI, remove optional profile dirs, disable action, use individual decisions |
-| 0.5     | Approved provider, transport and monitoring extensions pass conformance, isolation and privacy checks                       | Use built-ins, stdio, local JSONL or telemetry off; omit optional packages               |
-| 1.0     | Stable public contracts, documented migrations, accepted security review, approved quality evidence and full release checks | Retain previous version; apply documented version/config rollback                        |
+| Release | Exit gate                                                                                                                                        | Rollback or safe fallback                                                                |
+| ------- | ------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------------------------------- |
+| 0.2     | VK-001, VK-002, VK-004–006, VK-008 and the VK-003 input bounds; installed CLI and SDK parity; configuration validation and cross-platform checks | Existing commands, bundled profiles, stdio and telemetry-off defaults remain available   |
+| 0.3     | Approved datasets, calibration and routing evidence; no regression against frozen criteria; deterministic policy reviewed                        | Fixed routing; existing policy profiles; exact cache off; breaker off                    |
+| 0.4     | Local dashboard, workflows, template packs and advisory GitHub Action pass security and contract tests                                           | Do not launch UI, remove optional profile dirs, disable action, use individual decisions |
+| 0.5     | Approved provider, transport and monitoring extensions pass conformance, isolation and privacy checks                                            | Use built-ins, stdio, local JSONL or telemetry off; omit optional packages               |
+| 1.0     | Stable public contracts, documented migrations, accepted security review, approved quality evidence and full release checks                      | Retain previous version; apply documented version/config rollback                        |
 
 | Risk                                                                                        | Mitigation                                                                                                                                                                                                              | Owner task                      |
 | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------- |
