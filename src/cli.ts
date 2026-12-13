@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-import { readFile } from "node:fs/promises";
+import { createReadStream } from "node:fs";
 import { addAbortSignal } from "node:stream";
 import { parseArgs } from "node:util";
 import { serveStdio } from "@modelcontextprotocol/server/stdio";
@@ -31,6 +31,7 @@ import {
   type HostId,
 } from "./setup.js";
 import { packageVersion } from "./package-info.js";
+import { MAX_PAYLOAD_BYTES } from "./schemas.js";
 
 const exitCodeHelp = `Exit codes: 0 success, 1 internal error, 2 usage or invalid input, 3 configuration error,
 4 provider or decision failure, 5 validate found invalid state, 6 doctor found a failed
@@ -266,6 +267,7 @@ ${summary}
 
 Reads a JSON request from --input or from stdin, in the same shape as the input of the
 ${tool} MCP tool, and writes the result as JSON to stdout.
+The input must be valid UTF-8 and at most 4 MiB.
 
 ${exitCodeHelp}`;
 }
@@ -299,20 +301,37 @@ class UsageError extends Error {}
 
 const cancelled = () => new DecisionError("cancelled", "Decision cancelled.");
 
+// Every request schema rejects a request whose compact JSON is over MAX_PAYLOAD_BYTES (1 MiB).
+// Indented JSON can be larger on disk, so the raw input may be up to 4 MiB.
+const MAX_INPUT_BYTES = 4 * MAX_PAYLOAD_BYTES;
+
+// Reads the file or stdin and stops at MAX_INPUT_BYTES, before it parses anything, so an
+// oversized or endless input fails without a provider call.
 async function readInput(path: string | undefined, signal: AbortSignal): Promise<unknown> {
-  let text: string;
+  const chunks: Buffer[] = [];
+  let size = 0;
   try {
-    if (path === undefined) {
-      // A signal destroys stdin, so a read that waits for more input ends.
-      const chunks: Buffer[] = [];
-      for await (const chunk of addAbortSignal(signal, process.stdin)) chunks.push(chunk as Buffer);
-      text = Buffer.concat(chunks).toString("utf8");
-    } else {
-      text = await readFile(path, { encoding: "utf8", signal });
+    const source = path === undefined ? process.stdin : createReadStream(path);
+    // A signal destroys the stream, so a read that waits for more input ends.
+    for await (const chunk of addAbortSignal(signal, source)) {
+      size += (chunk as Buffer).byteLength;
+      if (size > MAX_INPUT_BYTES) {
+        source.destroy();
+        throw new UsageError("The input is larger than 4 MiB.");
+      }
+      chunks.push(chunk as Buffer);
     }
-  } catch {
+  } catch (error) {
+    if (error instanceof UsageError) throw error;
     if (signal.aborted) throw cancelled();
     throw new UsageError("Could not read the input.");
+  }
+  let text: string;
+  try {
+    // ignoreBOM keeps a byte order mark, which JSON.parse rejects, as before.
+    text = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(Buffer.concat(chunks));
+  } catch {
+    throw new UsageError("The input is not valid UTF-8.");
   }
   try {
     return JSON.parse(text) as unknown;

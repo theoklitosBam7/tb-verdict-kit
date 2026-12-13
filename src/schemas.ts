@@ -7,7 +7,7 @@ const MAX_DESCRIPTION_LENGTH = 4_096;
 const MAX_NAME_LENGTH = 128;
 const MAX_RECORD_KEYS = 100;
 const MAX_QUESTIONS = 50;
-const MAX_PAYLOAD_BYTES = 1_048_576;
+export const MAX_PAYLOAD_BYTES = 1_048_576;
 const MAX_JSON_DEPTH = 64;
 
 export const withinPayloadLimit = (value: unknown) => {

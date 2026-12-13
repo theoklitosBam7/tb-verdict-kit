@@ -586,7 +586,7 @@ echo '{"template":{"id":"engineering.task-route","version":1},"state":{"task":"x
 
 From a source build, run `node dist/cli.js` in place of `verdict`.
 
-Each decision command reads one JSON request from `--input <file>` or stdin, in the same shape as the input of its MCP tool, and writes the same object as the matching SDK method to stdout. Diagnostics go to stderr. The CLI reads the same environment variables as the MCP server.
+Each decision command reads one JSON request from `--input <file>` or stdin, in the same shape as the input of its MCP tool, and writes the same object as the matching SDK method to stdout. The input must be valid UTF-8 and at most 4 MiB. The CLI stops reading at 4 MiB, before it parses the JSON or calls a provider. The request itself, as compact JSON, must still fit the 1 MiB payload limit of the tools; the larger raw limit leaves room for indentation. Diagnostics go to stderr. The CLI reads the same environment variables as the MCP server.
 
 | Command         | MCP tool                 |
 | --------------- | ------------------------ |
@@ -617,17 +617,17 @@ verdict eval --help
 
 `--version` and `<command> --help` do not load settings, so they work without a provider.
 
-| Exit code | Meaning                                                                                              |
-| --------- | ---------------------------------------------------------------------------------------------------- |
-| 0         | Success.                                                                                             |
-| 1         | Internal error.                                                                                      |
-| 2         | Usage error, unreadable input, malformed JSON, or an invalid request.                                |
-| 3         | Configuration error.                                                                                 |
-| 4         | Provider or decision failure: timeout, transport, HTTP, invalid response, overload, or output limit. |
-| 5         | `validate` found that the state does not match the template. The JSON reports `valid: false`.        |
-| 6         | `doctor` found a failed check.                                                                       |
-| 130       | Cancelled with SIGINT.                                                                               |
-| 143       | Cancelled with SIGTERM. Windows does not send SIGTERM.                                               |
+| Exit code | Meaning                                                                                                    |
+| --------- | ---------------------------------------------------------------------------------------------------------- |
+| 0         | Success.                                                                                                   |
+| 1         | Internal error.                                                                                            |
+| 2         | Usage error, unreadable input, input over 4 MiB or not valid UTF-8, malformed JSON, or an invalid request. |
+| 3         | Configuration error.                                                                                       |
+| 4         | Provider or decision failure: timeout, transport, HTTP, invalid response, overload, or output limit.       |
+| 5         | `validate` found that the state does not match the template. The JSON reports `valid: false`.              |
+| 6         | `doctor` found a failed check.                                                                             |
+| 130       | Cancelled with SIGINT.                                                                                     |
+| 143       | Cancelled with SIGTERM. Windows does not send SIGTERM.                                                     |
 
 A decision is a result, not a failure, so these exit 0: a `block` answer, a `block` or `review` gate or action policy, a `failed` action-policy result, an abstained cascade, a disagreeing consensus or one without quorum, and a `partial` batch with failed items. Read the JSON to act on them.
 

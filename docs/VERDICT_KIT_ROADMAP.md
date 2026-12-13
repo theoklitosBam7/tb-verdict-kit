@@ -356,7 +356,7 @@ verdict eval --help
 
 ### VK-003 — Bounded input and streaming batch CLI
 
-- [ ] **Status:** Proposed. **Commit:** `fix(cli): bound input and add streaming batch processing` (prefer separate `fix(cli): bound input reads` and `feat(cli): add jsonl batch streaming` commits). The input bounds are in 0.2; the JSONL streaming commit is in 0.3.
+- [ ] **Status:** In progress. The input bounds commit is done: a request command reads at most 4 MiB of valid UTF-8 from `--input` or stdin, and exits 2 otherwise. The JSONL streaming commit is in 0.3. **Commits:** `fix(cli): bound input reads` (done); `feat(cli): add jsonl batch streaming` (0.3).
 
 **Inspect:** `src/cli.ts`, `src/schemas.ts`, `src/concurrency.ts`, `test/cli.test.ts`, `test/batch.test.ts`.
 

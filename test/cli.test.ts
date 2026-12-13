@@ -131,6 +131,51 @@ void test("CLI errors use stable exit codes, keep stdout empty and report on std
   }
 });
 
+void test("the CLI rejects input over 4 MiB or with invalid UTF-8 before any provider call", (t) => {
+  const directory = mkdtempSync(join(tmpdir(), "decision-cli-input-"));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const labels = { a: "A", b: "B" };
+  // A valid request with 4 MiB of trailing whitespace. Its state hangs the fixture provider,
+  // so a provider call would end the test by its timeout instead of exit 2.
+  const padded = JSON.stringify({ state: "fixture-hang", labels }) + " ".repeat(4 * 1_048_576);
+  const paddedFile = join(directory, "padded.json");
+  writeFileSync(paddedFile, padded);
+  const invalidUtf8 = join(directory, "invalid.json");
+  writeFileSync(
+    invalidUtf8,
+    Buffer.concat([
+      Buffer.from('{"state":"'),
+      Buffer.from([0xff]),
+      Buffer.from('","labels":{"a":"A","b":"B"}}'),
+    ]),
+  );
+  const cases: Array<[string, string[], string, RegExp]> = [
+    ["file over the limit", ["classify", "--input", paddedFile], "", /larger than 4 MiB/],
+    ["stdin over the limit", ["classify"], padded, /larger than 4 MiB/],
+    ["invalid UTF-8", ["classify", "--input", invalidUtf8], "", /not valid UTF-8/],
+  ];
+  // An endless device would fill memory before the request schema could reject it.
+  if (process.platform !== "win32") {
+    cases.push(["endless device", ["classify", "--input", "/dev/zero"], "", /larger than 4 MiB/]);
+  }
+  for (const [name, args, input, message] of cases) {
+    const result = cli(args, input);
+    assert.equal(result.status, 2, `${name}: ${result.stderr}`);
+    assert.equal(result.stdout, "", name);
+    assert.match(result.stderr, message, name);
+    assert.doesNotMatch(result.stderr, /fixture: request started/, name);
+  }
+
+  // Indentation can make a request larger on disk than the 1 MiB compact payload limit.
+  const indented = join(directory, "indented.json");
+  writeFileSync(
+    indented,
+    JSON.stringify({ template, state: { task: "x" } }) + " ".repeat(2 * 1_048_576),
+  );
+  const accepted = cli(["validate", "--input", indented]);
+  assert.equal(accepted.status, 0, accepted.stderr);
+});
+
 // One success and one provider failure, so the metrics are known in advance.
 const evalDataset = [
   { id: "choice-success", state: "affirmative", value: "yes" },
@@ -524,6 +569,9 @@ void test("--version and command help work without provider settings", () => {
         ? " --[a-z-]+ .+"
         : `( \\[--[a-z-]+\\]|${valued.map((option) => ` \\[${option}\\]`).join("|")})*`;
     assert.match(help.stdout, new RegExp(`^Usage: verdict ${command}${synopsis}\n`), command);
+    if (requestCommandsTested.has(command)) {
+      assert.match(help.stdout, /valid UTF-8 and at most 4 MiB/, command);
+    }
   }
   // Any other --help still prints the general usage and succeeds, as it did before.
   for (const args of [
