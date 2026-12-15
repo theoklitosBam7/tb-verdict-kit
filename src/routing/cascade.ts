@@ -4,7 +4,7 @@ import { providerIds } from "../config.js";
 import { decisionStopError } from "../concurrency.js";
 import { routeDecision } from "../decision.js";
 import { DecisionError, type DecisionErrorCode } from "../errors.js";
-import { isProbability } from "../probability.js";
+import { distributionMargin, isProbability } from "../probability.js";
 import type { ProviderRegistry } from "../providers/index.js";
 import { decisionOutputSchema, jsonValueSchema, withinPayloadLimit } from "../schemas.js";
 import type { TemplateRegistry } from "../templates/registry.js";
@@ -148,27 +148,6 @@ export function loadCascadeRegistry(
     }
   });
   return createCascadeRegistry(definitions, templates, external);
-}
-
-function distributionMargin(
-  probabilities: JsonValue | undefined,
-  labels: string[],
-  choice?: string,
-) {
-  if (typeof probabilities !== "object" || probabilities === null || Array.isArray(probabilities)) {
-    return undefined;
-  }
-  const values: number[] = [];
-  for (const label of labels) {
-    const value = Object.hasOwn(probabilities, label) ? probabilities[label] : undefined;
-    if (!isProbability(value)) return undefined;
-    values.push(value);
-  }
-  values.sort((left, right) => right - left);
-  if (choice !== undefined && (!labels.includes(choice) || probabilities[choice] !== values[0])) {
-    return undefined;
-  }
-  return values[0] - values[1];
 }
 
 // The class margin is the gap between the two most likely answers. Without a complete

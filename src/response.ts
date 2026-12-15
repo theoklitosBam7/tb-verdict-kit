@@ -1,5 +1,5 @@
 import { DecisionError } from "./errors.js";
-import { isProbability } from "./probability.js";
+import { isProbability, sumsToOne } from "./probability.js";
 import { answerLegendSchema, finiteJsonSchema } from "./schemas.js";
 import type {
   DecisionAnswer,
@@ -48,15 +48,11 @@ function validateProbabilities(name: string, question: DecisionQuestion, value: 
     throw new InvalidDecisionResponseError(`${label} must match the requested criteria.`);
   }
 
-  let total = 0;
   for (const probability of values) {
     assertProbability(probability, label);
-    total += probability;
   }
 
-  // Four decimal places can introduce half a unit of rounding per criterion.
-  const tolerance = values.length * 0.00005 + 1e-9;
-  if (expectedKeys && Math.abs(total - 1) > tolerance) {
+  if (expectedKeys && !sumsToOne(values as number[])) {
     throw new InvalidDecisionResponseError(`${label} must sum to 1 within rounding tolerance.`);
   }
 }
