@@ -1,6 +1,6 @@
 import { decisionStopError, ProviderQueue } from "./concurrency.js";
 import { DecisionError } from "./errors.js";
-import { isProbability } from "./probability.js";
+import { distributionMargin, isProbability, sumsToOne } from "./probability.js";
 import { getProvider, getProviderRegistry, type ProviderRegistry } from "./providers/index.js";
 import { isTransient, retryDelayMs, sleep } from "./routing/retry.js";
 import { canServe, planTargets, type RouteAttempt } from "./routing/router.js";
@@ -289,6 +289,24 @@ export async function batchDecide(
 type Answer = Record<string, JsonValue>;
 type GateAction = "allow" | "review" | "block";
 
+// A rule with only min_margin checks the margin and accepts any label. Empty review and block
+// lists add no label rule, as in the check for effective rules.
+function hasLabelRules(rule: { allow?: string[]; review?: string[]; block?: string[] }) {
+  return rule.allow !== undefined || !!rule.review?.length || !!rule.block?.length;
+}
+
+// The gate does not know the question's labels, so a distribution counts as complete when it
+// has at least two labels and sums to 1 within rounding tolerance.
+function choiceMargin(probabilities: JsonValue | undefined, choice: string) {
+  if (typeof probabilities !== "object" || probabilities === null || Array.isArray(probabilities)) {
+    return undefined;
+  }
+  const labels = Object.keys(probabilities);
+  const values = Object.values(probabilities);
+  if (labels.length < 2 || !values.every(isProbability) || !sumsToOne(values)) return undefined;
+  return distributionMargin(probabilities, labels, choice);
+}
+
 export function gate(
   answers: Answer,
   inputPolicy: GatePolicy = {},
@@ -303,7 +321,11 @@ export function gate(
     (rule) => rule.block_above !== undefined || rule.review_above !== undefined,
   );
   const hasChoiceRule = Object.values(policy.choice ?? {}).some(
-    (rule) => rule.allow !== undefined || rule.review?.length || rule.block?.length,
+    (rule) =>
+      rule.allow !== undefined ||
+      rule.review?.length ||
+      rule.block?.length ||
+      rule.min_margin !== undefined,
   );
   if (policy.min_confidence === undefined && !hasNoulRule && !hasChoiceRule) {
     return { action: "review", reasons: ["Policy has no effective rules"] };
@@ -387,8 +409,20 @@ export function gate(
         promote("block", `${name}: choice '${choice}' is blocked`);
       else if (choicePolicy.review?.includes(choice))
         promote("review", `${name}: choice '${choice}' requires review`);
-      else if (!choicePolicy.allow?.includes(choice))
+      else if (hasLabelRules(choicePolicy) && !choicePolicy.allow?.includes(choice))
         promote("review", `${name}: choice '${choice}' is unknown to the policy`);
+
+      if (choicePolicy.min_margin !== undefined) {
+        const margin = choiceMargin(answer.probabilities, choice);
+        if (margin === undefined) {
+          promote(
+            "review",
+            `${name}: probabilities are missing, incomplete, or do not favor the choice`,
+          );
+        } else if (margin < choicePolicy.min_margin) {
+          promote("review", `${name}: margin ${margin} is below ${choicePolicy.min_margin}`);
+        }
+      }
     }
   }
 

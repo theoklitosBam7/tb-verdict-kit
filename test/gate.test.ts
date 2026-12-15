@@ -3,6 +3,7 @@ import test from "node:test";
 
 import { gate } from "../src/decision.js";
 import { gateInputSchema } from "../src/schemas.js";
+import type { JsonValue } from "../src/types.js";
 
 void test("a gate without a policy returns review", () => {
   assert.equal(gate({ risk: { noul: 0 } }).action, "review");
@@ -113,4 +114,62 @@ void test("incomplete answers pass input validation and receive review", () => {
     policy: { noul: { risk: { block_above: 0.9 } } },
   });
   assert.equal(gate(answers, input.policy).action, "review");
+});
+
+const laneRule = { choice: { lane: { allow: ["now", "next", "later"], min_margin: 0.3 } } };
+
+void test("a choice margin rule reviews close answers and allows clear ones", () => {
+  // Margins: 0.5 - 0.26 = 0.24 and 0.69 - 0.21 = 0.48.
+  const close = { choice: "now", probabilities: { now: 0.5, next: 0.24, later: 0.26 } };
+  const clear = { choice: "later", probabilities: { now: 0.1, next: 0.21, later: 0.69 } };
+
+  const reviewed = gate({ lane: close }, laneRule);
+  assert.equal(reviewed.action, "review");
+  assert.match(reviewed.reasons.join("\n"), /lane: margin .* is below 0\.3/);
+  assert.deepEqual(gate({ lane: clear }, laneRule), { action: "allow", reasons: [] });
+});
+
+void test("a choice margin rule reviews answers without a complete distribution", () => {
+  const incomplete: JsonValue[] = [
+    { choice: "now" },
+    // Missing "later" (0.4) would hide that the real margin is only 0.1.
+    { choice: "now", probabilities: { now: 0.5, next: 0.1 } },
+    // The chosen label must be the most likely one.
+    { choice: "next", probabilities: { now: 0.7, next: 0.2, later: 0.1 } },
+    { choice: "now", probabilities: { now: 1 } },
+  ];
+  for (const lane of incomplete) {
+    const result = gate({ lane }, laneRule);
+    assert.equal(result.action, "review");
+    assert.match(
+      result.reasons.join("\n"),
+      /lane: probabilities are missing, incomplete, or do not favor the choice/,
+    );
+  }
+});
+
+void test("a margin-only choice rule checks the margin and not the label", () => {
+  const rule = { choice: { lane: { min_margin: 0.3 } } };
+  const clear = { choice: "someday", probabilities: { someday: 0.8, never: 0.2 } };
+  assert.equal(gate({ lane: clear }, rule).action, "allow");
+  // A blocked label still wins over a clear margin.
+  const blocked = { choice: { lane: { block: ["someday"], min_margin: 0.3 } } };
+  assert.equal(gate({ lane: clear }, blocked).action, "block");
+  // Empty review and block lists add no label rule, as for policies without a margin.
+  const empty = { choice: { lane: { review: [], block: [], min_margin: 0.3 } } };
+  assert.equal(gate({ lane: clear }, empty).action, "allow");
+});
+
+void test("a choice margin rule allows a margin equal to the minimum, like a cascade stage", () => {
+  // 0.6 - 0.3 is exactly 0.3 in floating point.
+  const atMinimum = { choice: "now", probabilities: { now: 0.6, next: 0.3, later: 0.1 } };
+  assert.equal(gate({ lane: atMinimum }, laneRule).action, "allow");
+});
+
+void test("a choice margin rule accepts rounding within tolerance and rejects larger gaps", () => {
+  // Three labels rounded to four decimals may sum to 1 ± 0.00015.
+  const rounded = { choice: "now", probabilities: { now: 0.6667, next: 0.1667, later: 0.1667 } };
+  assert.equal(gate({ lane: rounded }, laneRule).action, "allow");
+  const tooLarge = { choice: "now", probabilities: { now: 0.67, next: 0.17, later: 0.17 } };
+  assert.equal(gate({ lane: tooLarge }, laneRule).action, "review");
 });

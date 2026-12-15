@@ -45,7 +45,8 @@
                 "maxItems": 100,
                 "type": "array",
                 "items": { "type": "string", "maxLength": 128 }
-              }
+              },
+              "min_margin": { "type": "number", "minimum": 0, "maximum": 1 }
             },
             "additionalProperties": false
           }

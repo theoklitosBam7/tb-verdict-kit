@@ -21,7 +21,7 @@ To add a provider, see [Add another provider](#add-another-provider).
 - `decision_boolean` makes a yes/no judgement with a `noul` question.
 - `decision_score` places state on an ordered rubric.
 - `decision_batch` runs the same questions across several states.
-- `decision_gate` applies a local advisory `allow | review | block` policy to caller-supplied answers without another model call. Missing or invalid required answers, unknown choice labels, and policies with no effective rules require `review`. A valid `block` takes precedence. Invalid policy rules, such as reversed thresholds or overlapping choice lists, return an MCP input error. Keep native host permissions enabled.
+- `decision_gate` applies a local advisory `allow | review | block` policy to caller-supplied answers without another model call. Missing or invalid required answers, unknown choice labels, and policies with no effective rules require `review`. A choice rule can set `min_margin`, the smallest gap between the two most likely labels. An answer requires `review` when its margin is below `min_margin`, or when its `probabilities` have fewer than two labels, do not sum to 1 within rounding tolerance, or do not give the chosen label the highest probability. A margin equal to `min_margin` passes, as in a cascade stage. A rule with only `min_margin` accepts any label in `decision_gate` and the SDK, but a policy profile rule must still name labels. Use `min_margin` rather than `min_confidence` when the provider returns probabilities, because `min_confidence` reads the provider's own `confidence` field. A valid `block` takes precedence. Invalid policy rules, such as reversed thresholds or overlapping choice lists, return an MCP input error. Keep native host permissions enabled.
 - `decision_action_policy` evaluates a proposed engineering tool call, skips routine actions in the default `consequential` scope, and combines model answers with a versioned advisory `allow | review | block` policy. It can emit Codex or Claude Code `PreToolUse` hook output directly.
 - `decision_providers` lists providers and reports whether each provider and its approved models are ready. See [Provider readiness](#provider-readiness).
 - `decision_templates` lists installed template versions and their resource URIs.
@@ -350,6 +350,7 @@ The server checks more than a schema can express. A file or request that passes 
 - A gate rule's block threshold is at least its review threshold, and choice gate labels appear in only one of `allow`, `review` and `block`.
 - A template's string bounds have `minLength` at most `maxLength`, its `state_schema` has at most 100 properties, and every `required` name is a property and appears once.
 - A policy profile has no duplicate required answers or providers. A cascade has `max_attempts` at most its number of stages, and a consensus has `quorum` at most `max_calls` and `max_calls` at most its members, all with distinct provider and model pairs.
+- Each choice rule in a policy profile names at least one label, and every label is a criterion of its question, so a rule with only `min_margin` is gate-only.
 - Loading checks references and settings: the template and policy profile a profile names must exist, providers and models must pass the allowlists and local-only mode, and an ID and version may load only once.
 
 ## Decision evaluation

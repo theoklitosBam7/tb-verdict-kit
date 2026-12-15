@@ -214,6 +214,8 @@ export const choiceGateRuleSchema = z
     allow: gateChoiceLabelsSchema,
     review: gateChoiceLabelsSchema,
     block: gateChoiceLabelsSchema,
+    // Smallest gap between the two most likely labels that the answer may have.
+    min_margin: gateProbabilitySchema.optional(),
   })
   .refine(
     ({ allow, review, block }) => {
