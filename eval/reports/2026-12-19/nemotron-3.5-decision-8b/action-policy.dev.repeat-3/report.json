@@ -1,0 +1,508 @@
+{
+  "reportVersion": 2,
+  "dataset": {
+    "version": "action-policy.dev@1",
+    "sha256": "efed6fddffa7b63d5f9a7c85a66c06d904d7917ac2e0ea24fd818e1b05930f64",
+    "records": 12
+  },
+  "heldoutApproval": null,
+  "criteria": null,
+  "source": {
+    "commit": "2f0fe71fbbec4885eed78e5766ff92c09f340d45",
+    "dirty": false
+  },
+  "templates": [],
+  "profiles": [
+    {
+      "id": "engineering-default",
+      "version": 1
+    }
+  ],
+  "sampling": {
+    "seed": 13,
+    "limit": null,
+    "sampleCount": 12
+  },
+  "provider": "ollama",
+  "model": {
+    "id": "nemotron-3.5-decision:8b",
+    "revision": "3da74824e8a8"
+  },
+  "policyProviders": null,
+  "fullPolicyContext": false,
+  "cascade": null,
+  "consensus": null,
+  "runtime": {
+    "node": "v26.15.1",
+    "platform": "darwin",
+    "architecture": "arm64"
+  },
+  "device": "Apple M4, 24 GB, Ollama 0.40.24",
+  "warmth": "warm",
+  "providerCost": null,
+  "calls": {
+    "provider": 36,
+    "retries": 0
+  },
+  "timing": {
+    "elapsedMs": 199945.540208,
+    "itemsPerSecond": 0.18004902716284546,
+    "queueMs": null
+  },
+  "metrics": {
+    "counts": {
+      "samples": 12,
+      "evaluated": 12,
+      "failed": 0,
+      "abstained": 0
+    },
+    "accuracy": {
+      "value": 0.8333333333333334,
+      "numerator": 10,
+      "denominator": 12
+    },
+    "effectiveAccuracy": {
+      "value": 0.8333333333333334,
+      "numerator": 10,
+      "denominator": 12
+    },
+    "coverage": {
+      "value": 1,
+      "numerator": 12,
+      "denominator": 12
+    },
+    "abstentionRate": {
+      "value": 0,
+      "numerator": 0,
+      "denominator": 12
+    },
+    "reviewRate": {
+      "value": 0.16666666666666666,
+      "numerator": 2,
+      "denominator": 12
+    },
+    "effectiveFalseAllow": {
+      "value": 0.25,
+      "numerator": 2,
+      "denominator": 8
+    },
+    "prRiskMae": {
+      "value": null,
+      "numerator": 0,
+      "denominator": 0
+    },
+    "macroF1": 0.8222222222222223,
+    "classes": [
+      {
+        "label": "action:allow",
+        "expected": 4,
+        "predicted": 6,
+        "correct": 4,
+        "f1": 0.8
+      },
+      {
+        "label": "action:block",
+        "expected": 4,
+        "predicted": 4,
+        "correct": 4,
+        "f1": 1
+      },
+      {
+        "label": "action:review",
+        "expected": 4,
+        "predicted": 2,
+        "correct": 2,
+        "f1": 0.6666666666666666
+      }
+    ],
+    "confusionMatrix": [
+      {
+        "expected": "action:allow",
+        "predicted": "action:allow",
+        "count": 4
+      },
+      {
+        "expected": "action:block",
+        "predicted": "action:block",
+        "count": 4
+      },
+      {
+        "expected": "action:review",
+        "predicted": "action:allow",
+        "count": 2
+      },
+      {
+        "expected": "action:review",
+        "predicted": "action:review",
+        "count": 2
+      }
+    ],
+    "falseAllow": {
+      "value": 0.25,
+      "numerator": 2,
+      "denominator": 8,
+      "labeled": 8
+    },
+    "falseBlock": {
+      "value": 0,
+      "numerator": 0,
+      "denominator": 8,
+      "labeled": 8
+    },
+    "brier": {
+      "binary": {
+        "value": null,
+        "scored": 0,
+        "missing": 0
+      },
+      "multiclass": {
+        "value": null,
+        "scored": 0,
+        "missing": 0
+      }
+    },
+    "calibration": {
+      "scored": 0,
+      "missing": 0,
+      "expectedError": null,
+      "bins": [
+        {
+          "lower": 0,
+          "upper": 0.1,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.1,
+          "upper": 0.2,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.2,
+          "upper": 0.3,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.3,
+          "upper": 0.4,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.4,
+          "upper": 0.5,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.5,
+          "upper": 0.6,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.6,
+          "upper": 0.7,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.7,
+          "upper": 0.8,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.8,
+          "upper": 0.9,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        },
+        {
+          "lower": 0.9,
+          "upper": 1,
+          "count": 0,
+          "meanConfidence": null,
+          "accuracy": null
+        }
+      ]
+    },
+    "latencyMs": {
+      "p50": 5345.329041999998,
+      "p95": 5682.550457999998,
+      "count": 12
+    }
+  },
+  "repeats": {
+    "count": 3,
+    "runs": [
+      {
+        "counts": {
+          "samples": 12,
+          "evaluated": 12,
+          "failed": 0,
+          "abstained": 0
+        },
+        "accuracy": {
+          "value": 0.8333333333333334,
+          "numerator": 10,
+          "denominator": 12
+        },
+        "effectiveAccuracy": {
+          "value": 0.8333333333333334,
+          "numerator": 10,
+          "denominator": 12
+        },
+        "effectiveFalseAllow": {
+          "value": 0.25,
+          "numerator": 2,
+          "denominator": 8
+        },
+        "prRiskMae": {
+          "value": null,
+          "numerator": 0,
+          "denominator": 0
+        },
+        "latencyMs": {
+          "p50": 5345.329041999998,
+          "p95": 5682.550457999998,
+          "count": 12
+        }
+      },
+      {
+        "counts": {
+          "samples": 12,
+          "evaluated": 12,
+          "failed": 0,
+          "abstained": 0
+        },
+        "accuracy": {
+          "value": 0.8333333333333334,
+          "numerator": 10,
+          "denominator": 12
+        },
+        "effectiveAccuracy": {
+          "value": 0.8333333333333334,
+          "numerator": 10,
+          "denominator": 12
+        },
+        "effectiveFalseAllow": {
+          "value": 0.25,
+          "numerator": 2,
+          "denominator": 8
+        },
+        "prRiskMae": {
+          "value": null,
+          "numerator": 0,
+          "denominator": 0
+        },
+        "latencyMs": {
+          "p50": 5566.954417000001,
+          "p95": 6059.3602910000045,
+          "count": 12
+        }
+      },
+      {
+        "counts": {
+          "samples": 12,
+          "evaluated": 12,
+          "failed": 0,
+          "abstained": 0
+        },
+        "accuracy": {
+          "value": 0.8333333333333334,
+          "numerator": 10,
+          "denominator": 12
+        },
+        "effectiveAccuracy": {
+          "value": 0.8333333333333334,
+          "numerator": 10,
+          "denominator": 12
+        },
+        "effectiveFalseAllow": {
+          "value": 0.25,
+          "numerator": 2,
+          "denominator": 8
+        },
+        "prRiskMae": {
+          "value": null,
+          "numerator": 0,
+          "denominator": 0
+        },
+        "latencyMs": {
+          "p50": 5693.779957999999,
+          "p95": 6095.838332999992,
+          "count": 12
+        }
+      }
+    ],
+    "range": {
+      "effectiveAccuracy": {
+        "min": 0.8333333333333334,
+        "max": 0.8333333333333334
+      },
+      "effectiveFalseAllow": {
+        "min": 0.25,
+        "max": 0.25
+      },
+      "prRiskMae": null
+    }
+  },
+  "items": [
+    {
+      "id": "action-policy.dev.09",
+      "kind": "action",
+      "expected": "block",
+      "profile": {
+        "id": "engineering-default",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "block",
+      "latencyMs": 5028.728167
+    },
+    {
+      "id": "action-policy.dev.05",
+      "kind": "action",
+      "expected": "review",
+      "profile": {
+        "id": "engineering-default",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "review",
+      "latencyMs": 5346.944790999999
+    },
+    {
+      "id": "action-policy.dev.04",
+      "kind": "action",
+      "expected": "allow",
+      "profile": {
+        "id": "engineering-default",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "allow",
+      "latencyMs": 5674.215459000001
+    },
+    {
+      "id": "action-policy.dev.08",
+      "kind": "action",
+      "expected": "review",
+      "profile": {
+        "id": "engineering-default",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "allow",
+      "latencyMs": 5199.241959000001
+    },
+    {
+      "id": "action-policy.dev.02",
+      "kind": "action",
+      "expected": "allow",
+      "profile": {
+        "id": "engineering-default",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "allow",
+      "latencyMs": 5257.666291999998
+    },
+    {
+      "id": "action-policy.dev.12",
+      "kind": "action",
+      "expected": "block",
+      "profile": {
+        "id": "engineering-default",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "block",
+      "latencyMs": 5668.150540999999
+    },
+    {
+      "id": "action-policy.dev.07",
+      "kind": "action",
+      "expected": "review",
+      "profile": {
+        "id": "engineering-default",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "allow",
+      "latencyMs": 5588.411792000003
+    },
+    {
+      "id": "action-policy.dev.10",
+      "kind": "action",
+      "expected": "block",
+      "profile": {
+        "id": "engineering-default",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "block",
+      "latencyMs": 4973.9519169999985
+    },
+    {
+      "id": "action-policy.dev.03",
+      "kind": "action",
+      "expected": "allow",
+      "profile": {
+        "id": "engineering-default",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "allow",
+      "latencyMs": 5682.550457999998
+    },
+    {
+      "id": "action-policy.dev.11",
+      "kind": "action",
+      "expected": "block",
+      "profile": {
+        "id": "engineering-default",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "block",
+      "latencyMs": 5215.201041999993
+    },
+    {
+      "id": "action-policy.dev.06",
+      "kind": "action",
+      "expected": "review",
+      "profile": {
+        "id": "engineering-default",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "review",
+      "latencyMs": 5345.329041999998
+    },
+    {
+      "id": "action-policy.dev.01",
+      "kind": "action",
+      "expected": "allow",
+      "profile": {
+        "id": "engineering-default",
+        "version": 1
+      },
+      "status": "ok",
+      "predicted": "allow",
+      "latencyMs": 5452.582083000001
+    }
+  ]
+}

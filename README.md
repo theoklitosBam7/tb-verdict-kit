@@ -405,7 +405,7 @@ pnpm run dev
 
 `decision_providers` reads the installed models from Ollama and reports whether each approved model is installed and supports decisions. See [Provider readiness](#provider-readiness).
 
-The default model is `d3:4b`. Of the seven local models in the [evaluation](docs/evaluation.md), it had the best overall development results, and it was faster than `nimble:9b`. You can select any model that your Ollama server supports through `/v1/systemone`. When you set `OLLAMA_ALLOWED_MODELS`, add the model to that list.
+The default model is `d3:4b`. Of the eight local models in the [evaluation](docs/evaluation.md), it had the highest action-policy accuracy and tied for the fewest false allows. It was also faster than `nimble:9b` and `nemotron-3.5-decision:8b`. You can select any model that your Ollama server supports through `/v1/systemone`. When you set `OLLAMA_ALLOWED_MODELS`, add the model to that list.
 
 An Ollama endpoint outside loopback requires HTTPS. For an existing trusted HTTP endpoint, set `OLLAMA_ALLOW_INSECURE_HTTP=true` explicitly or migrate the endpoint to HTTPS.
 
