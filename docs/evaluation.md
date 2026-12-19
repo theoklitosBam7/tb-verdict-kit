@@ -75,6 +75,8 @@ On 12 December 2026, the comparator checked the two held-out results above from 
 | `engineering.task-route.cascade@1`    | `task-route`    | Pass: 15/15 against 10/15                           | [`comparison.md`](../eval/reports/2026-12-12/comparisons/cascade-task-route-v1.task-route.holdout/comparison.md)       |
 | `engineering.action-risk.consensus@1` | `action-policy` | Pass: 1/10 false allows, at the limit, against 8/10 | [`comparison.md`](../eval/reports/2026-12-12/comparisons/consensus-action-risk-v1.action-policy.holdout/comparison.md) |
 
+The fixed baseline, `tev1:0.8b`, is one of the weakest evaluated models, and it has never been the default model. These passes show an improvement over a weak reference, not over the default model, `d3:4b`. For action policy, only the absolute false-allow limit sets a real bar.
+
 ### Small samples
 
 A comparison checks the rules on the sampled records. It does not estimate the rate on other inputs. With 10 to 15 records, a single item changes a result by 7 to 10 percentage points. Report counts, such as 1/10, together with rates.

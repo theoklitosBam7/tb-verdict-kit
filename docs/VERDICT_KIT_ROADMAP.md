@@ -479,6 +479,8 @@ A sealed held-out split is one that agents and contributors cannot read during d
 
 Human label review is the largest cost in this task. At 100–300 held-out records for each task, plus calibration records, the six existing tasks need about 600–1,800 or more reviewed records. Before you start, record who reviews the labels and how many records they can review. Phase the work by task, starting with action policy. If no human reviewer is available, stop and report the blocker; do not continue with AI-only review.
 
+Choose the v2 baseline from the models that users run. The v1 criteria use `tev1:0.8b`, which an agent chose because it had run the earlier live checks. It was never the default model, and it is one of the weakest evaluated models, so the relative v1 rules check little. For v2, use the default model at the time the criteria are fixed, currently `d3:4b`. A relative rule then means "no worse than the default." Keep the absolute false-allow limit, because it is the only rule that sets a bar without a baseline. Record the choice and its reasons in an ADR. Keep `criteria.v1.json` and its baseline unchanged.
+
 Define the sampling plan and criteria before evaluating models. As an initial target, plan 100–300 held-out cases for each important task; for risk-sensitive tasks, set sample size from the desired error bound and representative risk classes. Include realistic safe, ambiguous, destructive, adversarial/prompt-injection, remote-projection and missing-context examples; add cases for host-specific tool shapes and privacy restrictions. Balance class representation and include natural variation; avoid near-duplicates across splits, not just identical strings. Use synthetic or explicitly authorized sanitized records, never real credentials. Record provenance, license, author, label rubric and independent human review. Keep disagreement and adjudication notes separate from model results. Do not mark AI-only reviews as human-confirmed.
 
 **Acceptance:**
@@ -486,9 +488,10 @@ Define the sampling plan and criteria before evaluating models. As an initial ta
 1. New files pass schema, class minimums, cross-split duplicate and reference checks.
 2. All accepted labels have review evidence; unresolved cases are excluded or marked by a documented policy.
 3. Split hashes and criteria are fixed before profile selection.
-4. New templates under VK-017 get separate datasets.
-5. Existing reports remain reproducible.
-6. If human review is unavailable, report the blocker; do not manufacture approval or claim the dataset is certified.
+4. The v2 criteria name the default model at that time as the baseline, and an ADR records the choice.
+5. New templates under VK-017 get separate datasets.
+6. Existing reports remain reproducible.
+7. If human review is unavailable, report the blocker; do not manufacture approval or claim the dataset is certified.
 
 ### VK-010 — Evaluation regression reports and CI gates
 
