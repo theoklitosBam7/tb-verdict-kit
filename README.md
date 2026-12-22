@@ -4,6 +4,8 @@ An MCP server, SDK, and CLI for classifier and decision models. The npm package 
 
 All three interfaces share one provider-neutral decision engine. See [Choose MCP, SDK, or CLI](#choose-mcp-sdk-or-cli).
 
+The [evaluation page](https://theoklitosbam7.github.io/tb-verdict-kit/) shows how the evaluated models answered each development record. You can judge the action-policy records yourself and compare your answers with theirs.
+
 The server exposes the same MCP tools across providers. Set a default with `DECISION_PROVIDER`. Per-call provider overrides are accepted only for providers listed in `DECISION_ALLOWED_PROVIDERS`; when that variable is omitted, only the default provider is allowed. An explicitly empty list prevents startup.
 
 ## Built-in providers
