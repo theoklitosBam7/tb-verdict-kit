@@ -36,6 +36,8 @@ All version 1 records have the `reviewed` tag. On 30 November 2026, an AI model,
 
 The page includes every development report except the runs listed in `EXCLUDED_RUNS` in [`eval/site/data.ts`](../eval/site/data.ts), each with a reason. When two reports cover the same model and task, the build stops until one of them is listed there. The page shows held-out results as counts, without the held-out records.
 
+The [evaluation page workflow](../.github/workflows/pages.yml) runs CI, builds the page and deploys it to GitHub Pages. It runs only when a maintainer starts it on `main`, with `gh workflow run pages.yml`. Before the first deployment, open **Settings > Pages** in the GitHub repository and set the source to **GitHub Actions**.
+
 ## Provenance and license
 
 All records were written for this repository. They contain no customer data, real credentials, or copied third-party text. Hosts, paths, and repositories are fictitious examples. The datasets are distributed under the repository's MIT license.
