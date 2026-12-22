@@ -90,7 +90,7 @@ An exact 95% binomial interval shows how little a small split proves:
 | 10/15    | 0.384 to 0.882                |
 | 0/10     | 0.000 to 0.308                |
 
-The consensus profile's 1/10 false allows passes the 0.1 limit, but its true false-allow rate can be as high as 0.445. To show a rate below 0.1 with no observed false allows, you need 30 independent representative non-allow records. To show a rate below 0.01, you need 299. These bounds assume independent records. Similar records make them too optimistic.
+The consensus profile's 1/10 false allows passes the 0.1 limit, but its true false-allow rate can be as high as 0.445. For the upper limit of this interval to be below 0.1 with no observed false allows, you need 36 independent representative non-allow records. For a limit below 0.01, you need 368. These bounds assume independent records. Similar records make them too optimistic.
 
 Model output can also vary between identical runs, as the baseline's 7/10 and 8/10 false allows showed. Use `--repeat` to measure this before you trust a result close to a limit. A comparison uses the first run of each report.
 
