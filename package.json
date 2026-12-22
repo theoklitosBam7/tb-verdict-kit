@@ -52,6 +52,7 @@
     "dev": "tsx src/index.ts",
     "test": "tsx --test test/*.test.ts",
     "eval": "tsx eval/cli.ts",
+    "eval:site": "tsx eval/site/build.ts",
     "typecheck": "tsc --noEmit && tsc --noEmit -p integrations/pi/tsconfig.json && tsc --noEmit -p test/tsconfig.json && tsc --noEmit -p eval/tsconfig.json",
     "build": "tsc -p tsconfig.json",
     "prepack": "node -e \"require('node:fs').rmSync('dist', { recursive: true, force: true })\" && pnpm run build",

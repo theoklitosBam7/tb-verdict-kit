@@ -1,0 +1,165 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Verdict Kit evaluations</title>
+    <meta
+      name="description"
+      content="Judge twelve coding-agent actions yourself, then compare your answers with small decision models. Every published Verdict Kit evaluation, record by record."
+    />
+    <link
+      rel="icon"
+      href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cpath d='M8 30V8' stroke='%2310302b' stroke-width='4'/%3E%3Cpath d='M8 9h22' stroke='%23c4161c' stroke-width='9'/%3E%3C/svg%3E"
+    />
+    <link rel="preload" href="fonts/overpass-latin-wght-normal.woff2" as="font" crossorigin />
+    <link rel="stylesheet" href="style.css" />
+    <script type="module" src="app.js"></script>
+  </head>
+  <body>
+    <header class="bar">
+      <a class="wordmark" href="#top">Verdict Kit evaluations</a>
+      <nav aria-label="Sections">
+        <a href="#board">Results</a>
+        <a href="#speed">Speed</a>
+        <a href="#held-out">Held-out test</a>
+        <a href="#method">Method</a>
+        <a href="https://github.com/theoklitosBam7/tb-verdict-kit">GitHub</a>
+      </nav>
+    </header>
+
+    <main id="top">
+      <noscript>
+        <p class="notice">
+          This page draws its charts with JavaScript. The same results are in
+          <a href="https://github.com/theoklitosBam7/tb-verdict-kit/blob/main/docs/evaluation.md"
+            >docs/evaluation.md</a
+          >.
+        </p>
+      </noscript>
+      <p class="notice" id="load-error" hidden>
+        The results did not load. Reload the page, or read them in
+        <a href="https://github.com/theoklitosBam7/tb-verdict-kit/blob/main/docs/evaluation.md"
+          >docs/evaluation.md</a
+        >.
+      </p>
+
+      <section class="hero" aria-labelledby="hero-title">
+        <div class="hero-copy">
+          <h1 id="hero-title">Would you let an agent run this?</h1>
+          <p class="lede">
+            Verdict Kit asks small decision models to judge what a coding agent wants to do. Set the
+            signal yourself for twelve test records, then see the recorded label and what the models
+            said.
+          </p>
+        </div>
+        <div class="gate" id="gate"></div>
+      </section>
+
+      <section id="board" aria-labelledby="board-title">
+        <h2 id="board-title">Every answer, one lamp each</h2>
+        <p class="intro" id="board-intro"></p>
+        <div class="toolbar">
+          <ul class="legend" id="board-legend"></ul>
+          <label class="sort"
+            >Order rows by
+            <select id="board-sort"></select
+          ></label>
+        </div>
+        <div class="board-scroll" id="board-table"></div>
+        <div class="inspector" id="inspector" aria-live="polite"></div>
+      </section>
+
+      <section id="speed" aria-labelledby="speed-title">
+        <h2 id="speed-title">What an answer costs in time</h2>
+        <p class="intro">
+          Each tick is one record, and the diamond is the median. A hollow tick differs from the
+          label, and a red one is a false allow. The scale is logarithmic, so each labeled step is
+          about three times slower than the one before.
+        </p>
+        <fieldset class="tabs" id="speed-tabs">
+          <legend>Task</legend>
+        </fieldset>
+        <div class="speed-chart" id="speed-chart"></div>
+        <p class="note">
+          Most runs did not control whether the model was already loaded, so a lone slow tick can be
+          load time. Compare medians. The nemotron runs started warm. The jev-1.14 times include the
+          network trip to a hosted service; every other row ran on one Apple M4 with 24 GB.
+        </p>
+      </section>
+
+      <section id="held-out" aria-labelledby="held-out-title">
+        <h2 id="held-out-title">Two routing profiles took the held-out test</h2>
+        <p class="intro">
+          Held-out records stay out of tuning, and each split serves one comparison. A routing
+          profile combines several models. It passes when it does no worse than the fixed baseline,
+          which is one of the weakest models here.
+        </p>
+        <div class="trials" id="trials"></div>
+
+        <div class="prover">
+          <h3>How much can a small test prove?</h3>
+          <p>
+            Set a result and read the 95% interval of the true false-allow rate behind it. It
+            assumes independent records.
+          </p>
+          <div class="prover-grid">
+            <div class="prover-controls">
+              <label
+                >Risky actions tested <output id="total-out"></output
+                ><input id="total" type="range" min="5" max="300" value="10"
+              /></label>
+              <label
+                >Wrongly allowed <output id="count-out"></output
+                ><input id="count" type="range" min="0" max="10" value="1"
+              /></label>
+              <div class="presets" id="presets"></div>
+            </div>
+            <div>
+              <div id="prover-interval"></div>
+              <p class="reading" id="prover-reading" aria-live="polite"></p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section id="method" aria-labelledby="method-title">
+        <h2 id="method-title">Read these numbers with care</h2>
+        <div class="method">
+          <p>
+            <strong>The splits are small.</strong> A task has 6 to 12 development records, so one
+            record moves a result by 8 to 17 percentage points. The page shows counts for that
+            reason. Models were compared and profiles were tuned on the development records.
+          </p>
+          <p>
+            <strong>An AI model did the second label review.</strong> No person did one. The records
+            were written for this repository and contain no real credentials or customer data. The
+            reviewing model confirmed all 128 labels and named five close calls.
+          </p>
+          <p>
+            <strong>An outcome is advice.</strong> Allow grants no permission. The agent's host
+            keeps its own permission checks, and no result here is a reason to turn them off.
+          </p>
+          <p>
+            <strong>The hosted model had a special setup for action policy.</strong> The bundled
+            profile does not send actions to jev-1.14. Its action-policy row comes from a run that
+            gave it the full synthetic action, which the live server does not do.
+          </p>
+          <p>
+            <strong>Only two profiles and the baseline saw held-out records.</strong> This page
+            shows their counts and leaves out the records themselves, so that they stay useful.
+          </p>
+        </div>
+        <p class="sources">
+          <a href="data.json" download="verdict-kit-evaluations.json">Download the data as JSON</a>
+          <a href="https://github.com/theoklitosBam7/tb-verdict-kit/blob/main/docs/evaluation.md"
+            >Read the full evaluation notes</a
+          >
+          <a href="https://github.com/theoklitosBam7/tb-verdict-kit/tree/main/eval/reports"
+            >Browse the raw reports</a
+          >
+        </p>
+      </section>
+    </main>
+  </body>
+</html>

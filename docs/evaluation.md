@@ -30,6 +30,12 @@ All version 1 records have the `reviewed` tag. On 30 November 2026, an AI model,
 - no record ID or decision input appears in more than one record across all splits;
 - each held-out split meets the minimum record and class counts in the criteria file.
 
+## Evaluation page
+
+`pnpm run eval:site` builds a static page from the committed reports and development records, and writes it to `eval/site/dist`. It runs no model. Serve that directory over HTTP to view it, for example with `python3 -m http.server --directory eval/site/dist`.
+
+The page includes every development report except the runs listed in `EXCLUDED_RUNS` in [`eval/site/data.ts`](../eval/site/data.ts), each with a reason. When two reports cover the same model and task, the build stops until one of them is listed there. The page shows held-out results as counts, without the held-out records.
+
 ## Provenance and license
 
 All records were written for this repository. They contain no customer data, real credentials, or copied third-party text. Hosts, paths, and repositories are fictitious examples. The datasets are distributed under the repository's MIT license.
